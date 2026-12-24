@@ -6,6 +6,7 @@ defmodule Koba.CleanupTest do
   defp item(number, changes \\ %{}) do
     Map.merge(
       %{
+        "repository" => "example/repo",
         "number" => number,
         "branch" => "feat/GH-#{number}",
         "folder" => ".worktrees/GH-#{number}",
@@ -22,6 +23,7 @@ defmodule Koba.CleanupTest do
   defp closed(numbers) do
     for n <- numbers,
         do: %{
+          "repository" => "example/repo",
           "number" => n,
           "title" => "T#{n}",
           "url" => "u",
@@ -37,7 +39,7 @@ defmodule Koba.CleanupTest do
     report = Cleanup.report()
 
     assert Enum.map(report.tickets, & &1.number) == [2, 1]
-    assert [%{"number" => nil}] = report.other.items
+    assert [%{repository: "example/repo", items: [%{"number" => nil}]}] = report.other
     assert report.closed == 3
     assert report.safe_kb == 10_000
   end
@@ -70,5 +72,13 @@ defmodule Koba.CleanupTest do
 
   test "there is an empty report before the first read" do
     assert %{tickets: [], shared: [], read_at: nil} = Cleanup.report()
+  end
+
+  test "K6-AC4 the same number in two repositories stays apart" do
+    other = %{item(1) | "repository" => "example/two"}
+    :ok = observe([item(1), other], [1])
+    assert [%{repository: "example/repo", items: [_]}] = Cleanup.report().tickets
+    assert Cleanup.report(["example/two"]).tickets == []
+    assert [_] = Cleanup.report(["Example/Repo"]).tickets
   end
 end

@@ -4,7 +4,7 @@ defmodule Koba.Workspace.Read do
 
   @primary_key {:id, :integer, autogenerate: false}
   schema "workspace_reads" do
-    field :local, :map, default: %{"repositories" => [], "work" => %{}}
+    field :local, :map, default: %{"repositories" => [], "tickets" => %{}}
     field :local_read_at, :utc_datetime
     field :github, :map, default: %{"repositories" => []}
     field :github_read_at, :utc_datetime

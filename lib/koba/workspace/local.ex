@@ -28,6 +28,7 @@ defmodule Koba.Workspace.Local do
         "repository" => repository,
         "submodule" => kind == :submodule,
         "meta" => repository != nil and String.downcase(repository) in meta,
+        "linear" => linear(directory),
         "worktrees" => length(worktrees(directory)) - 1,
         "last_commit_at" => presence(git(directory, ~w(log -1 --branches HEAD --format=%cI))),
         "commits" => commits(directory)
@@ -42,6 +43,7 @@ defmodule Koba.Workspace.Local do
   def ticket_work(directory) do
     [_main | worktrees] = worktrees(directory)
     checked_out = Enum.map(worktrees, & &1.branch)
+    base = base(directory)
 
     branches =
       for branch <- lines(git(directory, ~w[for-each-ref refs/heads --format=%(refname:short)])),
@@ -55,7 +57,7 @@ defmodule Koba.Workspace.Local do
        %{
          "branch" => item.branch,
          "folder" => item.folder && Path.relative_to(item.folder, Path.expand(directory)),
-         "commits" => new_commits(directory, item.ref),
+         "commits" => new_commits(directory, base, item.ref),
          "changes" =>
            if(item.folder, do: length(lines(git(item.folder, ~w(status --porcelain)))), else: 0)
        }}
@@ -64,9 +66,15 @@ defmodule Koba.Workspace.Local do
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
   end
 
+  @doc "The default branch on the server, as this clone knows it."
+  def base(directory) do
+    presence(git(directory, ~w(symbolic-ref -q --short refs/remotes/origin/HEAD))) ||
+      "origin/main"
+  end
+
   @doc "The tickets that a commit in main names with `Refs #7` or `Fixes #7`."
   def main_tickets(directory) do
-    text = git(directory, ~w(log origin/main --format=%b))
+    text = git(directory, ["log", base(directory), "--format=%b"])
 
     ~r/\b(?:Refs|Fixes|Closes) #(\d+)/
     |> Regex.scan(text, capture: :all_but_first)
@@ -83,9 +91,9 @@ defmodule Koba.Workspace.Local do
   end
 
   # `git cherry` skips a commit that main has with a different SHA.
-  defp new_commits(directory, ref) do
+  defp new_commits(directory, base, ref) do
     directory
-    |> git(["cherry", "origin/main", ref])
+    |> git(["cherry", base, ref])
     |> lines()
     |> Enum.count(&String.starts_with?(&1, "+"))
   end
@@ -143,6 +151,19 @@ defmodule Koba.Workspace.Local do
       for url <- Map.values(projects), name = repository(url), do: String.downcase(name)
     else
       _ -> []
+    end
+  end
+
+  # The two forms in use: `team` and `project`, and `linear_team` with an ID only.
+  defp linear(directory) do
+    with {:ok, text} <- File.read(Path.join(directory, ".nakama/repository.toml")),
+         [_, team] <- Regex.run(~r/^(?:linear_)?team\s*=\s*"([^"]+)"/m, text) do
+      case Regex.run(~r/^project\s*=\s*"([^"]+)"/m, text) do
+        [_, project] -> "#{team} / #{project}"
+        nil -> team
+      end
+    else
+      _ -> nil
     end
   end
 

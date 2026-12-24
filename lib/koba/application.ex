@@ -18,8 +18,6 @@ defmodule Koba.Application do
 
   @doc "The processes in start order. Jido reads its agents through the repo."
   def children(start_jido?) do
-    repository = Application.fetch_env!(:koba, :repository)
-
     [KobaWeb.Telemetry, TwMerge.Cache, Koba.Repo] ++
       if(start_jido?, do: [Koba.Jido], else: []) ++
       [
@@ -28,7 +26,7 @@ defmodule Koba.Application do
         KobaWeb.Endpoint
       ] ++
       if(start_jido?,
-        do: [Koba.Workspace.Poller, {Koba.Observer.Poller, repository}, Koba.Cleanup.Poller],
+        do: [Koba.Observer.Poller, Koba.Cleanup.Poller, Koba.Workspace.Poller],
         else: []
       )
   end

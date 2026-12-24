@@ -71,6 +71,12 @@ defmodule Koba.Tickets.ProgressTest do
 
   test "K4-AC4 an unknown status has no step" do
     assert Progress.at("New status", [work(1, 1)], true) == nil
-    assert Progress.at(nil, [], false) == nil
+  end
+
+  test "K6 a ticket with no board status gets its step from Git" do
+    assert number(nil) == 1
+    assert number(nil, [work(0, 1)]) == 7
+    assert number(nil, [work(1, 0)], true) == 8
+    assert number(nil, [], true) == 13
   end
 end

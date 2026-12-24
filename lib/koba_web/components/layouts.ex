@@ -39,9 +39,18 @@ defmodule KobaWeb.Layouts do
       <div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
         <nav class="flex items-center gap-6 text-sm">
           <.link navigate={~p"/"} class="text-base font-semibold tracking-tight">Koba</.link>
-          <.link navigate={~p"/"} class="text-muted-foreground hover:text-foreground">Tickets</.link>
-          <.link navigate={~p"/repositories"} class="text-muted-foreground hover:text-foreground">
-            Repositories
+          <.link
+            :for={
+              {name, path} <- [
+                {"Home", ~p"/"},
+                {"Repositories", ~p"/repositories"},
+                {"Tickets", ~p"/tickets"}
+              ]
+            }
+            navigate={path}
+            class="text-muted-foreground hover:text-foreground"
+          >
+            {name}
           </.link>
         </nav>
         <.theme_menu />

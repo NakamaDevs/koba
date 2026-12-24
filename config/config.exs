@@ -7,13 +7,10 @@
 # General application configuration
 import Config
 
-# The repository that Koba reads. Koba does not write to it.
-config :koba, repository: "NakamaDevs/atode"
-
 # The folder that holds all repositories: the parent folder of this one.
 config :koba, workspace: Path.expand("../..", __DIR__)
 
-# The GitHub accounts whose issue counts Koba reads.
+# The GitHub accounts whose repositories Koba reads. It does not write to them.
 config :koba, owners: ["NakamaDevs", "hectorddmx"]
 
 # Folders that more than one worktree uses. Koba shows their size.

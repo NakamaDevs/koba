@@ -8,7 +8,7 @@ defmodule KobaWeb.TicketsLiveTest do
 
   setup do
     start_supervised!(Koba.Jido)
-    repository = Application.fetch_env!(:koba, :repository)
+    repository = "example/repo"
 
     issue = fn number, body ->
       %Issue{
@@ -48,36 +48,43 @@ defmodule KobaWeb.TicketsLiveTest do
   end
 
   test "K1-AC2 an unknown ticket is shown as unknown", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/")
-    assert view |> element("#ticket-2") |> render() =~ "unknown"
+    {:ok, view, _html} = live(conn, ~p"/tickets")
+    assert view |> element("#ticket-example-repo-2") |> render() =~ "unknown"
   end
 
   test "K1-AC6 a ticket shows the rule, the quote, and the source", %{conn: conn} do
-    {:ok, view, html} = live(conn, ~p"/tickets/1")
+    {:ok, view, html} = live(conn, ~p"/tickets/example/repo/1")
     assert html =~ "owner_action"
     assert html =~ "until the owner confirms on the phone"
     assert has_element?(view, ~s(a[href="https://example.test/issues/1#c1"]))
   end
 
   test "K1-AC7 the page shows the time of the last good read", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/")
+    {:ok, view, _html} = live(conn, ~p"/tickets")
     assert view |> element("#last-good-read") |> render() =~ ~r/\d{4}-\d\d-\d\d \d\d:\d\d/
   end
 
   test "K2-AC1 a badge shows the state", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/")
-    assert has_element?(view, "#ticket-1 [data-state-badge].rounded-full", "accepting")
+    {:ok, view, _html} = live(conn, ~p"/tickets")
+
+    assert has_element?(
+             view,
+             "#ticket-example-repo-1 [data-state-badge].rounded-full",
+             "accepting"
+           )
   end
 
   test "K2-AC2 the breadcrumb goes back to the list", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/tickets/1")
+    {:ok, view, _html} = live(conn, ~p"/tickets/example/repo/1")
 
     view |> element("nav[aria-label=breadcrumb] a", "Tickets") |> render_click()
-    assert_redirect(view, ~p"/")
+    assert_redirect(view, ~p"/tickets")
   end
 
   test "K2-AC3 an alert shows that a ticket does not exist", %{conn: conn} do
-    {:ok, view, _html} = conn |> live(~p"/tickets/999") |> follow_redirect(conn, ~p"/")
+    {:ok, view, _html} =
+      conn |> live(~p"/tickets/example/repo/999") |> follow_redirect(conn, ~p"/tickets")
+
     assert has_element?(view, "#flash-error [role=alert][data-part=root]", "Ticket not found")
 
     # The alert adds left padding to each element after its icon. That padding hid Close.
@@ -99,17 +106,22 @@ defmodule KobaWeb.TicketsLiveTest do
     }
 
     :ok =
-      Koba.Workspace.observe(fn -> %{repositories: [], work: work, on_main: []} end, fn ->
-        {:ok, []}
-      end)
+      Koba.Workspace.observe(
+        fn ->
+          %{repositories: [], tickets: %{"example/repo" => %{"work" => work, "on_main" => []}}}
+        end,
+        fn ->
+          {:ok, []}
+        end
+      )
 
-    {:ok, view, _html} = live(conn, ~p"/")
-    assert has_element?(view, "#ticket-1 [data-wait=person] .lucide-user")
-    assert has_element?(view, "#ticket-1 [data-wait=person]", "person")
-    assert has_element?(view, "#ticket-1 [data-column=local]", "2 commits")
-    assert has_element?(view, "#ticket-1 [data-column=local]", "3 changes")
+    {:ok, view, _html} = live(conn, ~p"/tickets")
+    assert has_element?(view, "#ticket-example-repo-1 [data-wait=person] .lucide-user")
+    assert has_element?(view, "#ticket-example-repo-1 [data-wait=person]", "person")
+    assert has_element?(view, "#ticket-example-repo-1 [data-column=local]", "2 commits")
+    assert has_element?(view, "#ticket-example-repo-1 [data-column=local]", "3 changes")
 
-    {:ok, _view, html} = live(conn, ~p"/tickets/1")
+    {:ok, _view, html} = live(conn, ~p"/tickets/example/repo/1")
     assert html =~ ".worktrees/GH-1-example"
     assert html =~ "feat/GH-1-example"
   end
@@ -121,16 +133,18 @@ defmodule KobaWeb.TicketsLiveTest do
 
     :ok =
       Koba.Workspace.observe(
-        fn -> %{repositories: [], work: work, on_main: [1]} end,
+        fn ->
+          %{repositories: [], tickets: %{"example/repo" => %{"work" => work, "on_main" => [1]}}}
+        end,
         fn -> {:ok, []} end
       )
 
-    {:ok, view, _html} = live(conn, ~p"/")
-    assert has_element?(view, "#ticket-1 [data-step='13']", "13/20")
-    assert has_element?(view, "#ticket-1 [role=progressbar][aria-valuenow='65']")
-    assert has_element?(view, "#ticket-2 [data-step='8']", "8/20")
+    {:ok, view, _html} = live(conn, ~p"/tickets")
+    assert has_element?(view, "#ticket-example-repo-1 [data-step='13']", "13/20")
+    assert has_element?(view, "#ticket-example-repo-1 [role=progressbar][aria-valuenow='65']")
+    assert has_element?(view, "#ticket-example-repo-2 [data-step='8']", "8/20")
 
-    {:ok, view, html} = live(conn, ~p"/tickets/2")
+    {:ok, view, html} = live(conn, ~p"/tickets/example/repo/2")
     assert has_element?(view, "#steps li[aria-current=step]", "Committed on a branch")
     assert html =~ "Published and reported"
     assert html =~ "1 commit"
@@ -142,17 +156,25 @@ defmodule KobaWeb.TicketsLiveTest do
 
     :ok =
       Koba.Workspace.observe(
-        fn -> %{repositories: [], work: work, on_main: []} end,
+        fn ->
+          %{repositories: [], tickets: %{"example/repo" => %{"work" => work, "on_main" => []}}}
+        end,
         fn -> {:ok, []} end
       )
 
-    {:ok, view, _html} = live(conn, ~p"/")
-    assert has_element?(view, "#ticket-1 [data-column=local]", "2 commits")
-    assert has_element?(view, "#ticket-1 [data-column=local]", "2 worktrees, nothing new")
+    {:ok, view, _html} = live(conn, ~p"/tickets")
+    assert has_element?(view, "#ticket-example-repo-1 [data-column=local]", "2 commits")
+
+    assert has_element?(
+             view,
+             "#ticket-example-repo-1 [data-column=local]",
+             "2 worktrees, nothing new"
+           )
   end
 
   test "K5-AC1 K5-AC3 K5-AC5 the leftovers are below the open tickets", %{conn: conn} do
     item = %{
+      "repository" => "example/repo",
       "number" => 9,
       "branch" => "feat/GH-9-x",
       "folder" => ".worktrees/GH-9-x",
@@ -165,12 +187,14 @@ defmodule KobaWeb.TicketsLiveTest do
 
     closed = [
       %{
+        "repository" => "example/repo",
         "number" => 9,
         "title" => "Old",
         "url" => "https://example.test/9",
         "closed_at" => "2026-12-20T10:00:00Z"
       },
       %{
+        "repository" => "example/repo",
         "number" => 8,
         "title" => "Older",
         "url" => "https://example.test/8",
@@ -182,12 +206,12 @@ defmodule KobaWeb.TicketsLiveTest do
     items = [item, %{item | "number" => 8, "changes" => 2}]
     :ok = Koba.Cleanup.observe(fn -> %{items: items, shared: shared} end, fn -> {:ok, closed} end)
 
-    {:ok, view, html} = live(conn, ~p"/")
-    assert has_element?(view, "#done-9 [data-verdict=safe]", "safe to clean")
-    assert has_element?(view, "#done-9", "3.0 GB")
-    assert has_element?(view, "#done-9", ".worktrees/GH-9-x")
-    assert has_element?(view, "#done-8 [data-verdict=check]", "check first")
-    assert has_element?(view, "#done-8", "2 changed files")
+    {:ok, view, html} = live(conn, ~p"/tickets")
+    assert has_element?(view, "#done-example-repo-9 [data-verdict=safe]", "safe to clean")
+    assert has_element?(view, "#done-example-repo-9", "3.0 GB")
+    assert has_element?(view, "#done-example-repo-9", ".worktrees/GH-9-x")
+    assert has_element?(view, "#done-example-repo-8 [data-verdict=check]", "check first")
+    assert has_element?(view, "#done-example-repo-8", "2 changed files")
     assert has_element?(view, "#shared", "Dart packages")
     assert has_element?(view, "#shared", "2.0 GB")
 

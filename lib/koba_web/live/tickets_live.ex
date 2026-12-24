@@ -1,7 +1,7 @@
 defmodule KobaWeb.TicketsLive do
   use KobaWeb, :live_view
 
-  alias Koba.{Cleanup, Observer, Workspace}
+  alias Koba.{Board, Cleanup, Observer, Workspace}
 
   @impl true
   def mount(_params, _session, socket) do
@@ -11,7 +11,13 @@ defmodule KobaWeb.TicketsLive do
       Cleanup.subscribe()
     end
 
-    {:ok, load(socket)}
+    {:ok, assign(socket, page_title: "Tickets")}
+  end
+
+  @impl true
+  def handle_params(params, _uri, socket) do
+    only = params |> Map.get("repos", "") |> String.split(",", trim: true) |> Enum.uniq()
+    {:noreply, socket |> assign(only: only) |> load()}
   end
 
   @impl true
@@ -20,19 +26,32 @@ defmodule KobaWeb.TicketsLive do
       do: {:noreply, load(socket)}
 
   defp load(socket) do
-    repository = Application.fetch_env!(:koba, :repository)
-    %{tickets: tickets, last_good_read: read_at} = Observer.report(repository)
-    tickets = Workspace.with_progress(tickets)
-    waiting = Enum.filter(tickets, &(&1.finding.waiting_for == :person))
+    only = socket.assigns.only
+    board = Board.report(only)
+    unknown = Enum.reject(only, &Board.selected?(&1, board.names))
 
     assign(socket,
-      page_title: "Tickets",
-      repository: repository,
-      read_at: read_at,
-      done: Cleanup.report(),
-      waiting: Enum.sort_by(waiting, & &1.finding.since, DateTime),
-      tickets: Enum.sort_by(tickets, &{&1.finding.state, &1.number})
+      board: board,
+      # A selected repository stays in the filter, also when Koba has no tickets for it.
+      names: board.names ++ unknown,
+      unknown: if(only == [], do: [], else: Enum.map(unknown, &{&1, linear(&1)})),
+      many?: length(board.repositories) > 1,
+      done: Cleanup.report(only),
+      tickets: Enum.sort_by(board.tickets, &{&1.finding.state, &1.repository, &1.number})
     )
+  end
+
+  defp linear(name),
+    do:
+      Enum.find_value(
+        Workspace.report().repositories,
+        &(Board.selected?(&1.repository, [name]) && &1.linear)
+      )
+
+  defp toggle(only, name) do
+    if only != [] and Board.selected?(name, only),
+      do: Enum.reject(only, &Board.selected?(&1, [name])),
+      else: only ++ [name]
   end
 
   defp missing(%{missing_releases: []}), do: nil
@@ -43,37 +62,50 @@ defmodule KobaWeb.TicketsLive do
     ~H"""
     <Layouts.app flash={@flash}>
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight">{@repository}</h1>
+        <h1 class="text-2xl font-semibold tracking-tight">
+          {if @only == [], do: "All tickets", else: Enum.join(@only, ", ")}
+        </h1>
         <p id="last-good-read" class="text-sm text-muted-foreground">
-          Last good read: {read_time(@read_at)}
+          Last good read: {read_time(@board.read_at)}
         </p>
       </div>
 
-      <.card id="waiting-for-you">
-        <.card_header>
-          <.card_title class="text-lg">Waiting for you ({length(@waiting)})</.card_title>
-          <.card_description :if={@waiting == []}>No ticket waits for you.</.card_description>
-        </.card_header>
-        <.card_content :if={@waiting != []}>
-          <ul class="divide-y">
-            <li :for={ticket <- @waiting} class="space-y-1 py-4 first:pt-0 last:pb-0">
-              <div class="flex items-start justify-between gap-4">
-                <.link
-                  navigate={~p"/tickets/#{ticket.number}"}
-                  class="font-medium underline-offset-4 hover:underline"
-                >
-                  #{ticket.number} {ticket.title}
-                </.link>
-                <.state_badge finding={ticket.finding} />
-              </div>
-              <p class="text-sm">{ticket.finding.quote}</p>
-              <p class="text-sm text-muted-foreground">
-                Since {Calendar.strftime(ticket.finding.since, "%Y-%m-%d")}
-              </p>
-            </li>
-          </ul>
-        </.card_content>
-      </.card>
+      <nav id="filter" aria-label="Repositories" class="flex flex-wrap gap-2">
+        <.link
+          patch={tickets_path([])}
+          aria-current={@only == [] && "true"}
+          class={button_variant(%{variant: chip(@only == []), size: "sm"})}
+        >
+          All
+        </.link>
+        <.link
+          :for={name <- @names}
+          patch={tickets_path(toggle(@only, name))}
+          aria-current={@only != [] && Board.selected?(name, @only) && "true"}
+          class={
+            button_variant(%{
+              variant: chip(@only != [] and Board.selected?(name, @only)),
+              size: "sm"
+            })
+          }
+        >
+          {name}
+        </.link>
+      </nav>
+
+      <.alert :if={@unknown != []} id="no-tickets">
+        <.lucide name="lucide-info" />
+        <.alert_title>Not every selected repository has tickets in Koba</.alert_title>
+        <.alert_description>
+          <p :for={{name, linear} <- @unknown}>
+            {name}:
+            <span :if={linear}>its tickets are in Linear ({linear}). Koba cannot read Linear yet.</span>
+            <span :if={!linear}>it has no open issue on GitHub.</span>
+          </p>
+        </.alert_description>
+      </.alert>
+
+      <.waiting_card tickets={@board.waiting} repository?={@many?} />
 
       <.card>
         <.card_header>
@@ -91,10 +123,14 @@ defmodule KobaWeb.TicketsLive do
               </.table_row>
             </.table_header>
             <.table_body>
-              <.table_row :for={ticket <- @tickets} id={"ticket-#{ticket.number}"}>
+              <.table_row
+                :for={ticket <- @tickets}
+                id={"ticket-#{slug(ticket.repository)}-#{ticket.number}"}
+              >
                 <.table_cell>
+                  <p :if={@many?}><.repository_name repository={ticket.repository} /></p>
                   <.link
-                    navigate={~p"/tickets/#{ticket.number}"}
+                    navigate={ticket_path(ticket)}
                     class="font-medium underline-offset-4 hover:underline"
                   >
                     #{ticket.number} {ticket.title}
@@ -138,8 +174,12 @@ defmodule KobaWeb.TicketsLive do
               </.table_row>
             </.table_header>
             <.table_body>
-              <.table_row :for={ticket <- @done.tickets} id={"done-#{ticket.number}"}>
+              <.table_row
+                :for={ticket <- @done.tickets}
+                id={"done-#{slug(ticket.repository)}-#{ticket.number}"}
+              >
                 <.table_cell>
+                  <p :if={@many?}><.repository_name repository={ticket.repository} /></p>
                   <a href={ticket.url} class="font-medium underline-offset-4 hover:underline">
                     #{ticket.number} {ticket.title}
                   </a>
@@ -147,11 +187,12 @@ defmodule KobaWeb.TicketsLive do
                 </.table_cell>
                 <.leftovers group={ticket} />
               </.table_row>
-              <.table_row :if={@done.other.items != []} id="done-other">
+              <.table_row :for={other <- @done.other} id={"done-other-" <> slug(other.repository)}>
                 <.table_cell>
+                  <p :if={@many?}><.repository_name repository={other.repository} /></p>
                   <p class="font-medium">No ticket number in the name</p>
                 </.table_cell>
-                <.leftovers group={@done.other} />
+                <.leftovers group={other} />
               </.table_row>
             </.table_body>
           </.table>
@@ -241,6 +282,9 @@ defmodule KobaWeb.TicketsLive do
       {_, reasons} -> reasons
     end
   end
+
+  defp chip(true), do: "default"
+  defp chip(false), do: "outline"
 
   defp verdict_text(:safe), do: "safe to clean"
   defp verdict_text(:check), do: "check first"

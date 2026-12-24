@@ -7,6 +7,7 @@ defmodule KobaWeb.CoreComponents do
   """
   use Phoenix.Component
   use SaladUI
+  use KobaWeb, :verified_routes
 
   alias Phoenix.LiveView.JS
 
@@ -162,6 +163,64 @@ defmodule KobaWeb.CoreComponents do
       />
       <p class="text-muted-foreground">{@step.name}</p>
     </div>
+    """
+  end
+
+  @doc "The address of the tickets of some repositories. An empty list means all."
+  def tickets_path([]), do: ~p"/tickets"
+  def tickets_path(repositories), do: ~p"/tickets?#{[repos: Enum.join(repositories, ",")]}"
+
+  def ticket_path(ticket), do: "/tickets/#{ticket.repository}/#{ticket.number}"
+
+  @doc "A part of a DOM id for a repository."
+  def slug(repository), do: String.replace(repository, ~r/[^\w-]/, "-")
+
+  attr :repository, :string, required: true
+
+  def repository_name(assigns) do
+    ~H"""
+    <.link
+      navigate={tickets_path([@repository])}
+      class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+    >
+      <.lucide name="lucide-folder-git-2" class="size-3" /> {@repository}
+    </.link>
+    """
+  end
+
+  @doc "The tickets that wait for the owner, the oldest first."
+  attr :tickets, :list, required: true
+  attr :repository?, :boolean, default: true
+
+  def waiting_card(assigns) do
+    ~H"""
+    <.card id="waiting-for-you">
+      <.card_header>
+        <.card_title class="text-lg">Waiting for you ({length(@tickets)})</.card_title>
+        <.card_description :if={@tickets == []}>No ticket waits for you.</.card_description>
+      </.card_header>
+      <.card_content :if={@tickets != []}>
+        <ul class="divide-y">
+          <li :for={ticket <- @tickets} class="space-y-1 py-4 first:pt-0 last:pb-0">
+            <.repository_name :if={@repository?} repository={ticket.repository} />
+            <div class="flex items-start justify-between gap-4">
+              <.link
+                navigate={ticket_path(ticket)}
+                class="font-medium underline-offset-4 hover:underline"
+              >
+                #{ticket.number} {ticket.title}
+              </.link>
+              <.state_badge finding={ticket.finding} />
+            </div>
+            <p class="text-sm">{ticket.finding.quote}</p>
+            <p class="text-sm text-muted-foreground">
+              Since {Calendar.strftime(ticket.finding.since, "%Y-%m-%d")}
+              <span :if={ticket.step}>· Step {ticket.step.number} of 20: {ticket.step.name}</span>
+            </p>
+          </li>
+        </ul>
+      </.card_content>
+    </.card>
     """
   end
 

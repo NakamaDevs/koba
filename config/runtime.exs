@@ -32,10 +32,6 @@ if config_env() != :test do
   if owners = System.get_env("KOBA_OWNERS") do
     config :koba, owners: String.split(owners, ",", trim: true)
   end
-
-  if repository = System.get_env("KOBA_REPOSITORY") do
-    config :koba, repository: repository
-  end
 end
 
 if config_env() == :dev do

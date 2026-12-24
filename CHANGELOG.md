@@ -2,10 +2,22 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
 ### Added
 
-- Local settings for the workspace, the GitHub owners, and the repository, in
-  `mise.local.toml`.
+- Home shows what waits for you and what is in work, in all repositories.
+- Koba reads the tickets of each repository that has open issues on GitHub.
+- The Tickets page has a filter for one or more repositories. The address keeps it.
+- Each repository has a link to its tickets in Koba and a link to GitHub, also with
+  a right-click on its name. Select more than one to open them together.
+- A repository that tracks its work in Linear shows its Linear project.
+- Local settings for the workspace and the GitHub owners, in `mise.local.toml`.
+
+### Changed
+
+- The address of a ticket has its repository: `/tickets/owner/name/1`.
+- Koba compares local work with the default branch of each repository.
 
 ## [0.2.0] - 2026-12-24
 

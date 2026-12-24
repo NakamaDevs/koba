@@ -11,38 +11,39 @@ defmodule Koba.Cleanup.Disk do
   @doc "Each worktree and each branch of a repository, but not the main worktree."
   def items(directory, used \\ used_folders()) do
     [main | worktrees] = worktrees(directory)
+    base = Koba.Workspace.Local.base(directory)
     checked_out = Enum.map([main | worktrees], & &1.branch)
 
     branches =
       for branch <- branches(directory),
-          branch not in ["main" | checked_out],
+          branch not in [String.replace_prefix(base, "origin/", "") | checked_out],
           do: %{branch: branch, folder: nil, ref: branch}
 
     (worktrees ++ branches)
     # Four at a time: the disk has other work to do.
-    |> Task.async_stream(&item(directory, main.folder, &1, used),
+    |> Task.async_stream(&item(directory, main.folder, base, &1, used),
       max_concurrency: 4,
       timeout: :infinity
     )
     |> Enum.map(fn {:ok, item} -> item end)
   end
 
-  @doc "The caches from the configuration that exist, and the Docker volumes of a repository."
-  def shared(caches, repository) do
+  @doc "The caches from the configuration that exist, and the Docker volumes of the repositories."
+  def shared(caches, repositories) do
     folders =
       for {name, path} <- caches, folder = Path.expand(path), File.dir?(folder) do
         %{"name" => name, "path" => path, "kb" => size([folder])}
       end
 
-    folders ++ volumes(repository |> String.split("/") |> List.last())
+    folders ++ volumes(Enum.map(repositories, &(&1 |> String.split("/") |> List.last())))
   end
 
-  defp item(directory, root, %{folder: folder} = found, used) do
+  defp item(directory, root, base, %{folder: folder} = found, used) do
     %{
       "number" => number(found),
       "branch" => found.branch,
       "folder" => folder && Path.relative_to(folder, root),
-      "commits" => commits(directory, found.ref),
+      "commits" => commits(directory, base, found.ref),
       "changes" => if(folder, do: changes(folder), else: 0),
       "in_use" => if(folder, do: used?(folder, used), else: false),
       "kb" => if(folder, do: size([folder]), else: 0),
@@ -58,8 +59,8 @@ defmodule Koba.Cleanup.Disk do
   end
 
   # `git cherry` skips a commit that main has with a different SHA.
-  defp commits(directory, ref) do
-    with {:ok, text} <- git(directory, ["cherry", "origin/main", ref]),
+  defp commits(directory, base, ref) do
+    with {:ok, text} <- git(directory, ["cherry", base, ref]),
          do: text |> lines() |> Enum.count(&String.starts_with?(&1, "+"))
   end
 
@@ -118,11 +119,11 @@ defmodule Koba.Cleanup.Disk do
     end
   end
 
-  defp volumes(name) do
+  defp volumes(names) do
     case System.cmd("docker", ~w(volume ls --format {{.Name}}), stderr_to_stdout: true) do
       {text, 0} ->
         for volume <- lines(text),
-            String.contains?(volume, name),
+            String.starts_with?(volume, Enum.flat_map(names, &[&1 <> "-", &1 <> "_"])),
             do: %{"name" => volume_name(volume), "path" => volume, "kb" => nil}
 
       _ ->

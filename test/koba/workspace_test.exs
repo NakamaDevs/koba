@@ -39,8 +39,7 @@ defmodule Koba.WorkspaceTest do
           local("busy", ".", "example/Busy", 9),
           local("busy/part", "busy", "Other/part", 0)
         ],
-        work: %{},
-        on_main: []
+        tickets: %{}
       }
     end
   end
@@ -76,6 +75,16 @@ defmodule Koba.WorkspaceTest do
 
   test "there is an empty report before the first read" do
     assert %{repositories: [], local_read_at: nil, github_read_at: nil} = Workspace.report()
-    assert Workspace.with_progress([]) == []
+    assert Workspace.with_progress("example/repo", []) == []
+  end
+
+  test "K6 reads the tickets of each repository that has open issues" do
+    archived = %{remote("Example/old", 5, 0) | "archived" => true}
+    {:ok, counts} = github().()
+
+    :ok =
+      Workspace.observe(scan(), fn -> {:ok, [remote("Example/none", 0, 1), archived | counts]} end)
+
+    assert Workspace.sources() == ["Example/busy", "Example/cloud"]
   end
 end

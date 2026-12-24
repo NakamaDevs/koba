@@ -1,5 +1,5 @@
 defmodule Koba.Cleanup.Poller do
-  @moduledoc "Reads the leftovers at the start and then every hour. It measures many files."
+  @moduledoc "Reads the leftovers after the first read of the workspace and then every hour."
   use GenServer
   require Logger
 
@@ -8,20 +8,22 @@ defmodule Koba.Cleanup.Poller do
   def start_link(_options), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
   @impl true
-  def init(nil), do: {:ok, nil, {:continue, :read}}
+  def init(nil) do
+    Koba.Workspace.subscribe()
+    {:ok, :waits}
+  end
 
   @impl true
-  def handle_continue(:read, state), do: read(state)
+  def handle_info(:workspace_observed, :waits), do: read()
+  def handle_info(:workspace_observed, state), do: {:noreply, state}
+  def handle_info(:read, _state), do: read()
 
-  @impl true
-  def handle_info(:read, state), do: read(state)
-
-  defp read(state) do
+  defp read do
     with {:error, reason} <- Koba.Cleanup.observe() do
       Logger.warning("read of the closed tickets failed: #{inspect(reason)}")
     end
 
     Process.send_after(self(), :read, @interval)
-    {:noreply, state}
+    {:noreply, :reads}
   end
 end

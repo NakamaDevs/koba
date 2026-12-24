@@ -6,25 +6,25 @@ defmodule KobaWeb.RepositoriesLive do
   @impl true
   def mount(_params, _session, socket) do
     if connected?(socket), do: Workspace.subscribe()
-    {:ok, socket |> assign(page_title: "Repositories") |> load()}
+    {:ok, socket |> assign(page_title: "Repositories", selected: []) |> load()}
   end
 
   @impl true
   def handle_info(:workspace_observed, socket), do: {:noreply, load(socket)}
 
-  defp load(socket) do
-    assign(socket,
-      report: Workspace.report(),
-      observed: String.downcase(Application.fetch_env!(:koba, :repository))
-    )
+  @impl true
+  def handle_event("select", %{"repository" => name}, socket) do
+    selected = socket.assigns.selected
+    selected = if name in selected, do: List.delete(selected, name), else: selected ++ [name]
+    {:noreply, assign(socket, selected: selected)}
   end
+
+  defp load(socket), do: assign(socket, report: Workspace.report())
 
   # A folder and a repository that is only on GitHub can have the same name.
   defp id(%{path: nil, name: name}), do: "github-" <> name
   defp id(%{path: "."}), do: "repository-root"
   defp id(%{path: path}), do: "repository-" <> String.replace(path, ~r/[^\w-]/, "-")
-
-  defp observed?(row, observed), do: row.repository && String.downcase(row.repository) == observed
 
   defp date(nil), do: "none"
   defp date(time), do: Calendar.strftime(time, "%Y-%m-%d")
@@ -94,6 +94,14 @@ defmodule KobaWeb.RepositoriesLive do
         </p>
       </div>
 
+      <.alert :if={@report.local_read_at == nil} id="first-read">
+        <.lucide name="lucide-loader" />
+        <.alert_title>Koba reads your repositories for the first time</.alert_title>
+        <.alert_description>
+          This takes about a minute. The page shows them when they are ready.
+        </.alert_description>
+      </.alert>
+
       <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <.total
           id="total-repositories"
@@ -129,14 +137,25 @@ defmodule KobaWeb.RepositoriesLive do
 
       <.card>
         <.card_header>
-          <.card_title class="text-lg">Most active first</.card_title>
+          <div class="flex min-h-9 items-center justify-between gap-4">
+            <.card_title class="text-lg">Most active first</.card_title>
+            <.link
+              :if={@selected != []}
+              id="open-selection"
+              navigate={tickets_path(@selected)}
+              class={button_variant(%{size: "sm"})}
+            >
+              Tickets of {plural(length(@selected), "repository", "repositories")}
+            </.link>
+          </div>
           <.card_description>
-            A child repository is below its parent. The counts are GitHub issues: issues in
-            Linear are not here. Each activity chart has its own scale.
+            Select a name to see its tickets in Koba, or right-click it for all options. A child
+            repository is below its parent. The counts are GitHub issues: issues in Linear are not
+            here. Each activity chart has its own scale.
           </.card_description>
         </.card_header>
         <.card_content class="overflow-x-auto">
-          <.table class="[&_th]:px-3 [&_td]:px-3">
+          <.table class="[&_th]:px-2 [&_td]:px-2">
             <.table_header>
               <.table_row>
                 <.table_head>Repository</.table_head>
@@ -148,21 +167,57 @@ defmodule KobaWeb.RepositoriesLive do
                 <.table_head class="whitespace-nowrap">Last activity</.table_head>
               </.table_row>
             </.table_header>
-            <.table_body>
+            <.table_body id="repository-rows" phx-hook="RepositoryMenu">
               <.table_row :for={row <- @report.repositories} id={id(row)}>
                 <.table_cell class="py-3">
                   <div
                     class="flex items-center gap-2 whitespace-nowrap"
                     style={"padding-left: #{row.depth * 1.25}rem"}
                   >
+                    <.checkbox
+                      :if={row.repository}
+                      value={row.repository in @selected}
+                      phx-click="select"
+                      phx-value-repository={row.repository}
+                      aria-label={"Select #{row.name}"}
+                    />
                     <.lucide
                       name={if row.depth == 0, do: "lucide-folder-tree", else: "lucide-folder-git-2"}
                       class="text-muted-foreground"
                     />
-                    <a :if={row.url} href={row.url} class="font-medium hover:underline">{row.name}</a>
-                    <span :if={!row.url} class="font-medium" title={row.repository}>{row.name}</span>
+                    <.link
+                      :if={row.repository}
+                      navigate={tickets_path([row.repository])}
+                      class="font-medium hover:underline"
+                      data-koba={tickets_path([row.repository])}
+                      data-github={row.url}
+                    >
+                      {row.name}
+                    </.link>
+                    <span :if={!row.repository} class="font-medium">{row.name}</span>
+                    <.link
+                      :if={row.repository}
+                      navigate={tickets_path([row.repository])}
+                      class="text-muted-foreground hover:text-foreground"
+                      aria-label={"Tickets of #{row.name} in Koba"}
+                      title="Tickets in Koba"
+                    >
+                      <.lucide name="lucide-list-checks" />
+                    </.link>
+                    <a
+                      :if={row.url}
+                      href={row.url}
+                      class="text-muted-foreground hover:text-foreground"
+                      aria-label={"#{row.name} on GitHub"}
+                      title="Open on GitHub"
+                    >
+                      <.lucide name="lucide-external-link" />
+                    </a>
                     <.badge :if={row.submodule?} variant="outline">submodule</.badge>
                     <.badge :if={row.meta?} variant="outline">meta</.badge>
+                    <.badge :if={row.linear && !(row.issues && row.issues > 0)} variant="outline">
+                      Linear: {row.linear}
+                    </.badge>
                     <.badge :if={!row.local?} variant="outline">GitHub only</.badge>
                     <.badge :if={row.archived?} variant="outline">archived</.badge>
                   </div>
@@ -172,12 +227,7 @@ defmodule KobaWeb.RepositoriesLive do
                   {row.commits}
                 </.table_cell>
                 <.table_cell data-column="issues" class="py-3 text-right tabular-nums">
-                  <.link
-                    :if={observed?(row, @observed)}
-                    navigate={~p"/"}
-                    class="font-medium underline underline-offset-4"
-                  >{row.issues || "–"}</.link>
-                  <span :if={!observed?(row, @observed)}>{row.issues || "–"}</span>
+                  {row.issues || "–"}
                 </.table_cell>
                 <.table_cell data-column="pulls" class="py-3 text-right tabular-nums">
                   {row.pulls || "–"}
@@ -193,6 +243,28 @@ defmodule KobaWeb.RepositoriesLive do
           </.table>
         </.card_content>
       </.card>
+
+      <div
+        id="repository-menu"
+        popover="manual"
+        phx-update="ignore"
+        role="menu"
+        class="fixed m-0 w-48 rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+      >
+        <a
+          :for={
+            {target, icon, text} <- [
+              {"koba", "lucide-list-checks", "Tickets in Koba"},
+              {"github", "lucide-external-link", "Open on GitHub"}
+            ]
+          }
+          id={"repository-menu-" <> target}
+          role="menuitem"
+          class="flex items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-accent focus:bg-accent focus:outline-hidden"
+        >
+          <.lucide name={icon} /> {text}
+        </a>
+      </div>
     </Layouts.app>
     """
   end

@@ -9,9 +9,9 @@ defmodule Koba.ApplicationTest do
     assert position.(Koba.Jido) < position.(KobaWeb.Endpoint)
 
     assert Enum.take(ids, -3) == [
-             Koba.Workspace.Poller,
              Koba.Observer.Poller,
-             Koba.Cleanup.Poller
+             Koba.Cleanup.Poller,
+             Koba.Workspace.Poller
            ]
   end
 end

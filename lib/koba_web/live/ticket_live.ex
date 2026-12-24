@@ -1,16 +1,14 @@
 defmodule KobaWeb.TicketLive do
   use KobaWeb, :live_view
 
-  alias Koba.Tickets.Store
-
   @impl true
-  def mount(%{"number" => number}, _session, socket) do
+  def mount(%{"owner" => owner, "name" => name, "number" => number}, _session, socket) do
     with {number, ""} <- Integer.parse(number),
-         {:ok, ticket} <- Store.fetch(Application.fetch_env!(:koba, :repository), number) do
-      [ticket] = Koba.Workspace.with_progress([ticket])
-      {:ok, assign(socket, ticket: ticket, page_title: "##{number}")}
+         {:ok, ticket} <- Koba.Board.ticket("#{owner}/#{name}", number) do
+      {:ok, assign(socket, ticket: ticket, page_title: "#{name}##{number}")}
     else
-      _ -> {:ok, socket |> put_flash(:error, "Ticket not found") |> push_navigate(to: ~p"/")}
+      _ ->
+        {:ok, socket |> put_flash(:error, "Ticket not found") |> push_navigate(to: ~p"/tickets")}
     end
   end
 
@@ -21,7 +19,18 @@ defmodule KobaWeb.TicketLive do
       <.breadcrumb>
         <.breadcrumb_list>
           <.breadcrumb_item>
-            <.link navigate={~p"/"} class="transition-colors hover:text-foreground">Tickets</.link>
+            <.link navigate={~p"/tickets"} class="transition-colors hover:text-foreground">
+              Tickets
+            </.link>
+          </.breadcrumb_item>
+          <.breadcrumb_separator />
+          <.breadcrumb_item>
+            <.link
+              navigate={tickets_path([@ticket.repository])}
+              class="transition-colors hover:text-foreground"
+            >
+              {@ticket.repository}
+            </.link>
           </.breadcrumb_item>
           <.breadcrumb_separator />
           <.breadcrumb_item>

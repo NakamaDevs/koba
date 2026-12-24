@@ -10,23 +10,30 @@ defmodule Koba.Workspace do
 
   def subscribe, do: Phoenix.PubSub.subscribe(Koba.PubSub, @topic)
 
-  @doc "Saves the two reads separately, so an error of GitHub keeps its last good data."
+  @doc """
+  Saves the two reads separately, so an error of GitHub keeps its last good data.
+  GitHub is first, because it says which repositories have tickets.
+  """
   def observe(scan \\ &scan/0, read \\ &read_github/0) do
-    %{repositories: repositories, work: work, on_main: on_main} = scan.()
-
-    save(
-      local: %{"repositories" => repositories, "work" => work, "on_main" => on_main},
-      local_read_at: now()
-    )
-
     result =
       with {:ok, counts} <- read.() do
         save(github: %{"repositories" => counts}, github_read_at: now())
         :ok
       end
 
+    %{repositories: repositories, tickets: tickets} = scan.()
+    save(local: %{"repositories" => repositories, "tickets" => tickets}, local_read_at: now())
+
     Phoenix.PubSub.broadcast(Koba.PubSub, @topic, :workspace_observed)
     result
+  end
+
+  @doc "The repositories whose tickets Koba reads."
+  def sources do
+    for item <- last_read().github["repositories"],
+        (item["issues"] || 0) > 0,
+        !item["archived"],
+        do: item["repository"]
   end
 
   def report do
@@ -41,20 +48,20 @@ defmodule Koba.Workspace do
     }
   end
 
-  @doc "Adds the local work and the step to tickets of the repository that Koba observes."
-  def with_progress(tickets) do
-    local = last_read().local
+  @doc "Adds the repository, the local work, and the step to the tickets of a repository."
+  def with_progress(repository, tickets) do
+    local = last_read().local["tickets"][String.downcase(repository)] || %{}
     on_main = MapSet.new(local["on_main"] || [])
 
     for ticket <- tickets do
-      work = Map.get(local["work"], to_string(ticket.number), [])
+      work = Map.get(local["work"] || %{}, to_string(ticket.number), [])
       step = Progress.at(ticket.board_status, work, ticket.number in on_main)
-      Map.merge(Map.from_struct(ticket), %{work: work, step: step})
+      Map.merge(Map.from_struct(ticket), %{repository: repository, work: work, step: step})
     end
   end
 
   @doc "The folder of a repository on this computer, or nil."
-  def clone(repository, repositories \\ Local.scan(Application.fetch_env!(:koba, :workspace))) do
+  def clone(repository, repositories \\ last_read().local["repositories"]) do
     found =
       Enum.find(repositories, &(key(&1) == String.downcase(repository) and !&1["submodule"]))
 
@@ -62,15 +69,15 @@ defmodule Koba.Workspace do
   end
 
   defp scan do
-    root = Application.fetch_env!(:koba, :workspace)
-    repositories = Local.scan(root)
-    directory = clone(Application.fetch_env!(:koba, :repository), repositories)
+    repositories = Local.scan(Application.fetch_env!(:koba, :workspace))
 
-    %{
-      repositories: repositories,
-      work: if(directory, do: Local.ticket_work(directory), else: %{}),
-      on_main: if(directory, do: Local.main_tickets(directory), else: [])
-    }
+    tickets =
+      for repository <- sources(), directory = clone(repository, repositories), into: %{} do
+        {String.downcase(repository),
+         %{"work" => Local.ticket_work(directory), "on_main" => Local.main_tickets(directory)}}
+      end
+
+    %{repositories: repositories, tickets: tickets}
   end
 
   defp read_github do
@@ -127,6 +134,7 @@ defmodule Koba.Workspace do
       meta?: local["meta"] == true,
       archived?: github["archived"] == true,
       worktrees: local["worktrees"],
+      linear: local["linear"],
       issues: github["issues"],
       pulls: github["pulls"],
       commits: max(local_commits, github["commits"] || 0),

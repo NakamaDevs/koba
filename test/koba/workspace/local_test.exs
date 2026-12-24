@@ -72,4 +72,29 @@ defmodule Koba.Workspace.LocalTest do
     refute Map.has_key?(work, "8")
     assert [%{"folder" => nil, "commits" => 1, "changes" => 0}] = work["10"]
   end
+
+  test "K6-AC5 finds the Linear project of a repository", %{tmp_dir: root} do
+    app = repository!(Path.join(root, "app"), "git@github.com:Example/app.git")
+    repository!(Path.join(root, "plain"), "git@github.com:Example/plain.git")
+    File.mkdir_p!(Path.join(app, ".nakama"))
+
+    File.write!(Path.join(app, ".nakama/repository.toml"), """
+    [[skills.sources]]
+    name = "other"
+
+    [linear]
+    team = "ABC"
+    project = "My App"
+    """)
+
+    assert [%{"linear" => "ABC / My App"}, %{"linear" => nil}] = Local.scan(root)
+  end
+
+  test "K6 compares with the default branch of the clone", %{tmp_dir: root} do
+    app = repository!(Path.join(root, "app"), "git@github.com:Example/app.git")
+    assert Local.base(app) == "origin/main"
+    git!(app, ["update-ref", "refs/remotes/origin/trunk", "main"])
+    git!(app, ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"])
+    assert Local.base(app) == "origin/trunk"
+  end
 end

@@ -6,7 +6,7 @@ defmodule Koba.Cleanup do
   """
 
   alias Koba.Cleanup.{Disk, Read}
-  alias Koba.{Repo, Workspace}
+  alias Koba.{Board, Repo, Workspace}
 
   @topic "cleanup"
   @id 1
@@ -27,14 +27,17 @@ defmodule Koba.Cleanup do
     result
   end
 
-  def report do
+  @doc "`only` is a list of repository names. An empty list means all."
+  def report(only \\ []) do
     read = Repo.get(Read, @id) || %Read{}
-    by_number = Enum.group_by(read.disk["items"], & &1["number"])
-    closed = read.closed["tickets"]
+    shown = &Board.selected?(&1["repository"], only)
+    by_ticket = read.disk["items"] |> Enum.filter(shown) |> Enum.group_by(&key/1)
+    closed = Enum.filter(read.closed["tickets"], shown)
 
     tickets =
-      for ticket <- closed, items = by_number[ticket["number"]] do
+      for ticket <- closed, items = by_ticket[key(ticket)] do
         Map.merge(group(items), %{
+          repository: ticket["repository"],
           number: ticket["number"],
           title: ticket["title"],
           url: ticket["url"],
@@ -42,11 +45,15 @@ defmodule Koba.Cleanup do
         })
       end
 
+    other =
+      for {{repository, nil}, items} <- by_ticket,
+          do: Map.put(group(items), :repository, repository)
+
     all = Enum.flat_map(tickets, & &1.items)
 
     %{
       tickets: Enum.sort_by(tickets, &{-&1.kb, -&1.number}),
-      other: group(Map.get(by_number, nil, [])),
+      other: Enum.sort_by(other, &(-&1.kb)),
       closed: length(closed),
       kb: sum(all, "kb"),
       safe_kb: all |> Enum.filter(&match?({:safe, _}, verdict([&1]))) |> sum("kb"),
@@ -54,6 +61,8 @@ defmodule Koba.Cleanup do
       read_at: read.read_at
     }
   end
+
+  defp key(item), do: {item["repository"], item["number"]}
 
   @doc "Whether all items are safe to clean. Only a clear answer to each question is safe."
   def verdict(items) do
@@ -95,16 +104,31 @@ defmodule Koba.Cleanup do
   defp sum(items, field), do: items |> Enum.map(&(&1[field] || 0)) |> Enum.sum()
 
   defp disk do
-    repository = Application.fetch_env!(:koba, :repository)
-    directory = Workspace.clone(repository)
+    repositories = Workspace.sources()
+
+    items =
+      for repository <- repositories,
+          directory = Workspace.clone(repository),
+          item <- Disk.items(directory),
+          do: Map.put(item, "repository", repository)
 
     %{
-      items: if(directory, do: Disk.items(directory), else: []),
-      shared: Disk.shared(Application.fetch_env!(:koba, :shared_caches), repository)
+      items: items,
+      shared: Disk.shared(Application.fetch_env!(:koba, :shared_caches), repositories)
     }
   end
 
-  defp closed, do: Koba.GitHub.Client.closed(Application.fetch_env!(:koba, :repository))
+  defp closed do
+    Enum.reduce_while(Workspace.sources(), {:ok, []}, fn repository, {:ok, all} ->
+      case Koba.GitHub.Client.closed(repository) do
+        {:ok, tickets} ->
+          {:cont, {:ok, all ++ Enum.map(tickets, &Map.put(&1, "repository", repository))}}
+
+        {:error, reason} ->
+          {:halt, {:error, reason}}
+      end
+    end)
+  end
 
   defp save(changes) do
     %Read{id: @id}

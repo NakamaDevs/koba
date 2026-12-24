@@ -1,0 +1,105 @@
+defmodule KobaWeb.HomeLive do
+  @moduledoc "What is pressing in all repositories."
+  use KobaWeb, :live_view
+
+  alias Koba.{Board, Observer, Workspace}
+
+  @impl true
+  def mount(_params, _session, socket) do
+    if connected?(socket) do
+      Observer.subscribe()
+      Workspace.subscribe()
+    end
+
+    {:ok, socket |> assign(page_title: "Home") |> load()}
+  end
+
+  @impl true
+  def handle_info(event, socket) when event in [:observed, :workspace_observed],
+    do: {:noreply, load(socket)}
+
+  defp load(socket) do
+    board = Board.report()
+
+    in_work =
+      board.tickets
+      |> Enum.filter(&(Board.in_work?(&1) and &1.finding.waiting_for != :person))
+      |> Enum.sort_by(&{-((&1.step && &1.step.number) || 0), &1.repository, &1.number})
+
+    assign(socket,
+      board: board,
+      in_work: in_work,
+      repositories: Enum.sort_by(board.repositories, &{-&1.waiting, -&1.in_work, -&1.open})
+    )
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <Layouts.app flash={@flash}>
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight">Home</h1>
+        <p id="last-good-read" class="text-sm text-muted-foreground">
+          All repositories. Last good read: {read_time(@board.read_at)}
+        </p>
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <.link
+          :for={repository <- @repositories}
+          id={"home-" <> slug(repository.name)}
+          navigate={tickets_path([repository.name])}
+          class="rounded-xl"
+        >
+          <.card class="h-full transition-colors hover:bg-accent">
+            <.card_content class="space-y-1 p-4">
+              <p class="flex items-center gap-2 font-medium">
+                <.lucide name="lucide-folder-git-2" class="text-muted-foreground" />
+                <span class="truncate">{repository.name}</span>
+              </p>
+              <p class="text-sm text-muted-foreground">{plural(repository.open, "open ticket")}</p>
+              <p class="flex gap-3 text-sm">
+                <span :if={repository.waiting > 0}>{repository.waiting} for you</span>
+                <span :if={repository.in_work > 0}>{repository.in_work} in work here</span>
+              </p>
+            </.card_content>
+          </.card>
+        </.link>
+      </div>
+
+      <.waiting_card tickets={@board.waiting} />
+
+      <.card :if={@in_work != []} id="in-work">
+        <.card_header>
+          <.card_title class="text-lg">In work on this computer ({length(@in_work)})</.card_title>
+          <.card_description>
+            These tickets have commits or changes that are not in main.
+          </.card_description>
+        </.card_header>
+        <.card_content>
+          <ul class="divide-y">
+            <li
+              :for={ticket <- @in_work}
+              class="flex flex-wrap items-start justify-between gap-4 py-4 first:pt-0 last:pb-0"
+            >
+              <div class="min-w-0 flex-1 basis-64 space-y-1">
+                <.repository_name repository={ticket.repository} />
+                <p>
+                  <.link
+                    navigate={ticket_path(ticket)}
+                    class="font-medium underline-offset-4 hover:underline"
+                  >
+                    #{ticket.number} {ticket.title}
+                  </.link>
+                </p>
+              </div>
+              <.step step={ticket.step} />
+              <div class="w-40"><.local_work work={ticket.work} /></div>
+            </li>
+          </ul>
+        </.card_content>
+      </.card>
+    </Layouts.app>
+    """
+  end
+end

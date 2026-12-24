@@ -1,28 +1,46 @@
 defmodule Koba.Observer.Poller do
-  @moduledoc "Reads the repository at the start and then every five minutes."
+  @moduledoc """
+  Reads the tickets of each repository at the start and then every five minutes.
+  A repository that the workspace finds later gets its first read at once.
+  """
   use GenServer
   require Logger
 
+  alias Koba.{Observer, Workspace}
+
   @interval :timer.minutes(5)
 
-  def start_link(repository), do: GenServer.start_link(__MODULE__, repository, name: __MODULE__)
+  def start_link(_options), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
   @impl true
-  def init(repository), do: {:ok, repository, {:continue, :read}}
+  def init(nil) do
+    Workspace.subscribe()
+    {:ok, nil, {:continue, :read}}
+  end
 
   @impl true
-  def handle_continue(:read, repository), do: read(repository)
+  def handle_continue(:read, state), do: read(state)
 
   @impl true
-  def handle_info(:read, repository), do: read(repository)
+  def handle_info(:read, state), do: read(state)
 
-  defp read(repository) do
-    case Koba.Observer.observe(repository) do
-      :ok -> :ok
-      {:error, reason} -> Logger.warning("read of #{repository} failed: #{inspect(reason)}")
-    end
+  def handle_info(:workspace_observed, state) do
+    Enum.each(Workspace.sources() -- known(), &observe/1)
+    {:noreply, state}
+  end
 
+  # A repository with no open issue is not a source, but its last tickets must go.
+  defp read(state) do
+    Enum.each(Enum.uniq(known() ++ Workspace.sources()), &observe/1)
     Process.send_after(self(), :read, @interval)
-    {:noreply, repository}
+    {:noreply, state}
+  end
+
+  defp known, do: Enum.map(Observer.reads(), &elem(&1, 0))
+
+  defp observe(repository) do
+    with {:error, reason} <- Observer.observe(repository) do
+      Logger.warning("read of #{repository} failed: #{inspect(reason)}")
+    end
   end
 end

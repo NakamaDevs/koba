@@ -7,7 +7,8 @@ ticket and the evidence for it.
 Koba only reads. It sends no write request to GitHub, and it changes nothing in
 your repositories.
 
-- **Tickets:** the open issues of one GitHub repository. Each one has a state, a
+- **Home:** what waits for you, and what is in work, in all repositories.
+- **Tickets:** the open GitHub issues of all repositories, or of a selection. Each one has a state, a
   step from 1 (backlog) to 20 (published and reported), what it waits for, and
   the local work that is not in `main`.
 - **Done, still on this computer:** the worktrees, branches, and build output of
@@ -38,7 +39,6 @@ ten minutes. Put your own settings in
 [env]
 KOBA_WORKSPACE = "~/Developer/example"   # the folder that holds your repositories
 KOBA_OWNERS = "example-org"              # GitHub accounts, with commas between them
-KOBA_REPOSITORY = "example-org/app"      # the repository whose tickets you see
 ```
 
 `GITHUB_TOKEN` replaces the token of `gh`. Use a token with read access only
@@ -59,6 +59,7 @@ mise run git-hooks:install   # run it before each push
 - [K3: show each repository and the local work](docs/specs/k3-repositories.md)
 - [K4: show how near a ticket is to its end](docs/specs/k4-steps.md)
 - [K5: show what finished tickets left on this computer](docs/specs/k5-leftovers.md)
+- [K6: show every repository, not only one](docs/specs/k6-many-repositories.md)
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.
 - `lib/koba/tickets/ticket_agent.ex` is one durable Jido agent for each issue.
 

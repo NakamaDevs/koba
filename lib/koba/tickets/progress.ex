@@ -70,15 +70,22 @@ defmodule Koba.Tickets.Progress do
   def at("Todo", work, _on_main?),
     do: from_work(work) || step(1, "The board status is Todo, and there is no local work.")
 
+  def at(nil, work, on_main?) do
+    from_work(work) || on_main(on_main?) ||
+      step(1, "The ticket has no board status, and Git shows no work for it.")
+  end
+
   def at(status, work, on_main?) when status in @no_step do
-    cond do
-      step = from_work(work) -> step
-      on_main? -> step(13, "A commit in main names this ticket, and no local work is left.")
-      true -> step(6, "The board status is #{status}, and Git shows no commit yet.")
-    end
+    from_work(work) || on_main(on_main?) ||
+      step(6, "The board status is #{status}, and Git shows no commit yet.")
   end
 
   def at(_status, _work, _on_main?), do: nil
+
+  defp on_main(false), do: nil
+
+  defp on_main(true),
+    do: step(13, "A commit in main names this ticket, and no local work is left.")
 
   defp from_work(work) do
     commits = work |> Enum.map(& &1["commits"]) |> Enum.sum()

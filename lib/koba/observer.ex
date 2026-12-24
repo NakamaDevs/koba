@@ -27,6 +27,12 @@ defmodule Koba.Observer do
     end
   end
 
+  @doc "Each repository that Koba read, with the time of its last good read."
+  def reads do
+    import Ecto.Query
+    Repo.all(from r in Read, order_by: r.repository, select: {r.repository, r.read_at})
+  end
+
   def report(repository) do
     case Repo.get(Read, repository) do
       nil ->
