@@ -72,7 +72,12 @@ defmodule Koba.GitHub.ClientTest do
   end
 
   test "K1-AC3 the client has no function that writes" do
-    assert Client.__info__(:functions) == [read: 1, read: 2]
+    assert Client.__info__(:functions) == [
+             read: 1,
+             read: 2,
+             repositories: 1,
+             repositories: 2
+           ]
   end
 
   test "an HTTP error and a GraphQL error are errors" do
@@ -82,5 +87,43 @@ defmodule Koba.GitHub.ClientTest do
 
     Req.Test.stub(__MODULE__, &Req.Test.json(&1, %{errors: [%{message: "limit"}]}))
     assert {:error, {:graphql, ["limit"]}} = Client.read("example/repo", options)
+  end
+
+  test "K3-AC3 reads the counts of the repositories of an owner, on every page" do
+    parent = self()
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      %{"query" => query, "variables" => variables} = Jason.decode!(body)
+      send(parent, {:query, query})
+
+      node = %{
+        nameWithOwner: "Example/#{variables["after"] || "first"}",
+        url: "https://example.test",
+        isArchived: false,
+        pushedAt: "2026-12-21T10:00:00Z",
+        issues: %{totalCount: 32},
+        pullRequests: %{totalCount: 5},
+        defaultBranchRef:
+          if(variables["after"], do: nil, else: %{target: %{history: %{totalCount: 7}}})
+      }
+
+      page = %{hasNextPage: variables["after"] == nil, endCursor: "second"}
+
+      Req.Test.json(conn, %{
+        data: %{repositoryOwner: %{repositories: %{pageInfo: page, nodes: [node]}}}
+      })
+    end)
+
+    assert {:ok, [first, second]} =
+             Client.repositories("Example", token: "synthetic", plug: {Req.Test, __MODULE__})
+
+    assert %{"repository" => "Example/first", "issues" => 32, "pulls" => 5, "commits" => 7} =
+             first
+
+    # An empty repository has no default branch.
+    assert %{"repository" => "Example/second", "commits" => 0} = second
+    assert_received {:query, "query" <> _ = query}
+    refute query =~ "mutation"
   end
 end

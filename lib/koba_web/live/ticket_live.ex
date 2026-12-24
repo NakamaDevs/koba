@@ -7,6 +7,7 @@ defmodule KobaWeb.TicketLive do
   def mount(%{"number" => number}, _session, socket) do
     with {number, ""} <- Integer.parse(number),
          {:ok, ticket} <- Store.fetch(Application.fetch_env!(:koba, :repository), number) do
+      [ticket] = Koba.Workspace.with_progress([ticket])
       {:ok, assign(socket, ticket: ticket, page_title: "##{number}")}
     else
       _ -> {:ok, socket |> put_flash(:error, "Ticket not found") |> push_navigate(to: ~p"/")}
@@ -35,9 +36,43 @@ defmodule KobaWeb.TicketLive do
           <.state_badge finding={@ticket.finding} />
         </div>
         <a href={@ticket.url} class={button_variant(%{variant: "outline", size: "sm"})}>
-          Open the issue <.icon name="hero-arrow-top-right-on-square" class="ml-2 size-4" />
+          Open the issue <.lucide name="lucide-external-link" class="ml-2" />
         </a>
       </div>
+
+      <.card :if={@ticket.step}>
+        <.card_header>
+          <.card_title class="text-lg">
+            Step {@ticket.step.number} of 20: {@ticket.step.name}
+          </.card_title>
+          <.card_description>
+            {@ticket.step.reason} Koba does not check the earlier steps one by one.
+          </.card_description>
+        </.card_header>
+        <.card_content class="space-y-4">
+          <.progress value={@ticket.step.number * 5} class="h-2" aria-label="Steps" />
+          <ol id="steps" class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <li
+              :for={{number, name} <- Koba.Tickets.Progress.steps()}
+              aria-current={number == @ticket.step.number && "step"}
+              class={[
+                "flex items-center gap-2",
+                number == @ticket.step.number && "font-semibold",
+                number > @ticket.step.number && "text-muted-foreground"
+              ]}
+            >
+              <.lucide name={
+                cond do
+                  number < @ticket.step.number -> "lucide-check"
+                  number == @ticket.step.number -> "lucide-circle-dot"
+                  true -> "lucide-circle"
+                end
+              } />
+              {number}. {name}
+            </li>
+          </ol>
+        </.card_content>
+      </.card>
 
       <.card>
         <.card_header>
@@ -66,6 +101,25 @@ defmodule KobaWeb.TicketLive do
           >
             Source
           </a>
+        </.card_content>
+      </.card>
+
+      <.card>
+        <.card_header>
+          <.card_title class="text-lg">Work on this computer</.card_title>
+          <.card_description>
+            <span :if={@ticket.work == []}>No worktree or branch has the number of this ticket.</span>
+            <span :if={@ticket.work != []}>Compared with the last origin/main on this computer.</span>
+          </.card_description>
+        </.card_header>
+        <.card_content :if={@ticket.work != []}>
+          <ul class="divide-y">
+            <li :for={work <- @ticket.work} class="space-y-1 py-3 first:pt-0 last:pb-0">
+              <.local_work work={[work]} />
+              <p :if={work["branch"]} class="text-sm">Branch: <code>{work["branch"]}</code></p>
+              <p :if={work["folder"]} class="text-sm">Folder: <code>{work["folder"]}</code></p>
+            </li>
+          </ul>
         </.card_content>
       </.card>
     </Layouts.app>

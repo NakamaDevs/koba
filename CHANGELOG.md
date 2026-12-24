@@ -2,12 +2,19 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Added
 
 - Read the open issues of one GitHub repository, with no write request.
 - Infer a state for each issue from its board status, comments, and tags.
 - Show "Waiting for you" and the evidence for each state on a local page.
 - Keep each state in PostgreSQL through one durable Jido agent for each issue.
+- Show each repository of the workspace with its children, activity, open issues,
+  and pull requests.
+- Show the local work of a ticket that is not in `main`.
+- Show the step of each ticket, from 1 (backlog) to 20 (published and reported).
+- Give each state a color, and each wait an icon above its text.
 
 ### Changed
 

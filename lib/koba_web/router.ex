@@ -19,6 +19,7 @@ defmodule KobaWeb.Router do
 
     live "/", TicketsLive
     live "/tickets/:number", TicketLive
+    live "/repositories", RepositoriesLive
   end
 
   # Other scopes may use custom stacks.

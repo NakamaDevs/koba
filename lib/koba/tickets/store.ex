@@ -47,6 +47,7 @@ defmodule Koba.Tickets.Store do
       "number" => issue.number,
       "title" => issue.title,
       "url" => issue.url,
+      "board_status" => issue.board_status,
       "state" => Atom.to_string(finding.state),
       "rule" => finding.rule,
       "quote" => finding.quote,
@@ -62,6 +63,7 @@ defmodule Koba.Tickets.Store do
       number: map["number"],
       title: map["title"],
       url: map["url"],
+      board_status: map["board_status"],
       finding: load_finding(map)
     }
   end

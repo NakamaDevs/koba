@@ -85,4 +85,69 @@ defmodule KobaWeb.TicketsLiveTest do
     view |> element("#flash-error button[aria-label=Close]") |> render_click()
     refute has_element?(view, "#flash-error")
   end
+
+  test "K3-AC5 K3-AC6 the list and the ticket show the wait and the local work", %{conn: conn} do
+    work = %{
+      "1" => [
+        %{
+          "branch" => "feat/GH-1-example",
+          "folder" => ".worktrees/GH-1-example",
+          "commits" => 2,
+          "changes" => 3
+        }
+      ]
+    }
+
+    :ok =
+      Koba.Workspace.observe(fn -> %{repositories: [], work: work, on_main: []} end, fn ->
+        {:ok, []}
+      end)
+
+    {:ok, view, _html} = live(conn, ~p"/")
+    assert has_element?(view, "#ticket-1 [data-wait=person] .lucide-user")
+    assert has_element?(view, "#ticket-1 [data-wait=person]", "person")
+    assert has_element?(view, "#ticket-1 [data-column=local]", "2 commits")
+    assert has_element?(view, "#ticket-1 [data-column=local]", "3 changes")
+
+    {:ok, _view, html} = live(conn, ~p"/tickets/1")
+    assert html =~ ".worktrees/GH-1-example"
+    assert html =~ "feat/GH-1-example"
+  end
+
+  test "K4-AC2 K4-AC3 the list and the ticket show the step", %{conn: conn} do
+    work = %{
+      "2" => [%{"branch" => "feat/GH-2-x", "folder" => nil, "commits" => 1, "changes" => 0}]
+    }
+
+    :ok =
+      Koba.Workspace.observe(
+        fn -> %{repositories: [], work: work, on_main: [1]} end,
+        fn -> {:ok, []} end
+      )
+
+    {:ok, view, _html} = live(conn, ~p"/")
+    assert has_element?(view, "#ticket-1 [data-step='13']", "13/20")
+    assert has_element?(view, "#ticket-1 [role=progressbar][aria-valuenow='65']")
+    assert has_element?(view, "#ticket-2 [data-step='8']", "8/20")
+
+    {:ok, view, html} = live(conn, ~p"/tickets/2")
+    assert has_element?(view, "#steps li[aria-current=step]", "Committed on a branch")
+    assert html =~ "Published and reported"
+    assert html =~ "1 commit"
+  end
+
+  test "worktrees with nothing new share one line", %{conn: conn} do
+    clean = %{"branch" => "x", "folder" => "x", "commits" => 0, "changes" => 0}
+    work = %{"1" => [clean, clean, %{clean | "commits" => 2}]}
+
+    :ok =
+      Koba.Workspace.observe(
+        fn -> %{repositories: [], work: work, on_main: []} end,
+        fn -> {:ok, []} end
+      )
+
+    {:ok, view, _html} = live(conn, ~p"/")
+    assert has_element?(view, "#ticket-1 [data-column=local]", "2 commits")
+    assert has_element?(view, "#ticket-1 [data-column=local]", "2 worktrees, nothing new")
+  end
 end

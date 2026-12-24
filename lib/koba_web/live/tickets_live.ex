@@ -1,20 +1,26 @@
 defmodule KobaWeb.TicketsLive do
   use KobaWeb, :live_view
 
-  alias Koba.Observer
+  alias Koba.{Observer, Workspace}
 
   @impl true
   def mount(_params, _session, socket) do
-    if connected?(socket), do: Observer.subscribe()
+    if connected?(socket) do
+      Observer.subscribe()
+      Workspace.subscribe()
+    end
+
     {:ok, load(socket)}
   end
 
   @impl true
-  def handle_info(:observed, socket), do: {:noreply, load(socket)}
+  def handle_info(event, socket) when event in [:observed, :workspace_observed],
+    do: {:noreply, load(socket)}
 
   defp load(socket) do
     repository = Application.fetch_env!(:koba, :repository)
     %{tickets: tickets, last_good_read: read_at} = Observer.report(repository)
+    tickets = Workspace.with_progress(tickets)
     waiting = Enum.filter(tickets, &(&1.finding.waiting_for == :person))
 
     assign(socket,
@@ -26,11 +32,8 @@ defmodule KobaWeb.TicketsLive do
     )
   end
 
-  defp waits_for(%{missing_releases: [], waiting_for: waiting_for}), do: words(waiting_for)
-  defp waits_for(%{missing_releases: missing}), do: Enum.join(missing, ", ")
-
-  defp read_time(nil), do: "none"
-  defp read_time(time), do: Calendar.strftime(time, "%Y-%m-%d %H:%M UTC")
+  defp missing(%{missing_releases: []}), do: nil
+  defp missing(%{missing_releases: missing}), do: Enum.join(missing, ", ")
 
   @impl true
   def render(assigns) do
@@ -74,12 +77,14 @@ defmodule KobaWeb.TicketsLive do
           <.card_title class="text-lg">All open tickets ({length(@tickets)})</.card_title>
         </.card_header>
         <.card_content class="overflow-x-auto">
-          <.table>
+          <.table class="[&_th]:px-3 [&_td]:px-3">
             <.table_header>
               <.table_row>
                 <.table_head>Ticket</.table_head>
                 <.table_head>State</.table_head>
-                <.table_head class="whitespace-nowrap">Waits for</.table_head>
+                <.table_head>Step</.table_head>
+                <.table_head class="text-center whitespace-nowrap">Waits for</.table_head>
+                <.table_head class="whitespace-nowrap">Not in main</.table_head>
               </.table_row>
             </.table_header>
             <.table_body>
@@ -93,7 +98,13 @@ defmodule KobaWeb.TicketsLive do
                   </.link>
                 </.table_cell>
                 <.table_cell><.state_badge finding={ticket.finding} /></.table_cell>
-                <.table_cell class="text-muted-foreground">{waits_for(ticket.finding)}</.table_cell>
+                <.table_cell><.step step={ticket.step} /></.table_cell>
+                <.table_cell>
+                  <.wait_label wait={ticket.finding.waiting_for} detail={missing(ticket.finding)} />
+                </.table_cell>
+                <.table_cell data-column="local">
+                  <.local_work work={ticket.work} />
+                </.table_cell>
               </.table_row>
             </.table_body>
           </.table>

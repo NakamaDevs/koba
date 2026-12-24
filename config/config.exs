@@ -10,6 +10,12 @@ import Config
 # The repository that Koba reads. Koba does not write to it.
 config :koba, repository: "NakamaDevs/atode"
 
+# The folder that holds all repositories: the parent folder of this one.
+config :koba, workspace: Path.expand("../..", __DIR__)
+
+# The GitHub accounts whose issue counts Koba reads.
+config :koba, owners: ["NakamaDevs", "hectorddmx"]
+
 config :koba,
   ecto_repos: [Koba.Repo],
   generators: [timestamp_type: :utc_datetime]

@@ -1,6 +1,6 @@
 defmodule Koba.GitHub.Client do
   @moduledoc """
-  Reads one repository with one fixed GraphQL query.
+  Reads GitHub with two fixed GraphQL queries.
 
   This module has no function that writes (K1-AC3). GraphQL sends a read as a
   POST request, so the method alone does not show that a request is a read.
@@ -30,27 +30,77 @@ defmodule Koba.GitHub.Client do
   }
   """
 
+  # GitHub answers 502 when one page has the history of 100 repositories.
+  @repositories_query """
+  query($owner: String!, $after: String, $since: GitTimestamp!) {
+    repositoryOwner(login: $owner) {
+      repositories(first: 25, after: $after, ownerAffiliations: OWNER, orderBy: {field: PUSHED_AT, direction: DESC}) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          nameWithOwner url isArchived pushedAt
+          issues(states: OPEN) { totalCount }
+          pullRequests(states: OPEN) { totalCount }
+          defaultBranchRef { target { ... on Commit { history(since: $since) { totalCount } } } }
+        }
+      }
+    }
+  }
+  """
+
   @spec read(String.t(), keyword()) ::
           {:ok, %{issues: [Issue.t()], tags: [String.t()]}} | {:error, term()}
   def read(repository, options \\ []) do
     [owner, name] = String.split(repository, "/")
+    pages(request(options), %{owner: owner, name: name, after: nil}, [])
+  end
+
+  @doc "The counts of all repositories of an owner. The commits cover 30 days."
+  @spec repositories(String.t(), keyword()) :: {:ok, [map()]} | {:error, term()}
+  def repositories(owner, options \\ []) do
+    since = DateTime.utc_now(:second) |> DateTime.add(-30, :day) |> DateTime.to_iso8601()
+    repository_pages(request(options), %{owner: owner, after: nil, since: since}, [])
+  end
+
+  defp repository_pages(request, variables, all) do
+    with {:ok, %{"repositories" => page}} <-
+           post(request, @repositories_query, variables, "repositoryOwner") do
+      all = all ++ Enum.map(page["nodes"], &counts/1)
+
+      if page["pageInfo"]["hasNextPage"],
+        do: repository_pages(request, %{variables | after: page["pageInfo"]["endCursor"]}, all),
+        else: {:ok, all}
+    end
+  end
+
+  defp counts(node) do
+    %{
+      "repository" => node["nameWithOwner"],
+      "url" => node["url"],
+      "archived" => node["isArchived"],
+      "pushed_at" => node["pushedAt"],
+      "issues" => node["issues"]["totalCount"],
+      "pulls" => node["pullRequests"]["totalCount"],
+      "commits" => node["defaultBranchRef"]["target"]["history"]["totalCount"] || 0
+    }
+  end
+
+  defp request(options) do
     {token, options} = Keyword.pop_lazy(options, :token, &token/0)
 
-    request =
-      Req.new(
-        [
-          url: "https://api.github.com/graphql",
-          auth: {:bearer, token},
-          user_agent: "koba",
-          receive_timeout: 20_000
-        ] ++ options
-      )
-
-    pages(request, %{owner: owner, name: name, after: nil}, [])
+    Req.new(
+      [
+        url: "https://api.github.com/graphql",
+        auth: {:bearer, token},
+        user_agent: "koba",
+        receive_timeout: 20_000,
+        # Each request is a read, so a second try is safe although it is a POST.
+        retry: :transient
+      ] ++ options
+    )
   end
 
   defp pages(request, variables, issues) do
-    with {:ok, repository} <- post(request, variables) do
+    with {:ok, repository} <- post(request, @query, variables, "repository") do
       page = repository["issues"]
       issues = issues ++ Enum.map(page["nodes"], &issue/1)
 
@@ -60,13 +110,13 @@ defmodule Koba.GitHub.Client do
     end
   end
 
-  defp post(request, variables) do
-    case Req.post(request, json: %{query: @query, variables: variables}) do
+  defp post(request, query, variables, field) do
+    case Req.post(request, json: %{query: query, variables: variables}) do
       {:ok, %{status: 200, body: %{"errors" => errors}}} ->
         {:error, {:graphql, Enum.map(errors, & &1["message"])}}
 
-      {:ok, %{status: 200, body: %{"data" => %{"repository" => %{} = repository}}}} ->
-        {:ok, repository}
+      {:ok, %{status: 200, body: %{"data" => %{^field => %{} = found}}}} ->
+        {:ok, found}
 
       {:ok, %{status: status}} ->
         {:error, {:http, status}}

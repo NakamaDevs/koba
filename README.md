@@ -4,9 +4,18 @@ Koba (工場, a small workshop) is a small software delivery center on
 [Jido](https://github.com/agentjido/jido). It shows the real state of each
 ticket and the evidence for it.
 
-Release 0.1 only reads. It reads the open issues of one GitHub repository,
-infers a state for each one, and lists what waits for a person. It sends no
-write request to GitHub.
+Koba only reads. It sends no write request to GitHub, and it changes nothing in
+your repositories.
+
+- **Tickets:** the open issues of one GitHub repository. Each one has a state, a
+  step from 1 (backlog) to 20 (published and reported), what it waits for, and
+  the local work that is not in `main`.
+- **Repositories:** each repository of a workspace, with its children, its
+  activity in 30 days, and its open issues and pull requests.
+
+Koba is an early version. The steps and the state rules follow the project board
+of [Atode](https://github.com/NakamaDevs/atode), so another board needs changes in
+`lib/koba/tickets/`.
 
 ## Run
 
@@ -19,8 +28,9 @@ mise run server
 ```
 
 Open <http://127.0.0.1:4150>. The page listens on loopback only and has no
-sign-in. Koba reads the repository every five minutes. The repository name is
-in `config/config.exs`.
+sign-in. Koba reads the tickets every five minutes, and the repositories every
+ten minutes. Set your repository, workspace folder, and GitHub owners in
+`config/config.exs`.
 
 `GITHUB_TOKEN` replaces the token of `gh`. Use a token with read access only
 if you can: the `gh` token can also write, although Koba has no code that does.
@@ -29,6 +39,7 @@ if you can: the `gh` token can also write, although Koba has no code that does.
 
 ```sh
 mise run verify
+mise run git-hooks:install   # run it before each push
 ```
 
 ## Design
@@ -36,7 +47,13 @@ mise run verify
 - [K1: show the real state of each ticket](docs/specs/k1-observe.md)
 - [K2: use shadcn components](docs/specs/k2-shadcn.md). Use a
   [SaladUI](https://salad-storybook.fly.dev) component before you write one.
+- [K3: show each repository and the local work](docs/specs/k3-repositories.md)
+- [K4: show how near a ticket is to its end](docs/specs/k4-steps.md)
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.
 - `lib/koba/tickets/ticket_agent.ex` is one durable Jido agent for each issue.
 
 Jido is a beta, so `mix.exs` pins `3.0.0-beta.3` exactly.
+
+## License
+
+[MIT](LICENSE)

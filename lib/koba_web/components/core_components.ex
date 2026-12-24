@@ -39,10 +39,10 @@ defmodule KobaWeb.CoreComponents do
           aria-label="Close"
           phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
         >
-          <.icon name="hero-x-mark" class="size-4" />
+          <.lucide name="lucide-x" />
         </.button>
-        <.icon
-          name={if @kind == :error, do: "hero-exclamation-circle", else: "hero-information-circle"}
+        <.lucide
+          name={if @kind == :error, do: "lucide-circle-alert", else: "lucide-info"}
           class="size-5"
         />
         <.alert_title :if={@title}>{@title}</.alert_title>
@@ -52,20 +52,124 @@ defmodule KobaWeb.CoreComponents do
     """
   end
 
-  @doc "Shows the state of a ticket. A filled badge waits for a person."
+  @doc """
+  Shows a Lucide icon, the icon set of shadcn. Write the full class name, because
+  Tailwind reads it from the source: `<.lucide name="lucide-user" />`.
+  """
+  attr :name, :string, required: true
+  attr :class, :string, default: nil
+
+  def lucide(assigns) do
+    ~H"""
+    <span class={[@name, @class]} aria-hidden="true"></span>
+    """
+  end
+
+  @state_colors %{
+    new: "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100",
+    clarifying: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
+    waiting_answer: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300",
+    building: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
+    verifying: "bg-cyan-100 text-cyan-900 dark:bg-cyan-950 dark:text-cyan-300",
+    releasing: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-950 dark:text-fuchsia-300",
+    accepting: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300",
+    blocked: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
+    stale: "bg-stone-300 text-stone-900 dark:bg-stone-600 dark:text-stone-50",
+    unknown: "border-dashed border-muted-foreground bg-transparent text-muted-foreground"
+  }
+
+  @doc "Shows the state of a ticket. Each state has its own color, and always its name."
   attr :finding, :map, required: true
 
   def state_badge(assigns) do
+    assigns = assign(assigns, :color, Map.fetch!(@state_colors, assigns.finding.state))
+
     ~H"""
-    <.badge data-state-badge variant={badge_variant(@finding)} class="whitespace-nowrap">
+    <.badge
+      data-state-badge
+      variant="outline"
+      class={"whitespace-nowrap border-transparent " <> @color}
+    >
       {words(@finding.state)}
     </.badge>
     """
   end
 
-  defp badge_variant(%{waiting_for: :person}), do: "default"
-  defp badge_variant(%{state: :unknown}), do: "outline"
-  defp badge_variant(_finding), do: "secondary"
+  @wait_icons %{
+    person: "lucide-user",
+    agent: "lucide-bot",
+    check: "lucide-circle-check",
+    release: "lucide-tag",
+    deploy: "lucide-rocket",
+    issue: "lucide-circle-dot",
+    external: "lucide-globe"
+  }
+
+  @doc "Shows what a ticket waits for: an icon, and its text below."
+  attr :wait, :atom, required: true
+  attr :detail, :string, default: nil
+
+  def wait_label(assigns) do
+    assigns = assign(assigns, :icon, @wait_icons[assigns.wait])
+
+    ~H"""
+    <div :if={@icon} data-wait={@wait} class="flex flex-col items-center gap-1 text-center text-xs">
+      <.lucide name={@icon} class="size-5" />
+      <span>{words(@wait)}</span>
+      <span :if={@detail} class="text-muted-foreground">{@detail}</span>
+    </div>
+    """
+  end
+
+  @doc "Shows the work for a ticket that is on this computer and not in main."
+  attr :work, :list, required: true
+
+  def local_work(assigns) do
+    {clean, open} = Enum.split_with(assigns.work, &(&1["commits"] + &1["changes"] == 0))
+    assigns = assign(assigns, clean: length(clean), open: open)
+
+    ~H"""
+    <div class="space-y-1 text-xs whitespace-nowrap">
+      <p
+        :for={item <- @open}
+        class="flex items-center gap-1.5"
+        title={item["folder"] || item["branch"]}
+      >
+        <.lucide name={if item["folder"], do: "lucide-folder-git-2", else: "lucide-git-branch"} />
+        <span :if={item["commits"] > 0}>{plural(item["commits"], "commit")}</span>
+        <span :if={item["changes"] > 0} class="font-medium text-amber-700 dark:text-amber-400">
+          {plural(item["changes"], "change")}
+        </span>
+      </p>
+      <p :if={@clean > 0} class="text-muted-foreground">
+        {plural(@clean, "worktree")}, nothing new
+      </p>
+    </div>
+    """
+  end
+
+  @doc "Shows the step of a ticket, from 1 to 20."
+  attr :step, :map, required: true
+
+  def step(assigns) do
+    ~H"""
+    <div :if={@step} data-step={@step.number} class="w-28 space-y-1 text-xs" title={@step.reason}>
+      <p class="font-medium tabular-nums">{@step.number}/20</p>
+      <.progress
+        value={@step.number * 5}
+        class="h-1.5"
+        aria-label={"Step #{@step.number} of 20: #{@step.name}"}
+      />
+      <p class="text-muted-foreground">{@step.name}</p>
+    </div>
+    """
+  end
+
+  def plural(1, word), do: "1 #{word}"
+  def plural(count, word), do: "#{count} #{word}s"
+
+  def read_time(nil), do: "none"
+  def read_time(time), do: Calendar.strftime(time, "%Y-%m-%d %H:%M UTC")
 
   @doc "Changes a state name to text: `:waiting_answer` gives \"waiting answer\"."
   def words(nil), do: ""

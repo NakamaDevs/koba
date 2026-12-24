@@ -1,0 +1,75 @@
+defmodule Koba.Workspace.LocalTest do
+  use ExUnit.Case, async: true
+
+  import Koba.GitFixture
+
+  alias Koba.Workspace.Local
+
+  @moduletag :tmp_dir
+
+  test "K3-AC1 finds the parent, a child, and a submodule, but no worktree", %{tmp_dir: root} do
+    repository!(root, "git@github.com:Example/workspace.git")
+    library = repository!(Path.join(root, "library"), "https://github.com/Example/library.git")
+    app = repository!(Path.join(root, "app"), "git@github.com:Example/app.git")
+    git!(app, ["submodule", "add", "-q", library, "vendored/library"])
+    git!(app, ["worktree", "add", "-q", "-b", "feat/GH-1-x", Path.join(root, "app-worktree")])
+    repository!(Path.join(root, "app/tmp/test"), "git@github.com:Other/test.git")
+    repository!(Path.join(root, "app/node_modules/package"), "git@github.com:Other/package.git")
+
+    File.write!(
+      Path.join(root, ".meta"),
+      ~s({"projects": {"app": "git@github.com:Example/app.git"}})
+    )
+
+    found = Map.new(Local.scan(root), &{&1["path"], &1})
+
+    assert Map.keys(found) |> Enum.sort() == [".", "app", "app/vendored/library", "library"]
+    assert found["."]["parent"] == nil
+    assert found["app"]["parent"] == "."
+    assert found["app/vendored/library"]["parent"] == "app"
+    assert found["app/vendored/library"]["submodule"]
+    assert found["app"]["repository"] == "Example/app"
+    assert found["library"]["repository"] == "Example/library"
+    assert found["app"]["worktrees"] == 1
+    assert found["app"]["meta"]
+    refute found["library"]["meta"]
+    assert found["app"]["commits"] |> Map.values() |> Enum.sum() == 1
+  end
+
+  test "K4-AC2 gives the tickets that a commit in main names", %{tmp_dir: root} do
+    app = repository!(Path.join(root, "app"), "git@github.com:Example/app.git")
+    commit!(app, "fix: something\n\nRefs #12")
+    commit!(app, "feat: something\n\nFixes #7")
+    commit!(app, "docs: compare with #99")
+    git!(app, ["update-ref", "refs/remotes/origin/main", "main"])
+    assert Local.main_tickets(app) == [7, 12]
+  end
+
+  test "K3-AC5 gives the commits and changed files of a ticket", %{tmp_dir: root} do
+    app = repository!(Path.join(root, "app"), "git@github.com:Example/app.git")
+    git!(app, ["update-ref", "refs/remotes/origin/main", "main"])
+    worktree = Path.join(app, ".worktrees/GH-9-old-name")
+    git!(app, ["worktree", "add", "-q", "-b", "feat/GH-7-example", worktree])
+    commit!(worktree, "second")
+    File.write!(Path.join(worktree, "new.txt"), "x")
+    git!(app, ["branch", "fix/GH-8-merged", "main"])
+    git!(app, ["branch", "backup/GH-10-no-worktree", "feat/GH-7-example"])
+
+    work = Local.ticket_work(app)
+
+    # The branch name is stronger than the folder name.
+    assert work["7"] == [
+             %{
+               "branch" => "feat/GH-7-example",
+               "folder" => ".worktrees/GH-9-old-name",
+               "commits" => 1,
+               "changes" => 1
+             }
+           ]
+
+    refute Map.has_key?(work, "9")
+    # A branch with no worktree and no new commit is not local work.
+    refute Map.has_key?(work, "8")
+    assert [%{"folder" => nil, "commits" => 1, "changes" => 0}] = work["10"]
+  end
+end

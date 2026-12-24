@@ -17,6 +17,8 @@
 /* A Tailwind plugin that makes "hero-#{ICON}" classes available.
    The heroicons installation itself is managed by your mix.exs */
 @plugin "../vendor/heroicons";
+/* The same for "lucide-#{ICON}". Lucide is the icon set of shadcn. */
+@plugin "../vendor/lucide";
 
 /* Add variants based on LiveView classes */
 @custom-variant phx-click-loading (.phx-click-loading&, .phx-click-loading &);

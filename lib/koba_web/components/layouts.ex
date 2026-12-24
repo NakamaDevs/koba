@@ -36,13 +36,19 @@ defmodule KobaWeb.Layouts do
   def app(assigns) do
     ~H"""
     <header class="border-b">
-      <div class="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
-        <.link navigate={~p"/"} class="font-semibold tracking-tight">Koba</.link>
+      <div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <nav class="flex items-center gap-6 text-sm">
+          <.link navigate={~p"/"} class="text-base font-semibold tracking-tight">Koba</.link>
+          <.link navigate={~p"/"} class="text-muted-foreground hover:text-foreground">Tickets</.link>
+          <.link navigate={~p"/repositories"} class="text-muted-foreground hover:text-foreground">
+            Repositories
+          </.link>
+        </nav>
         <.theme_menu />
       </div>
     </header>
 
-    <main class="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+    <main class="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
       {render_slot(@inner_block)}
     </main>
 
@@ -78,7 +84,7 @@ defmodule KobaWeb.Layouts do
         hidden
       >
         Attempting to reconnect
-        <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
+        <.lucide name="lucide-refresh-cw" class="ml-1 size-3 motion-safe:animate-spin" />
       </.flash>
 
       <.flash
@@ -93,7 +99,7 @@ defmodule KobaWeb.Layouts do
         hidden
       >
         Attempting to reconnect
-        <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
+        <.lucide name="lucide-refresh-cw" class="ml-1 size-3 motion-safe:animate-spin" />
       </.flash>
     </div>
     """
@@ -111,8 +117,8 @@ defmodule KobaWeb.Layouts do
         class={button_variant(%{variant: "ghost", size: "icon"})}
         aria-label="Select a theme"
       >
-        <.icon name="hero-sun" class="size-4 dark:hidden" />
-        <.icon name="hero-moon" class="hidden size-4 dark:block" />
+        <.lucide name="lucide-sun" class="dark:hidden" />
+        <.lucide name="lucide-moon" class="hidden dark:block" />
       </.dropdown_menu_trigger>
       <.dropdown_menu_content align="end">
         <.dropdown_menu_item

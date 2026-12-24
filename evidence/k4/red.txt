@@ -1,0 +1,19 @@
+  1) test K4-AC3 a step has a reason (Koba.Tickets.ProgressTest)
+     ** (UndefinedFunctionError) function Koba.Tickets.Progress.at/3 is undefined (module Koba.Tickets.Progress is not available)
+  2) test K4-AC1 a board status names its step, also when there is other evidence (Koba.Tickets.ProgressTest)
+     ** (UndefinedFunctionError) function Koba.Tickets.Progress.at/3 is undefined (module Koba.Tickets.Progress is not available)
+  3) test there are 20 steps, from the backlog to published (Koba.Tickets.ProgressTest)
+     ** (UndefinedFunctionError) function Koba.Tickets.Progress.steps/0 is undefined (module Koba.Tickets.Progress is not available)
+  4) test K4-AC2 Git gives the step when the board does not name one (Koba.Tickets.ProgressTest)
+     ** (UndefinedFunctionError) function Koba.Tickets.Progress.at/3 is undefined (module Koba.Tickets.Progress is not available)
+  5) test K4-AC4 an unknown status has no step (Koba.Tickets.ProgressTest)
+     ** (UndefinedFunctionError) function Koba.Tickets.Progress.at/3 is undefined (module Koba.Tickets.Progress is not available)
+  6) test K4-AC2 gives the tickets that a commit in main names (Koba.Workspace.LocalTest)
+     ** (UndefinedFunctionError) function Koba.Workspace.Local.main_tickets/1 is undefined or private
+  7) test K3-AC1 finds the parent, a child, and a submodule, but no worktree (Koba.Workspace.LocalTest)
+** (ArgumentError) got invalid css selector: #ticket-1 [data-step=13]
+  8) test K4-AC2 K4-AC3 the list and the ticket show the step (KobaWeb.TicketsLiveTest)
+     ** (EXIT from #PID<0.1822.0>) an exception was raised:
+         ** (ArgumentError) got invalid css selector: #ticket-1 [data-step=13]
+  9) test worktrees with nothing new share one line (KobaWeb.TicketsLiveTest)
+54 tests, 9 failures

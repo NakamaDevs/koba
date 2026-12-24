@@ -1,0 +1,21 @@
+  1) test K3-AC6 each wait has an icon that exists, above its text (KobaWeb.StateColorTest)
+     ** (UndefinedFunctionError) function KobaWeb.CoreComponents.wait_label/1 is undefined or private
+  2) test K1-AC3 the client has no function that writes (Koba.GitHub.ClientTest)
+  3) test K3-AC7 each state has its own color (KobaWeb.StateColorTest)
+  4) test K3-AC3 reads the counts of the repositories of an owner, on every page (Koba.GitHub.ClientTest)
+     ** (UndefinedFunctionError) function Koba.GitHub.Client.repositories/2 is undefined or private
+  5) test K3-AC5 gives the commits and changed files of a ticket (Koba.Workspace.LocalTest)
+     ** (UndefinedFunctionError) function Koba.Workspace.Local.ticket_work/1 is undefined (module Koba.Workspace.Local is not available)
+  6) test K3-AC1 finds the parent, a child, and a submodule, but no worktree (Koba.Workspace.LocalTest)
+     ** (UndefinedFunctionError) function Koba.Workspace.Local.scan/1 is undefined (module Koba.Workspace.Local is not available)
+  7) test there is an empty report before the first read (Koba.WorkspaceTest)
+     ** (UndefinedFunctionError) function Koba.Workspace.report/0 is undefined (module Koba.Workspace is not available)
+  8) test K3-AC4 an error of GitHub keeps the last counts and their time (Koba.WorkspaceTest)
+     ** (UndefinedFunctionError) function Koba.Workspace.observe/2 is undefined (module Koba.Workspace is not available)
+  9) test K3-AC2 the most active is first, and a child stays below its parent (Koba.WorkspaceTest)
+     ** (UndefinedFunctionError) function Koba.Workspace.observe/2 is undefined (module Koba.Workspace is not available)
+ 10) test K3-AC5 K3-AC6 the list and the ticket show the wait and the local work (KobaWeb.TicketsLiveTest)
+     ** (UndefinedFunctionError) function Koba.Workspace.observe/2 is undefined (module Koba.Workspace is not available)
+ 11) test K3-AC3 shows the counts of a repository and the totals (KobaWeb.RepositoriesLiveTest)
+     ** (UndefinedFunctionError) function Koba.Workspace.observe/2 is undefined (module Koba.Workspace is not available)
+46 tests, 11 failures
