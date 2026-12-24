@@ -31,8 +31,15 @@ mise run server
 
 Open <http://127.0.0.1:4150>. The page listens on loopback only and has no
 sign-in. Koba reads the tickets every five minutes, and the repositories every
-ten minutes. Set your repository, workspace folder, and GitHub owners in
-`config/config.exs`.
+ten minutes. Put your own settings in
+`mise.local.toml`. Git ignores this file, so private names stay on your computer:
+
+```toml
+[env]
+KOBA_WORKSPACE = "~/Developer/example"   # the folder that holds your repositories
+KOBA_OWNERS = "example-org"              # GitHub accounts, with commas between them
+KOBA_REPOSITORY = "example-org/app"      # the repository whose tickets you see
+```
 
 `GITHUB_TOKEN` replaces the token of `gh`. Use a token with read access only
 if you can: the `gh` token can also write, although Koba has no code that does.

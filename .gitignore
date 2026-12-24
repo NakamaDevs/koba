@@ -35,3 +35,5 @@ koba-*.tar
 npm-debug.log
 /assets/node_modules/
 
+# Settings of one computer
+/mise.local.toml

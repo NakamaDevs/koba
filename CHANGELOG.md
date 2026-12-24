@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Local settings for the workspace, the GitHub owners, and the repository, in
+  `mise.local.toml`.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

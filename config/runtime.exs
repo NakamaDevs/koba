@@ -22,6 +22,22 @@ end
 
 config :koba, KobaWeb.Endpoint, http: [port: String.to_integer(System.get_env("PORT", "4150"))]
 
+# Local settings, for example from mise.local.toml, which Git ignores. The tests do
+# not read them.
+if config_env() != :test do
+  if workspace = System.get_env("KOBA_WORKSPACE") do
+    config :koba, workspace: Path.expand(workspace)
+  end
+
+  if owners = System.get_env("KOBA_OWNERS") do
+    config :koba, owners: String.split(owners, ",", trim: true)
+  end
+
+  if repository = System.get_env("KOBA_REPOSITORY") do
+    config :koba, repository: repository
+  end
+end
+
 if config_env() == :dev do
   # Reload browser tabs when matching files change.
   config :koba, KobaWeb.Endpoint,
