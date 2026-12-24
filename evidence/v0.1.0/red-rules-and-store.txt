@@ -1,0 +1,147 @@
+Compiling 17 files (.ex)
+Generated koba app
+Running ExUnit with seed: 112375, max_cases: 20
+
+....
+
+  1) test K1-AC5 a ticket that waits for a release is not releasing when every tag exists (Koba.Tickets.RulesTest)
+     test/koba/tickets/rules_test.exs:79
+     ** (UndefinedFunctionError) function Koba.Tickets.Rules.infer/2 is undefined (module Koba.Tickets.Rules is not available)
+     code: finding = Rules.infer(issue(comments: [comment(body)]), tags: ["desktop-v0.12.0"])
+     stacktrace:
+       Koba.Tickets.Rules.infer(%Koba.Tickets.Issue{number: 1, title: "Synthetic issue", url: "https://example.test/issues/1", created_at: ~U[2026-12-14 08:00:00Z], board_status: "In Progress", type: nil, body: "", labels: [], comments: [%{body: "Open: the desktop 0.12.0 release.", url: "https://example.test/issues/1#c1", created_at: ~U[2026-12-15 11:12:00Z]}]}, [tags: ["desktop-v0.12.0"]])
+       test/koba/tickets/rules_test.exs:82: (test)
+
+
+
+  2) test K1-AC2 an unknown state a comment that no rule matches is unknown (Koba.Tickets.RulesTest)
+     test/koba/tickets/rules_test.exs:61
+     ** (UndefinedFunctionError) function Koba.Tickets.Rules.infer/2 is undefined (module Koba.Tickets.Rules is not available)
+     code: finding = Rules.infer(issue(comments: [comment("Thank you for the guide.")]), tags: [])
+     stacktrace:
+       Koba.Tickets.Rules.infer(%Koba.Tickets.Issue{number: 1, title: "Synthetic issue", url: "https://example.test/issues/1", created_at: ~U[2026-12-14 08:00:00Z], board_status: "In Progress", type: nil, body: "", labels: [], comments: [%{body: "Thank you for the guide.", url: "https://example.test/issues/1#c1", created_at: ~U[2026-12-15 11:12:00Z]}]}, [tags: []])
+       test/koba/tickets/rules_test.exs:62: (test)
+
+
+
+  3) test K1-AC5 a ticket that waits for a release names each version that has no tag (Koba.Tickets.RulesTest)
+     test/koba/tickets/rules_test.exs:69
+     ** (UndefinedFunctionError) function Koba.Tickets.Rules.infer/2 is undefined (module Koba.Tickets.Rules is not available)
+     code: finding = Rules.infer(issue(comments: [comment(body)]), tags: ["mobile-v0.8.0"])
+     stacktrace:
+       Koba.Tickets.Rules.infer(%Koba.Tickets.Issue{number: 1, title: "Synthetic issue", url: "https://example.test/issues/1", created_at: ~U[2026-12-14 08:00:00Z], board_status: "In Progress", type: nil, body: "", labels: [], comments: [%{body: "Open: the desktop 0.12.0 and mobile 0.8.0 releases.", url: "https://example.test/issues/1#c1", created_at: ~U[2026-12-15 11:12:00Z]}]}, [tags: ["mobile-v0.8.0"]])
+       test/koba/tickets/rules_test.exs:72: (test)
+
+
+
+  4) test an issue that nobody started is new (Koba.Tickets.RulesTest)
+     test/koba/tickets/rules_test.exs:88
+     ** (UndefinedFunctionError) function Koba.Tickets.Rules.infer/2 is undefined (module Koba.Tickets.Rules is not available)
+     code: assert Rules.infer(issue(board_status: "Todo"), tags: []).state == :new
+     stacktrace:
+       Koba.Tickets.Rules.infer(%Koba.Tickets.Issue{number: 1, title: "Synthetic issue", url: "https://example.test/issues/1", created_at: ~U[2026-12-14 08:00:00Z], board_status: "Todo", type: nil, body: "", labels: [], comments: []}, [tags: []])
+       test/koba/tickets/rules_test.exs:89: (test)
+
+
+
+  5) test K1-AC1 a ticket that waits for a person the newest comment wins over an older one (Koba.Tickets.RulesTest)
+     test/koba/tickets/rules_test.exs:42
+     ** (UndefinedFunctionError) function Koba.Tickets.Rules.infer/2 is undefined (module Koba.Tickets.Rules is not available)
+     code: finding = Rules.infer(issue(comments: [new, old]), tags: [])
+     stacktrace:
+       Koba.Tickets.Rules.infer(%Koba.Tickets.Issue{number: 1, title: "Synthetic issue", url: "https://example.test/issues/1", created_at: ~U[2026-12-14 08:00:00Z], board_status: "In Progress", type: nil, body: "", labels: [], comments: [%{body: "Open: the desktop 0.12.0 release.", url: "https://example.test/issues/1#c1", created_at: ~U[2026-12-15 11:12:00Z]}, %{body: "This waits for the owner.", url: "https://example.test/issues/1#c1", created_at: ~U[2026-12-10 00:00:00Z]}]}, [tags: []])
+       test/koba/tickets/rules_test.exs:46: (test)
+
+    warning: Koba.Tickets.Store.observe/3 is undefined (module Koba.Tickets.Store is not available or is yet to be defined)
+    │
+ 26 │     assert :ok = Store.observe("example/repo", 1, finding())
+    │                        ~
+    │
+    └─ test/koba/tickets/ticket_agent_test.exs:26:24: Koba.Tickets.TicketAgentTest."test K1-AC4 the state and the start date survive a restart"/1
+    └─ test/koba/tickets/ticket_agent_test.exs:39:24: Koba.Tickets.TicketAgentTest."test a second observation replaces the first"/1
+    └─ test/koba/tickets/ticket_agent_test.exs:42:20: Koba.Tickets.TicketAgentTest."test a second observation replaces the first"/1
+
+    warning: Koba.Tickets.Store.fetch/2 is undefined (module Koba.Tickets.Store is not available or is yet to be defined)
+    │
+ 31 │     assert {:ok, saved} = Store.fetch("example/repo", 1)
+    │                                 ~
+    │
+    └─ test/koba/tickets/ticket_agent_test.exs:31:33: Koba.Tickets.TicketAgentTest."test K1-AC4 the state and the start date survive a restart"/1
+    └─ test/koba/tickets/ticket_agent_test.exs:44:65: Koba.Tickets.TicketAgentTest."test a second observation replaces the first"/1
+    └─ test/koba/tickets/ticket_agent_test.exs:49:41: Koba.Tickets.TicketAgentTest."test a ticket that was never observed is not found"/1
+
+
+
+  6) test K1-AC1 a ticket that waits for a person a released ticket with an owner check is accepting (Koba.Tickets.RulesTest)
+     test/koba/tickets/rules_test.exs:26
+     ** (UndefinedFunctionError) function Koba.Tickets.Rules.infer/2 is undefined (module Koba.Tickets.Rules is not available)
+     code: finding = Rules.infer(issue(comments: [comment(body)]), tags: ["mobile-v0.7.1"])
+     stacktrace:
+       Koba.Tickets.Rules.infer(%Koba.Tickets.Issue{number: 1, title: "Synthetic issue", url: "https://example.test/issues/1", created_at: ~U[2026-12-14 08:00:00Z], board_status: "In Progress", type: nil, body: "", labels: [], comments: [%{body: "Mobile 0.7.1 is released.\n\nThis issue stays open until the owner confirms on the phone.\n", url: "https://example.test/issues/1#c1", created_at: ~U[2026-12-15 11:12:00Z]}]}, [tags: ["mobile-v0.7.1"]])
+       test/koba/tickets/rules_test.exs:33: (test)
+
+    warning: Koba.Tickets.Rules.infer/2 is undefined (module Koba.Tickets.Rules is not available or is yet to be defined)
+    │
+ 33 │       finding = Rules.infer(issue(comments: [comment(body)]), tags: ["mobile-v0.7.1"])
+    │                       ~
+    │
+    └─ test/koba/tickets/rules_test.exs:33:23: Koba.Tickets.RulesTest."test K1-AC1 a ticket that waits for a person a released ticket with an owner check is accepting"/1
+    └─ test/koba/tickets/rules_test.exs:46:23: Koba.Tickets.RulesTest."test K1-AC1 a ticket that waits for a person the newest comment wins over an older one"/1
+    └─ test/koba/tickets/rules_test.exs:54:23: Koba.Tickets.RulesTest."test K1-AC2 an unknown state an issue In Progress with no trace is unknown"/1
+    └─ test/koba/tickets/rules_test.exs:62:23: Koba.Tickets.RulesTest."test K1-AC2 an unknown state a comment that no rule matches is unknown"/1
+    └─ test/koba/tickets/rules_test.exs:72:23: Koba.Tickets.RulesTest."test K1-AC5 a ticket that waits for a release names each version that has no tag"/1
+    └─ test/koba/tickets/rules_test.exs:82:23: Koba.Tickets.RulesTest."test K1-AC5 a ticket that waits for a release is not releasing when every tag exists"/1
+    └─ test/koba/tickets/rules_test.exs:89:18: Koba.Tickets.RulesTest."test an issue that nobody started is new"/1
+
+
+
+  7) test K1-AC2 an unknown state an issue In Progress with no trace is unknown (Koba.Tickets.RulesTest)
+     test/koba/tickets/rules_test.exs:53
+     ** (UndefinedFunctionError) function Koba.Tickets.Rules.infer/2 is undefined (module Koba.Tickets.Rules is not available)
+     code: finding = Rules.infer(issue([]), tags: [])
+     stacktrace:
+       Koba.Tickets.Rules.infer(%Koba.Tickets.Issue{number: 1, title: "Synthetic issue", url: "https://example.test/issues/1", created_at: ~U[2026-12-14 08:00:00Z], board_status: "In Progress", type: nil, body: "", labels: [], comments: []}, [tags: []])
+       test/koba/tickets/rules_test.exs:54: (test)
+
+.
+
+  8) test a second observation replaces the first (Koba.Tickets.TicketAgentTest)
+     test/koba/tickets/ticket_agent_test.exs:37
+     ** (ArgumentError) The module Koba.Jido was given as a child to a supervisor but it does not exist
+     code: start_instance()
+     stacktrace:
+       (elixir 1.19.5) lib/supervisor.ex:814: Supervisor.init_child/1
+       (elixir 1.19.5) lib/supervisor.ex:922: Supervisor.child_spec/2
+       (ex_unit 1.19.5) lib/ex_unit/callbacks.ex:577: ExUnit.Callbacks.start_supervised/2
+       (ex_unit 1.19.5) lib/ex_unit/callbacks.ex:589: ExUnit.Callbacks.start_supervised!/2
+       test/koba/tickets/ticket_agent_test.exs:38: (test)
+
+
+
+  9) test K1-AC4 the state and the start date survive a restart (Koba.Tickets.TicketAgentTest)
+     test/koba/tickets/ticket_agent_test.exs:24
+     ** (ArgumentError) The module Koba.Jido was given as a child to a supervisor but it does not exist
+     code: start_instance()
+     stacktrace:
+       (elixir 1.19.5) lib/supervisor.ex:814: Supervisor.init_child/1
+       (elixir 1.19.5) lib/supervisor.ex:922: Supervisor.child_spec/2
+       (ex_unit 1.19.5) lib/ex_unit/callbacks.ex:577: ExUnit.Callbacks.start_supervised/2
+       (ex_unit 1.19.5) lib/ex_unit/callbacks.ex:589: ExUnit.Callbacks.start_supervised!/2
+       test/koba/tickets/ticket_agent_test.exs:25: (test)
+
+
+
+ 10) test a ticket that was never observed is not found (Koba.Tickets.TicketAgentTest)
+     test/koba/tickets/ticket_agent_test.exs:47
+     ** (ArgumentError) The module Koba.Jido was given as a child to a supervisor but it does not exist
+     code: start_instance()
+     stacktrace:
+       (elixir 1.19.5) lib/supervisor.ex:814: Supervisor.init_child/1
+       (elixir 1.19.5) lib/supervisor.ex:922: Supervisor.child_spec/2
+       (ex_unit 1.19.5) lib/ex_unit/callbacks.ex:577: ExUnit.Callbacks.start_supervised/2
+       (ex_unit 1.19.5) lib/ex_unit/callbacks.ex:589: ExUnit.Callbacks.start_supervised!/2
+       test/koba/tickets/ticket_agent_test.exs:48: (test)
+
+
+Finished in 0.3 seconds (0.3s async, 0.07s sync)
+15 tests, 10 failures

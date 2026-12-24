@@ -1,0 +1,6 @@
+[tools]
+elixir = "1.19.5-otp-28"
+erlang = "28.4.1"
+
+[env]
+MIX_OS_DEPS_COMPILE_PARTITION_COUNT = "6"
