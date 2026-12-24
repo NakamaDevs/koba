@@ -33,7 +33,14 @@ mise run server
 
 Open <http://127.0.0.1:4150>. The page listens on loopback only and has no
 sign-in. Koba reads the tickets every five minutes, and the repositories every
-ten minutes. Put your own settings in
+ten minutes.
+
+To open Koba from your other computers, share the port on your Tailscale network
+with `tailscale serve --bg 4150`. Stop it with `tailscale serve --https=443 off`.
+Each device that can reach this computer can then read Koba. Do not use Funnel,
+which is public.
+
+Put your own settings in
 `mise.local.toml`. Git ignores this file, so private names stay on your computer:
 
 ```toml

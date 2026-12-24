@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The developer dashboard at `/dev/dashboard` is off by default.
+
 ## [0.5.1] - 2026-12-24
 
 ### Fixed

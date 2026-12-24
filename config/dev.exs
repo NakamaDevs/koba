@@ -55,8 +55,9 @@ config :koba, KobaWeb.Endpoint,
 # configured to run both http and https servers on
 # different ports.
 
-# Enable dev routes for dashboard and mailbox
-config :koba, dev_routes: true
+# The dashboard shows the internals of the server. Koba has no sign-in and can be
+# shared on a private network, so it is off. Use `true` only while you need it.
+config :koba, dev_routes: false
 
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"
