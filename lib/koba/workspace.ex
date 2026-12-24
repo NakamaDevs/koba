@@ -53,13 +53,18 @@ defmodule Koba.Workspace do
     end
   end
 
+  @doc "The folder of a repository on this computer, or nil."
+  def clone(repository, repositories \\ Local.scan(Application.fetch_env!(:koba, :workspace))) do
+    found =
+      Enum.find(repositories, &(key(&1) == String.downcase(repository) and !&1["submodule"]))
+
+    found && Path.join(Application.fetch_env!(:koba, :workspace), found["path"])
+  end
+
   defp scan do
     root = Application.fetch_env!(:koba, :workspace)
-    observed = Application.fetch_env!(:koba, :repository)
     repositories = Local.scan(root)
-
-    clone = Enum.find(repositories, &(key(&1) == String.downcase(observed) and !&1["submodule"]))
-    directory = clone && Path.join(root, clone["path"])
+    directory = clone(Application.fetch_env!(:koba, :repository), repositories)
 
     %{
       repositories: repositories,

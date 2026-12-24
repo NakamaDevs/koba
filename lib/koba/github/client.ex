@@ -1,6 +1,6 @@
 defmodule Koba.GitHub.Client do
   @moduledoc """
-  Reads GitHub with two fixed GraphQL queries.
+  Reads GitHub with three fixed GraphQL queries.
 
   This module has no function that writes (K1-AC3). GraphQL sends a read as a
   POST request, so the method alone does not show that a request is a read.
@@ -30,6 +30,17 @@ defmodule Koba.GitHub.Client do
   }
   """
 
+  @closed_query """
+  query($owner: String!, $name: String!, $after: String) {
+    repository(owner: $owner, name: $name) {
+      issues(first: 100, after: $after, states: CLOSED, orderBy: {field: CREATED_AT, direction: ASC}) {
+        pageInfo { hasNextPage endCursor }
+        nodes { number title url closedAt }
+      }
+    }
+  }
+  """
+
   # GitHub answers 502 when one page has the history of 100 repositories.
   @repositories_query """
   query($owner: String!, $after: String, $since: GitTimestamp!) {
@@ -52,6 +63,27 @@ defmodule Koba.GitHub.Client do
   def read(repository, options \\ []) do
     [owner, name] = String.split(repository, "/")
     pages(request(options), %{owner: owner, name: name, after: nil}, [])
+  end
+
+  @doc "The closed issues of a repository."
+  @spec closed(String.t(), keyword()) :: {:ok, [map()]} | {:error, term()}
+  def closed(repository, options \\ []) do
+    [owner, name] = String.split(repository, "/")
+    closed_pages(request(options), %{owner: owner, name: name, after: nil}, [])
+  end
+
+  defp closed_pages(request, variables, all) do
+    with {:ok, %{"issues" => page}} <- post(request, @closed_query, variables, "repository") do
+      all =
+        all ++
+          for node <- page["nodes"] do
+            node |> Map.take(~w(number title url)) |> Map.put("closed_at", node["closedAt"])
+          end
+
+      if page["pageInfo"]["hasNextPage"],
+        do: closed_pages(request, %{variables | after: page["pageInfo"]["endCursor"]}, all),
+        else: {:ok, all}
+    end
   end
 
   @doc "The counts of all repositories of an owner. The commits cover 30 days."

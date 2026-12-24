@@ -1,0 +1,18 @@
+  1) test K5-AC1 reads the closed tickets (Koba.GitHub.ClientTest)
+     ** (UndefinedFunctionError) function Koba.GitHub.Client.closed/2 is undefined or private
+  2) test K1-AC3 the client has no function that writes (Koba.GitHub.ClientTest)
+  3) test K5-AC1 to K5-AC4 reads each worktree and branch (Koba.Cleanup.DiskTest)
+     ** (UndefinedFunctionError) function Koba.Cleanup.Disk.items/2 is undefined (module Koba.Cleanup.Disk is not available)
+  4) test K5-AC4 an unknown list of programs gives an unknown use (Koba.Cleanup.DiskTest)
+     ** (UndefinedFunctionError) function Koba.Cleanup.Disk.items/2 is undefined (module Koba.Cleanup.Disk is not available)
+  5) test there is an empty report before the first read (Koba.CleanupTest)
+     ** (UndefinedFunctionError) function Koba.Cleanup.report/0 is undefined (module Koba.Cleanup is not available)
+  6) test K5-AC1 only closed tickets with leftovers, the largest first (Koba.CleanupTest)
+     ** (UndefinedFunctionError) function Koba.Cleanup.observe/2 is undefined (module Koba.Cleanup is not available)
+  7) test K5-AC2 to K5-AC4 the verdict (Koba.CleanupTest)
+     ** (UndefinedFunctionError) function Koba.Cleanup.observe/2 is undefined (module Koba.Cleanup is not available)
+  8) test an error of GitHub keeps the last closed tickets (Koba.CleanupTest)
+     ** (UndefinedFunctionError) function Koba.Cleanup.observe/2 is undefined (module Koba.Cleanup is not available)
+  9) test K5-AC1 K5-AC3 K5-AC5 the leftovers are below the open tickets (KobaWeb.TicketsLiveTest)
+     ** (UndefinedFunctionError) function Koba.Cleanup.observe/2 is undefined (module Koba.Cleanup is not available)
+23 tests, 9 failures

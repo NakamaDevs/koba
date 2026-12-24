@@ -27,7 +27,10 @@ defmodule Koba.Application do
         {Phoenix.PubSub, name: Koba.PubSub},
         KobaWeb.Endpoint
       ] ++
-      if(start_jido?, do: [Koba.Workspace.Poller, {Koba.Observer.Poller, repository}], else: [])
+      if(start_jido?,
+        do: [Koba.Workspace.Poller, {Koba.Observer.Poller, repository}, Koba.Cleanup.Poller],
+        else: []
+      )
   end
 
   # Tell Phoenix to update the endpoint configuration

@@ -16,6 +16,16 @@ config :koba, workspace: Path.expand("../..", __DIR__)
 # The GitHub accounts whose issue counts Koba reads.
 config :koba, owners: ["NakamaDevs", "hectorddmx"]
 
+# Folders that more than one worktree uses. Koba shows their size.
+config :koba,
+  shared_caches: [
+    {"Dart packages", "~/.pub-cache"},
+    {"Dart analysis", "~/.dartServer"},
+    {"Gradle", "~/.gradle/caches"},
+    {"CocoaPods", "~/Library/Caches/CocoaPods"},
+    {"Xcode build output", "~/Library/Developer/Xcode/DerivedData"}
+  ]
+
 config :koba,
   ecto_repos: [Koba.Repo],
   generators: [timestamp_type: :utc_datetime]

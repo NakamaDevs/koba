@@ -150,4 +150,49 @@ defmodule KobaWeb.TicketsLiveTest do
     assert has_element?(view, "#ticket-1 [data-column=local]", "2 commits")
     assert has_element?(view, "#ticket-1 [data-column=local]", "2 worktrees, nothing new")
   end
+
+  test "K5-AC1 K5-AC3 K5-AC5 the leftovers are below the open tickets", %{conn: conn} do
+    item = %{
+      "number" => 9,
+      "branch" => "feat/GH-9-x",
+      "folder" => ".worktrees/GH-9-x",
+      "commits" => 0,
+      "changes" => 0,
+      "in_use" => false,
+      "kb" => 3_145_728,
+      "build_kb" => 1_048_576
+    }
+
+    closed = [
+      %{
+        "number" => 9,
+        "title" => "Old",
+        "url" => "https://example.test/9",
+        "closed_at" => "2026-12-20T10:00:00Z"
+      },
+      %{
+        "number" => 8,
+        "title" => "Older",
+        "url" => "https://example.test/8",
+        "closed_at" => "2026-12-19T10:00:00Z"
+      }
+    ]
+
+    shared = [%{"name" => "Dart packages", "path" => "~/.pub-cache", "kb" => 2_097_152}]
+    items = [item, %{item | "number" => 8, "changes" => 2}]
+    :ok = Koba.Cleanup.observe(fn -> %{items: items, shared: shared} end, fn -> {:ok, closed} end)
+
+    {:ok, view, html} = live(conn, ~p"/")
+    assert has_element?(view, "#done-9 [data-verdict=safe]", "safe to clean")
+    assert has_element?(view, "#done-9", "3.0 GB")
+    assert has_element?(view, "#done-9", ".worktrees/GH-9-x")
+    assert has_element?(view, "#done-8 [data-verdict=check]", "check first")
+    assert has_element?(view, "#done-8", "2 changed files")
+    assert has_element?(view, "#shared", "Dart packages")
+    assert has_element?(view, "#shared", "2.0 GB")
+
+    {open, _} = :binary.match(html, "All open tickets")
+    {done, _} = :binary.match(html, "still on this computer")
+    assert open < done
+  end
 end

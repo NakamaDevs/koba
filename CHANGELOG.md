@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
+### Added
+
+- Show the closed tickets that left worktrees or branches on this computer, with
+  their size, and say which are safe to clean. Koba removes nothing.
+- Show the size of the caches that all worktrees share.
+
 ### Fixed
 
 - A ticket that waits for a release or a deploy does not show "Released" or

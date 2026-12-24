@@ -10,6 +10,8 @@ your repositories.
 - **Tickets:** the open issues of one GitHub repository. Each one has a state, a
   step from 1 (backlog) to 20 (published and reported), what it waits for, and
   the local work that is not in `main`.
+- **Done, still on this computer:** the worktrees, branches, and build output of
+  closed tickets, and which of them are safe to clean.
 - **Repositories:** each repository of a workspace, with its children, its
   activity in 30 days, and its open issues and pull requests.
 
@@ -49,6 +51,7 @@ mise run git-hooks:install   # run it before each push
   [SaladUI](https://salad-storybook.fly.dev) component before you write one.
 - [K3: show each repository and the local work](docs/specs/k3-repositories.md)
 - [K4: show how near a ticket is to its end](docs/specs/k4-steps.md)
+- [K5: show what finished tickets left on this computer](docs/specs/k5-leftovers.md)
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.
 - `lib/koba/tickets/ticket_agent.ex` is one durable Jido agent for each issue.
 

@@ -73,6 +73,8 @@ defmodule Koba.GitHub.ClientTest do
 
   test "K1-AC3 the client has no function that writes" do
     assert Client.__info__(:functions) == [
+             closed: 1,
+             closed: 2,
              read: 1,
              read: 2,
              repositories: 1,
@@ -125,5 +127,22 @@ defmodule Koba.GitHub.ClientTest do
     assert %{"repository" => "Example/second", "commits" => 0} = second
     assert_received {:query, "query" <> _ = query}
     refute query =~ "mutation"
+  end
+
+  test "K5-AC1 reads the closed tickets" do
+    Req.Test.stub(__MODULE__, fn conn ->
+      node = %{
+        number: 9,
+        title: "Old",
+        url: "https://example.test/9",
+        closedAt: "2026-12-20T10:00:00Z"
+      }
+
+      page = %{hasNextPage: false, endCursor: nil}
+      Req.Test.json(conn, %{data: %{repository: %{issues: %{pageInfo: page, nodes: [node]}}}})
+    end)
+
+    assert {:ok, [%{"number" => 9, "title" => "Old", "closed_at" => "2026-12-20T10:00:00Z"}]} =
+             Client.closed("example/repo", token: "synthetic", plug: {Req.Test, __MODULE__})
   end
 end

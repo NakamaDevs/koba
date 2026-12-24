@@ -165,8 +165,9 @@ defmodule KobaWeb.CoreComponents do
     """
   end
 
-  def plural(1, word), do: "1 #{word}"
-  def plural(count, word), do: "#{count} #{word}s"
+  def plural(count, word, many \\ nil)
+  def plural(1, word, _many), do: "1 #{word}"
+  def plural(count, word, many), do: "#{count} #{many || word <> "s"}"
 
   def read_time(nil), do: "none"
   def read_time(time), do: Calendar.strftime(time, "%Y-%m-%d %H:%M UTC")

@@ -1,12 +1,17 @@
 defmodule Koba.ApplicationTest do
   use ExUnit.Case, async: true
 
-  test "the repo starts before Jido, and the reader starts last" do
+  test "the repo starts before Jido, and the readers start last" do
     ids = Enum.map(Koba.Application.children(true), &Supervisor.child_spec(&1, []).id)
     position = fn id -> Enum.find_index(ids, &(&1 == id)) end
 
     assert position.(Koba.Repo) < position.(Koba.Jido)
     assert position.(Koba.Jido) < position.(KobaWeb.Endpoint)
-    assert List.last(ids) == Koba.Observer.Poller
+
+    assert Enum.take(ids, -3) == [
+             Koba.Workspace.Poller,
+             Koba.Observer.Poller,
+             Koba.Cleanup.Poller
+           ]
   end
 end
