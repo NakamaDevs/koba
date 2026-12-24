@@ -44,7 +44,7 @@ defmodule Mix.Tasks.Koba.Setup do
     root = Application.fetch_env!(:koba, :workspace)
     owners = Workspace.owners(config)
     Mix.shell().info("Reading #{root}, GitHub, and Linear")
-    repositories = Workspace.Local.scan(root)
+    repositories = Workspace.Local.scan(root, config["skip_folders"])
 
     github =
       Enum.flat_map(owners, fn owner ->

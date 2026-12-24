@@ -11,7 +11,8 @@ defmodule Koba.Config do
   @empty %{
     "schema_version" => 1,
     "github_owners" => [],
-    "linear" => %{"workspace" => nil, "teams" => [], "statuses" => %{}},
+    "linear" => %{"workspace" => nil, "teams" => [], "tickets" => "all", "statuses" => %{}},
+    "skip_folders" => [],
     "repositories" => []
   }
 
@@ -24,9 +25,9 @@ defmodule Koba.Config do
   }
 
   # The order in the file.
-  @order ~w(schema_version github_owners linear repositories
+  @order ~w(schema_version github_owners linear skip_folders repositories
     repository path github_issues linear_projects submodules related
-    workspace teams statuses id name why)
+    workspace teams tickets statuses id name why)
 
   def empty, do: @empty
 
@@ -56,6 +57,8 @@ defmodule Koba.Config do
          :ok <- fields("linear", linear, @empty["linear"]),
          :ok <- list("github_owners", map["github_owners"] || [], &is_binary/1, "text"),
          :ok <- list("linear.teams", linear["teams"], &is_binary/1, "text"),
+         :ok <- list("skip_folders", map["skip_folders"] || [], &is_binary/1, "text"),
+         :ok <- tickets(linear["tickets"]),
          :ok <- statuses(linear["statuses"]),
          :ok <- entries(entries) do
       {:ok,
@@ -146,6 +149,9 @@ defmodule Koba.Config do
 
   defp boolean(_name, value) when is_boolean(value), do: :ok
   defp boolean(name, _value), do: {:error, "#{name}: github_issues must be true or false"}
+
+  defp tickets(value) when value in ["all", "active"], do: :ok
+  defp tickets(_), do: {:error, ~s(linear.tickets must be "all" or "active")}
 
   defp statuses(%{} = statuses) do
     each(Map.values(statuses), fn status ->

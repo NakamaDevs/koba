@@ -3,14 +3,25 @@ defmodule Koba.Trackers do
 
   alias Koba.{Config, Linear}
 
-  @doc "All open Linear issues of the workspace, for each repository. One read serves all."
+  @doc """
+  All open Linear issues of the workspace, for each repository. One read serves all.
+
+  A ticket number in a branch or a folder also counts, when no project has the issue.
+  """
   def linear(config, work) do
     projects =
       for entry <- config["repositories"], project <- entry["linear_projects"], do: project["id"]
 
-    with {:ok, found} <-
-           Linear.Client.open(Enum.uniq(projects), config["linear"]["statuses"], key(config)),
-         do: {:ok, assign(found, config, work)}
+    numbers =
+      for {_name, tickets} <- work, {"" <> number, _} <- tickets, number =~ "-", do: number
+
+    linear = config["linear"]
+    key = key(config)
+
+    with {:ok, found} <- Linear.Client.open(Enum.uniq(projects), linear, key),
+         known = Enum.flat_map(found, &[&1.issue.number | &1.issue.aliases]),
+         {:ok, more} <- Linear.Client.numbered(Enum.uniq(numbers) -- known, linear, key),
+         do: {:ok, assign(found ++ more, config, work)}
   end
 
   @doc "The closed Linear issues with these numbers."
@@ -31,22 +42,23 @@ defmodule Koba.Trackers do
 
     pairs =
       for %{issue: issue, project: project, pulls: pulls} <- found,
-          name <- repositories(owners[project] || [], issue, pulls, work),
+          name <-
+            repositories(owners[project] || Map.keys(work), issue, pulls, work, owners[project]),
           do: {name, issue}
 
     Enum.group_by(pairs, &elem(&1, 0), &elem(&1, 1))
   end
 
-  defp repositories([_, _ | _] = names, issue, pulls, work) do
+  defp repositories([name], _issue, _pulls, _work, [name]), do: [name]
+
+  defp repositories(names, issue, pulls, work, owners) do
     numbers = [issue.number | issue.aliases]
 
     case Enum.filter(names, &(&1 in pulls or Enum.any?(numbers, fn n -> work[&1][n] end))) do
-      [] -> [hd(names)]
+      [] -> Enum.take(owners || [], 1)
       active -> active
     end
   end
-
-  defp repositories(names, _issue, _pulls, _work), do: names
 
   @doc """
   The tickets of one repository, and its release tags. `linear` is the result of `linear/2`.
@@ -62,12 +74,17 @@ defmodule Koba.Trackers do
   # An error must not look like "no tickets". A missing key is not an error of a
   # read: the page says it, and the GitHub issues still load.
   defp linear_issues(repository, config, linear) do
-    case {Config.linear_projects(config, repository), linear} do
-      {[], _} -> {:ok, []}
-      {_, {:error, :no_linear_key}} -> {:ok, []}
-      {_, {:ok, issues}} -> {:ok, issues[String.downcase(repository)] || []}
-      {_, error} -> error
+    case linear do
+      {:ok, issues} -> {:ok, issues[String.downcase(repository)] || []}
+      {:error, :no_linear_key} -> {:ok, []}
+      error -> if uses_linear?(repository, config), do: error, else: {:ok, []}
     end
+  end
+
+  # A repository of the file with no GitHub issues can have tickets by number only.
+  defp uses_linear?(repository, config) do
+    Config.linear_projects(config, repository) != [] or
+      not Config.github_issues?(config, repository)
   end
 
   @doc "Whether the file has Linear projects and there is no key to read them."

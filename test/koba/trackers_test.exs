@@ -45,14 +45,16 @@ defmodule Koba.TrackersTest do
       found("APP-3", "shared", ["example/app"]),
       found("APP-4", "own", ["example/app"]),
       found("APP-5", "shared", ["stranger/other"]),
-      found("APP-6", "shared", [], ["OLD-6"])
+      found("APP-6", "shared", [], ["OLD-6"]),
+      found("APP-7", nil),
+      found("APP-8", "unlisted")
     ]
 
-    work = %{"example/server" => %{"APP-3" => [%{}], "OLD-6" => [%{}]}}
+    work = %{"example/server" => %{"APP-3" => [%{}], "OLD-6" => [%{}], "APP-7" => [%{}]}}
     by_repository = Trackers.assign(issues, config(), work)
 
     assert numbers(by_repository, "example/app") == ~w(APP-1 APP-3 APP-5)
-    assert numbers(by_repository, "example/server") == ~w(APP-2 APP-3 APP-4 APP-6)
+    assert numbers(by_repository, "example/server") == ~w(APP-2 APP-3 APP-4 APP-6 APP-7)
   end
 
   test "K7-AC1 a repository has the tickets of both trackers" do

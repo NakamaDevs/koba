@@ -46,7 +46,8 @@ defmodule Koba.Workspace do
     with {:ok, _config} <- result, do: :ok
   end
 
-  def config, do: last_read().config || Config.empty()
+  # The saved file can be older than the fields that this version knows.
+  def config, do: Map.merge(Config.empty(), last_read().config || %{})
 
   @doc "The GitHub accounts from the file, or from the local settings."
   def owners(config) do
@@ -71,7 +72,14 @@ defmodule Koba.Workspace do
     linear =
       for entry <- config["repositories"], entry["linear_projects"] != [], do: entry["repository"]
 
-    Enum.uniq_by(github ++ linear, &String.downcase/1)
+    # A branch with a Linear number needs its ticket, also without a project in the file.
+    by_number =
+      for entry <- config["repositories"],
+          tickets = read.local["tickets"][key(entry)],
+          Enum.any?(tickets["work"] || %{}, fn {number, _} -> number =~ "-" end),
+          do: entry["repository"]
+
+    Enum.uniq_by(github ++ linear ++ by_number, &String.downcase/1)
   end
 
   @doc "The local work of each repository, by ticket number. The names are in lower case."
@@ -117,12 +125,16 @@ defmodule Koba.Workspace do
   end
 
   defp scan do
-    repositories = Local.scan(Application.fetch_env!(:koba, :workspace))
+    config = config()
+    root = Application.fetch_env!(:koba, :workspace)
+    repositories = Local.scan(root, config["skip_folders"])
 
-    teams = config()["linear"]["teams"]
+    teams = config["linear"]["teams"]
+    listed = Enum.map(config["repositories"], & &1["repository"])
+    names = Enum.uniq_by(sources() ++ listed, &String.downcase/1)
 
     tickets =
-      for repository <- sources(), directory = clone(repository, repositories), into: %{} do
+      for repository <- names, directory = clone(repository, repositories), into: %{} do
         {String.downcase(repository),
          %{
            "work" => Local.ticket_work(directory, teams),

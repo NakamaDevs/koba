@@ -64,11 +64,16 @@ defmodule Koba.Linear.ClientTest do
 
     assert {:ok, [one, two]} = Client.open(["p1", "p2"], %{}, @options)
 
-    assert_received {:request, %{"query" => query, "variables" => %{"projects" => ["p1", "p2"]}},
-                     conn}
+    assert_received {:request,
+                     %{
+                       "query" => query,
+                       "variables" => %{"filter" => %{"project" => project} = filter}
+                     }, conn}
 
     assert query =~ ~r/\A\s*query/
     refute query =~ "mutation"
+    assert project == %{"id" => %{"in" => ["p1", "p2"]}}
+    refute Map.has_key?(filter, "or")
     assert Plug.Conn.get_req_header(conn, "authorization") == ["synthetic"]
 
     assert %{project: "p1", pulls: [], issue: %{number: "APP-1", board_status: "Todo", body: ""}} =
@@ -95,10 +100,31 @@ defmodule Koba.Linear.ClientTest do
           do: issue_node(n, %{state: %{name: name, type: type}})
 
     stub(fn _ -> page(nodes) end)
-    {:ok, found} = Client.open(["p1"], %{"Ready for QA" => "Manual testing"}, @options)
+
+    {:ok, found} =
+      Client.open(["p1"], %{"statuses" => %{"Ready for QA" => "Manual testing"}}, @options)
 
     assert Enum.map(found, & &1.issue.board_status) ==
              ["Manual testing", "In QA", "In Progress", "Todo", "Todo", "Todo"]
+  end
+
+  test "K8-AC1 reads only the active tickets when the file says so" do
+    stub(fn _ -> page([]) end)
+    assert {:ok, []} = Client.open(["p1"], %{"tickets" => "active"}, @options)
+    assert_received {:request, %{"variables" => %{"filter" => %{"or" => [cycle, state]}}}, _}
+    assert cycle == %{"cycle" => %{"isActive" => %{"eq" => true}}}
+    assert state == %{"state" => %{"type" => %{"eq" => "started"}}}
+  end
+
+  test "K8-AC2 reads issues by number, a hundred at a time" do
+    stub(fn %{"filter" => %{"number" => %{"in" => [first | _]}}} ->
+      page([issue_node(first, %{project: nil})])
+    end)
+
+    numbers = for n <- 1..150, do: "APP-#{n}"
+    assert {:ok, [one, two]} = Client.numbered(numbers, %{}, @options)
+    assert {one.issue.number, one.project, two.issue.number} == {"APP-1", nil, "APP-101"}
+    assert Client.numbered([], %{}, @options) == {:ok, []}
   end
 
   test "no project needs no request" do

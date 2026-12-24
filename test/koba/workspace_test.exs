@@ -117,6 +117,16 @@ defmodule Koba.WorkspaceTest do
     assert Workspace.sources() == ["Example/cloud", "Example/quiet"]
   end
 
+  @tag :tmp_dir
+  test "K8-AC2 a branch with a Linear number makes its repository a source", %{tmp_dir: root} do
+    path = Path.join(root, "koba.json")
+    File.write!(path, @file_text)
+    :ok = Workspace.read_config(path)
+    tickets = %{"example/busy" => %{"work" => %{"APP-1" => [%{}]}, "on_main" => []}}
+    :ok = Workspace.observe(fn -> %{scan().() | tickets: tickets} end, github())
+    assert "Example/busy" in Workspace.sources()
+  end
+
   test "K7-AC2 an old number of a moved issue still finds its work" do
     work = [%{"branch" => "OLD-1", "folder" => nil, "commits" => 2, "changes" => 0}]
     tickets = %{"example/repo" => %{"work" => %{"OLD-1" => work}, "on_main" => ["OLD-2"]}}

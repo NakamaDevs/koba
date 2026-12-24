@@ -17,10 +17,8 @@ defmodule Koba.Linear.Client do
   """
 
   @open_query """
-  query($projects: [ID!], $after: String) {
-    issues(first: 50, after: $after, filter: {
-      project: {id: {in: $projects}}, state: {type: {nin: ["completed", "canceled", "duplicate"]}}
-    }) { pageInfo { hasNextPage endCursor } nodes { #{@fields} } }
+  query($filter: IssueFilter!, $after: String) {
+    issues(first: 50, after: $after, filter: $filter) { pageInfo { hasNextPage endCursor } nodes { #{@fields} } }
   }
   """
 
@@ -48,6 +46,10 @@ defmodule Koba.Linear.Client do
   """
 
   @closed ~w(completed canceled duplicate)
+  @open %{state: %{type: %{nin: @closed}}}
+
+  # Work of now: the current cycle, or a ticket that somebody started.
+  @active %{or: [%{cycle: %{isActive: %{eq: true}}}, %{state: %{type: %{eq: "started"}}}]}
 
   @doc "The key of a workspace. It stays in memory: Koba does not write it to a file or a log."
   def key(workspace) do
@@ -55,22 +57,52 @@ defmodule Koba.Linear.Client do
     Enum.find([own, System.get_env("LINEAR_API_KEY")], &(&1 not in [nil, ""]))
   end
 
-  @doc "The open issues of the projects, with the project and the linked pull requests of each."
-  def open(projects, statuses, options)
-  def open([], _statuses, _options), do: {:ok, []}
+  @doc """
+  The open issues of the projects, with the project and the linked pull requests of
+  each. `linear` is that part of the file.
+  """
+  def open(projects, linear, options)
+  def open([], _linear, _options), do: {:ok, []}
 
-  def open(projects, statuses, options) do
-    with {:ok, nodes} <- pages(@open_query, %{projects: projects}, "issues", options) do
+  def open(projects, linear, options) do
+    filter = Map.put(@open, :project, %{id: %{in: projects}})
+    filter = if linear["tickets"] == "active", do: Map.merge(filter, @active), else: filter
+    read_open([filter], linear, options)
+  end
+
+  @doc "The open issues with these numbers, in any project."
+  def numbered(numbers, linear, options) do
+    numbers
+    |> by_team()
+    |> Enum.map(fn {team, numbers} ->
+      Map.merge(@open, %{team: %{key: %{eq: team}}, number: %{in: numbers}})
+    end)
+    |> read_open(linear, options)
+  end
+
+  defp read_open(filters, linear, options) do
+    statuses = linear["statuses"] || %{}
+    read = &pages(@open_query, %{filter: &1}, "issues", options)
+
+    with {:ok, nodes} <- collect(filters, read) do
       {:ok,
        for node <- nodes do
-         %{issue: issue(node, statuses), project: node["project"]["id"], pulls: pulls(node)}
+         %{
+           issue: issue(node, statuses),
+           project: node["project"] && node["project"]["id"],
+           pulls: pulls(node)
+         }
        end}
     end
   end
 
   @doc "The closed issues with these numbers, for example `[\"APP-7\"]`."
   def closed(numbers, options) do
-    with {:ok, nodes} <- by_team(numbers, options),
+    read = fn {team, numbers} ->
+      pages(@numbers_query, %{team: team, numbers: numbers}, "issues", options)
+    end
+
+    with {:ok, nodes} <- numbers |> by_team() |> collect(read),
          missing = numbers -- Enum.map(nodes, & &1["identifier"]),
          {:ok, moved} <- collect(missing, &moved(&1, options)) do
       {:ok,
@@ -99,13 +131,14 @@ defmodule Koba.Linear.Client do
     end
   end
 
-  defp by_team(numbers, options) do
+  # At most a hundred numbers in one request.
+  defp by_team(numbers) do
     numbers
     |> Enum.group_by(&(&1 |> String.split("-") |> hd()), fn text ->
       text |> String.split("-") |> List.last() |> String.to_integer()
     end)
-    |> collect(fn {team, numbers} ->
-      pages(@numbers_query, %{team: team, numbers: numbers}, "issues", options)
+    |> Enum.flat_map(fn {team, numbers} ->
+      for part <- Enum.chunk_every(numbers, 100), do: {team, part}
     end)
   end
 

@@ -13,8 +13,9 @@ defmodule Koba.Workspace.Local do
   @doc "The days that the activity covers, the oldest first."
   def days, do: Enum.map((@days - 1)..0//-1, &Date.add(Date.utc_today(), -&1))
 
-  def scan(root) do
-    found = walk(root, ".", 0)
+  @doc "`skip` has folders, relative to the root, that are not a part of the workspace."
+  def scan(root, skip \\ []) do
+    found = walk(root, ".", 0, skip)
     paths = Enum.map(found, &elem(&1, 0))
     meta = meta(root)
 
@@ -126,27 +127,28 @@ defmodule Koba.Workspace.Local do
     |> Enum.count(&String.starts_with?(&1, "+"))
   end
 
-  defp walk(root, path, depth) do
+  defp walk(root, path, depth, skip) do
     directory = Path.join(root, path)
 
     case kind(directory) do
       :worktree -> []
-      nil -> children(root, path, depth)
-      kind -> [{path, kind} | children(root, path, depth)]
+      nil -> children(root, path, depth, skip)
+      kind -> [{path, kind} | children(root, path, depth, skip)]
     end
   end
 
-  defp children(_root, _path, @max_depth), do: []
+  defp children(_root, _path, @max_depth, _skip), do: []
 
-  defp children(root, path, depth) do
+  defp children(root, path, depth, skip) do
     case File.ls(Path.join(root, path)) do
       {:ok, names} ->
         for name <- Enum.sort(names),
             not String.starts_with?(name, "."),
             name not in @skip,
             child = if(path == ".", do: name, else: Path.join(path, name)),
+            child not in skip,
             match?({:ok, %{type: :directory}}, File.lstat(Path.join(root, child))),
-            found <- walk(root, child, depth + 1),
+            found <- walk(root, child, depth + 1, skip),
             do: found
 
       {:error, _} ->

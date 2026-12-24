@@ -19,8 +19,10 @@ versioned file in the root repository of the workspace holds this.
   "linear": {
     "workspace": "example",
     "teams": ["APP"],
+    "tickets": "all",
     "statuses": {"Ready for QA": "Manual testing"}
   },
+  "skip_folders": ["archive"],
   "repositories": [
     {
       "repository": "example/app",
@@ -56,7 +58,11 @@ versioned file in the root repository of the workspace holds this.
    the GitHub board, then from its Linear type.**
 9. **The API key comes from `LINEAR_API_KEY_<WORKSPACE>`, then
    `LINEAR_API_KEY`.** Koba sends only read queries.
-10. **The Map shows only repositories with a relation:** a submodule, a relation
+10. **`linear.tickets` is `"all"` or `"active"`.** Active means the current cycle and
+    the tickets that somebody started (K8).
+11. **A ticket number in a branch or a folder is sufficient.** Koba reads that issue
+    also when no repository in the file has its project (K8).
+12. **The Map shows only repositories with a relation:** a submodule, a relation
     from the file, or a shared Linear project.
 
 `since` for a Linear issue is the date when its work started, or its creation
@@ -104,4 +110,24 @@ Scenario: K7-AC5 See the repositories that work together
 Scenario: K7-AC6 No Linear key
   Given a repository has a Linear project and there is no key
   Then its GitHub issues still load, and the page says that the key is missing
+```
+
+```gherkin
+Scenario: K8-AC1 A workspace with thousands of tickets
+  Given the file has "tickets": "active"
+  When Koba reads Linear
+  Then it reads the current cycle and the started tickets only
+```
+
+```gherkin
+Scenario: K8-AC2 A branch whose project is not in the file
+  Given a branch has the name "fix/app-9-example" and the project of APP-9 is not in the file
+  When Koba reads the repository of this branch
+  Then APP-9 is there, with its local work
+```
+
+```gherkin
+Scenario: K8-AC3 Folders of another workspace
+  Given "skip_folders" has "archive"
+  Then no repository below "archive" is on a page
 ```

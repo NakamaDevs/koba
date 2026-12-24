@@ -22,6 +22,8 @@ defmodule Koba.Workspace.LocalTest do
     )
 
     found = Map.new(Local.scan(root), &{&1["path"], &1})
+    # K8-AC3
+    refute "library" in Enum.map(Local.scan(root, ["library"]), & &1["path"])
 
     assert Map.keys(found) |> Enum.sort() == [".", "app", "app/vendored/library", "library"]
     assert found["."]["parent"] == nil

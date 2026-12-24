@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
+### Added
+
+- `linear.tickets: "active"` in `koba.json` reads only the current cycle and the
+  started tickets, for a workspace with thousands of tickets.
+- A ticket number in a branch or worktree finds its Linear issue, also when
+  `koba.json` does not have the project of the issue.
+- `skip_folders` in `koba.json` names folders that are not a part of the workspace.
+
 ## [0.4.0] - 2026-12-24
 
 ### Added
