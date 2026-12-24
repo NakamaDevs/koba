@@ -29,6 +29,10 @@ if config_env() != :test do
     config :koba, workspace: Path.expand(workspace)
   end
 
+  if file = System.get_env("KOBA_CONFIG") do
+    config :koba, config_file: Path.expand(file)
+  end
+
   if owners = System.get_env("KOBA_OWNERS") do
     config :koba, owners: String.split(owners, ",", trim: true)
   end

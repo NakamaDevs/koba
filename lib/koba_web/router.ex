@@ -19,6 +19,7 @@ defmodule KobaWeb.Router do
 
     live "/", HomeLive
     live "/repositories", RepositoriesLive
+    live "/map", MapLive
     live "/tickets", TicketsLive
     live "/tickets/:owner/:name/:number", TicketLive
   end

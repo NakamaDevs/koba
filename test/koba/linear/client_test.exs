@@ -1,0 +1,132 @@
+defmodule Koba.Linear.ClientTest do
+  use ExUnit.Case, async: true
+
+  alias Koba.Linear.Client
+
+  @options [key: "synthetic", plug: {Req.Test, __MODULE__}]
+
+  defp issue_node(number, more \\ %{}) do
+    Map.merge(
+      %{
+        identifier: "APP-#{number}",
+        previousIdentifiers: [],
+        title: "Synthetic #{number}",
+        url: "https://example.test/APP-#{number}",
+        createdAt: "2026-12-14T08:00:00.123Z",
+        startedAt: nil,
+        completedAt: nil,
+        canceledAt: nil,
+        description: nil,
+        state: %{name: "Backlog", type: "backlog"},
+        project: %{id: "p1"},
+        labels: %{nodes: [%{name: "bug"}]},
+        attachments: %{nodes: []},
+        comments: %{nodes: []}
+      },
+      more
+    )
+  end
+
+  defp stub(parent \\ self(), fun) do
+    Req.Test.stub(__MODULE__, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      body = Jason.decode!(body)
+      send(parent, {:request, body, conn})
+      Req.Test.json(conn, fun.(body["variables"]))
+    end)
+  end
+
+  defp page(nodes, next \\ nil),
+    do: %{
+      data: %{issues: %{nodes: nodes, pageInfo: %{hasNextPage: next != nil, endCursor: next}}}
+    }
+
+  test "K7-AC1 reads every page of the open issues of the projects" do
+    review =
+      issue_node(2, %{
+        previousIdentifiers: ["OLD-9"],
+        startedAt: "2026-12-16T08:00:00.000Z",
+        state: %{name: "In Review", type: "started"},
+        attachments: %{
+          nodes: [%{url: "https://github.com/Example/App/pull/4"}, %{url: "https://example.test"}]
+        },
+        comments: %{
+          nodes: [
+            %{body: "Note", url: "https://example.test/c", createdAt: "2026-12-15T08:00:00Z"}
+          ]
+        }
+      })
+
+    stub(fn
+      %{"after" => nil} -> page([issue_node(1)], "next")
+      %{"after" => "next"} -> page([review])
+    end)
+
+    assert {:ok, [one, two]} = Client.open(["p1", "p2"], %{}, @options)
+
+    assert_received {:request, %{"query" => query, "variables" => %{"projects" => ["p1", "p2"]}},
+                     conn}
+
+    assert query =~ ~r/\A\s*query/
+    refute query =~ "mutation"
+    assert Plug.Conn.get_req_header(conn, "authorization") == ["synthetic"]
+
+    assert %{project: "p1", pulls: [], issue: %{number: "APP-1", board_status: "Todo", body: ""}} =
+             one
+
+    assert two.pulls == ["example/app"]
+    assert %{board_status: "In review", aliases: ["OLD-9"], labels: ["bug"]} = two.issue
+    assert two.issue.board_status_at == ~U[2026-12-16 08:00:00Z]
+    assert [%{body: "Note", created_at: ~U[2026-12-15 08:00:00Z]}] = two.issue.comments
+  end
+
+  test "a status gets its meaning from the file, a known name, or its type" do
+    states = [
+      {"Ready for QA", "started"},
+      {"in qa", "started"},
+      {"Cooking", "started"},
+      {"Icebox", "backlog"},
+      {"Inbox", "triage"},
+      {"Next", "unstarted"}
+    ]
+
+    nodes =
+      for {{name, type}, n} <- Enum.with_index(states),
+          do: issue_node(n, %{state: %{name: name, type: type}})
+
+    stub(fn _ -> page(nodes) end)
+    {:ok, found} = Client.open(["p1"], %{"Ready for QA" => "Manual testing"}, @options)
+
+    assert Enum.map(found, & &1.issue.board_status) ==
+             ["Manual testing", "In QA", "In Progress", "Todo", "Todo", "Todo"]
+  end
+
+  test "no project needs no request" do
+    assert Client.open([], %{}, @options) == {:ok, []}
+  end
+
+  test "K7-AC6 a missing key and an error have a name" do
+    assert Client.open(["p1"], %{}, Keyword.put(@options, :key, nil)) == {:error, :no_linear_key}
+    stub(fn _ -> %{errors: [%{message: "Bad"}]} end)
+    assert Client.open(["p1"], %{}, @options) == {:error, {:graphql, ["Bad"]}}
+  end
+
+  test "gives the closed issues of the numbers, also after a move to another team" do
+    closed = %{state: %{name: "Done", type: "completed"}, completedAt: "2026-12-20T08:00:00.000Z"}
+    moved = issue_node(30, closed)
+
+    stub(fn
+      %{"team" => "APP", "numbers" => [1, 2]} -> page([issue_node(1, closed), issue_node(2)])
+      %{"team" => "OLD"} -> page([])
+      %{"id" => "OLD-9"} -> %{data: %{issue: moved}}
+      %{"id" => "OLD-8"} -> %{errors: [%{message: "Entity not found: Issue"}], data: nil}
+    end)
+
+    assert {:ok, found} = Client.closed(["APP-1", "APP-2", "OLD-8", "OLD-9"], @options)
+
+    assert Enum.map(found, &{&1["number"], &1["title"], &1["closed_at"]}) == [
+             {"APP-1", "Synthetic 1", "2026-12-20T08:00:00.000Z"},
+             {"OLD-9", "Synthetic 30", "2026-12-20T08:00:00.000Z"}
+           ]
+  end
+end

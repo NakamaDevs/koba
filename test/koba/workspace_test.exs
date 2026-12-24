@@ -87,4 +87,49 @@ defmodule Koba.WorkspaceTest do
 
     assert Workspace.sources() == ["Example/busy", "Example/cloud"]
   end
+
+  @file_text """
+  {"schema_version": 1, "linear": {"teams": ["APP"]}, "repositories": [
+    {"repository": "Example/quiet", "github_issues": false,
+     "linear_projects": [{"id": "p", "name": "Quiet"}]},
+    {"repository": "Example/busy", "github_issues": false},
+    {"repository": "Friend/remote"}]}
+  """
+
+  @tag :tmp_dir
+  test "K7 the file selects the trackers, and K7-AC4 an error keeps the last file", %{
+    tmp_dir: root
+  } do
+    path = Path.join(root, "koba.json")
+    File.write!(path, @file_text)
+    assert :ok = Workspace.read_config(path)
+    :ok = Workspace.observe(scan(), github())
+
+    assert Workspace.sources() == ["Example/cloud", "Example/quiet"]
+    rows = Map.new(Workspace.report().repositories, &{&1.name, &1})
+    assert rows["quiet"].linear_projects == [%{"id" => "p", "name" => "Quiet"}]
+    # A repository of the file has a row, also when it is not on this computer.
+    assert %{local?: false} = rows["remote"]
+
+    File.write!(path, "{")
+    assert {:error, message} = Workspace.read_config(path)
+    assert Workspace.report().config_error == message
+    assert Workspace.sources() == ["Example/cloud", "Example/quiet"]
+  end
+
+  test "K7-AC2 an old number of a moved issue still finds its work" do
+    work = [%{"branch" => "OLD-1", "folder" => nil, "commits" => 2, "changes" => 0}]
+    tickets = %{"example/repo" => %{"work" => %{"OLD-1" => work}, "on_main" => ["OLD-2"]}}
+    :ok = Workspace.observe(fn -> %{repositories: [], tickets: tickets} end, fn -> {:ok, []} end)
+
+    ticket = fn number, old ->
+      %Koba.Tickets.Ticket{number: number, aliases: [old], title: "T", url: "u", finding: nil}
+    end
+
+    assert [%{work: ^work, step: %{number: 8}}, %{work: [], step: %{number: 13}}] =
+             Workspace.with_progress("example/repo", [
+               ticket.("APP-1", "OLD-1"),
+               ticket.("APP-2", "OLD-2")
+             ])
+  end
 end

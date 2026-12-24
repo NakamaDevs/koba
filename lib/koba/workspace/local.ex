@@ -29,6 +29,7 @@ defmodule Koba.Workspace.Local do
         "submodule" => kind == :submodule,
         "meta" => repository != nil and String.downcase(repository) in meta,
         "linear" => linear(directory),
+        "linear_id" => linear_id(directory),
         "worktrees" => length(worktrees(directory)) - 1,
         "last_commit_at" => presence(git(directory, ~w(log -1 --branches HEAD --format=%cI))),
         "commits" => commits(directory)
@@ -38,9 +39,9 @@ defmodule Koba.Workspace.Local do
 
   @doc """
   The work on this computer for each ticket number, from names such as
-  `feat/GH-7-example`. A folder name counts only when its worktree has no branch.
+  `feat/GH-7-example`, or `feat/APP-7-example` when `teams` has `"APP"`. A folder name counts only when its worktree has no branch.
   """
-  def ticket_work(directory) do
+  def ticket_work(directory, teams \\ []) do
     [_main | worktrees] = worktrees(directory)
     checked_out = Enum.map(worktrees, & &1.branch)
     base = base(directory)
@@ -51,9 +52,9 @@ defmodule Koba.Workspace.Local do
           do: %{branch: branch, folder: nil, ref: branch}
 
     (worktrees ++ branches)
-    |> Enum.filter(&number/1)
+    |> Enum.filter(&number(&1, teams))
     |> parallel(fn item ->
-      {number(item),
+      {to_string(number(item, teams)),
        %{
          "branch" => item.branch,
          "folder" => item.folder && Path.relative_to(item.folder, Path.expand(directory)),
@@ -72,21 +73,48 @@ defmodule Koba.Workspace.Local do
       "origin/main"
   end
 
-  @doc "The tickets that a commit in main names with `Refs #7` or `Fixes #7`."
-  def main_tickets(directory) do
-    text = git(directory, ["log", base(directory), "--format=%b"])
+  @doc """
+  The tickets that a commit in main names with `Refs #7` or `Fixes APP-7`. For
+  Linear, the first line of a commit can also name one, for example `(APP-7)`.
+  """
+  def main_tickets(directory, teams \\ []) do
+    text = git(directory, ["log", base(directory), "--format=subject: %s%n%b"])
 
-    ~r/\b(?:Refs|Fixes|Closes) #(\d+)/
-    |> Regex.scan(text, capture: :all_but_first)
-    |> Enum.map(fn [number] -> String.to_integer(number) end)
-    |> Enum.uniq()
+    github =
+      for [number] <-
+            Regex.scan(~r/\b(?:Refs|Fixes|Closes) #(\d+)/, text, capture: :all_but_first),
+          uniq: true,
+          do: String.to_integer(number)
+
+    Enum.sort(github) ++ main_linear(text, teams)
+  end
+
+  defp main_linear(_text, []), do: []
+
+  defp main_linear(text, teams) do
+    issue = "(?:#{Enum.join(teams, "|")})-\\d+"
+    named = ~r/^subject: .*$|\b(?:Refs|Fixes|Closes|Resolves):? #{issue}\b/im
+
+    for [line] <- Regex.scan(named, text),
+        [number] <- Regex.scan(~r/(?<![a-z\d])#{issue}\b/i, line),
+        uniq: true do
+      String.upcase(number)
+    end
     |> Enum.sort()
   end
 
-  defp number(%{branch: branch, folder: folder}) do
-    case Regex.run(~r/\bGH-(\d+)/, branch || Path.basename(folder)) do
-      [_, number] -> number
-      nil -> nil
+  @doc "The ticket number in a branch, or in a folder that has no branch."
+  def number(%{branch: branch, folder: folder}, teams) do
+    keys = Enum.join(["GH" | teams], "|")
+
+    case Regex.run(~r/(?<![a-z\d])(#{keys})-(\d+)/i, branch || Path.basename(folder)) do
+      [_, key, number] ->
+        if String.upcase(key) == "GH",
+          do: String.to_integer(number),
+          else: String.upcase(key) <> "-" <> number
+
+      nil ->
+        nil
     end
   end
 
@@ -162,6 +190,15 @@ defmodule Koba.Workspace.Local do
         [_, project] -> "#{team} / #{project}"
         nil -> team
       end
+    else
+      _ -> nil
+    end
+  end
+
+  defp linear_id(directory) do
+    with {:ok, text} <- File.read(Path.join(directory, ".nakama/repository.toml")),
+         [_, id] <- Regex.run(~r/^(?:linear_)?project_id\s*=\s*"([^"]+)"/m, text) do
+      id
     else
       _ -> nil
     end

@@ -1,0 +1,213 @@
+defmodule Koba.Linear.Client do
+  @moduledoc """
+  Reads Linear with fixed GraphQL queries. This module has no function that writes.
+
+  An issue has the same form as a GitHub issue. Its number is a text, `"APP-7"`.
+  """
+
+  alias Koba.Tickets.{Issue, Progress}
+
+  @fields """
+  identifier previousIdentifiers title url createdAt startedAt completedAt canceledAt description
+  state { name type }
+  project { id }
+  labels(first: 20) { nodes { name } }
+  attachments(first: 20) { nodes { url } }
+  comments(last: 10) { nodes { body url createdAt } }
+  """
+
+  @open_query """
+  query($projects: [ID!], $after: String) {
+    issues(first: 50, after: $after, filter: {
+      project: {id: {in: $projects}}, state: {type: {nin: ["completed", "canceled", "duplicate"]}}
+    }) { pageInfo { hasNextPage endCursor } nodes { #{@fields} } }
+  }
+  """
+
+  @closed_fields "identifier title url completedAt canceledAt state { type }"
+
+  @numbers_query """
+  query($team: String!, $numbers: [Float!], $after: String) {
+    issues(first: 100, after: $after, filter: {team: {key: {eq: $team}}, number: {in: $numbers}}) {
+      pageInfo { hasNextPage endCursor } nodes { #{@closed_fields} }
+    }
+  }
+  """
+
+  # Linear also finds an issue by a number that it had in another team.
+  @issue_query "query($id: String!) { issue(id: $id) { #{@closed_fields} } }"
+
+  @workspace_query """
+  query($after: String) {
+    organization { urlKey }
+    teams(first: 100) { nodes { key } }
+    projects(first: 100, after: $after) {
+      pageInfo { hasNextPage endCursor } nodes { id name description status { type } }
+    }
+  }
+  """
+
+  @closed ~w(completed canceled duplicate)
+
+  @doc "The key of a workspace. It stays in memory: Koba does not write it to a file or a log."
+  def key(workspace) do
+    own = workspace && System.get_env("LINEAR_API_KEY_" <> String.upcase(workspace))
+    Enum.find([own, System.get_env("LINEAR_API_KEY")], &(&1 not in [nil, ""]))
+  end
+
+  @doc "The open issues of the projects, with the project and the linked pull requests of each."
+  def open(projects, statuses, options)
+  def open([], _statuses, _options), do: {:ok, []}
+
+  def open(projects, statuses, options) do
+    with {:ok, nodes} <- pages(@open_query, %{projects: projects}, "issues", options) do
+      {:ok,
+       for node <- nodes do
+         %{issue: issue(node, statuses), project: node["project"]["id"], pulls: pulls(node)}
+       end}
+    end
+  end
+
+  @doc "The closed issues with these numbers, for example `[\"APP-7\"]`."
+  def closed(numbers, options) do
+    with {:ok, nodes} <- by_team(numbers, options),
+         missing = numbers -- Enum.map(nodes, & &1["identifier"]),
+         {:ok, moved} <- collect(missing, &moved(&1, options)) do
+      {:ok,
+       for node <- nodes ++ moved, node["state"]["type"] in @closed do
+         %{
+           "number" => node["identifier"],
+           "title" => node["title"],
+           "url" => node["url"],
+           "closed_at" => node["completedAt"] || node["canceledAt"]
+         }
+       end
+       |> Enum.filter(& &1["closed_at"])}
+    end
+  end
+
+  @doc "The name of the workspace, its team keys, and its projects that are not finished."
+  def workspace(options) do
+    with {:ok, data} <- post(@workspace_query, %{after: nil}, options),
+         {:ok, projects} <- pages(@workspace_query, %{}, "projects", options) do
+      {:ok,
+       %{
+         workspace: data["organization"]["urlKey"],
+         teams: data["teams"]["nodes"] |> Enum.map(& &1["key"]) |> Enum.sort(),
+         projects: Enum.reject(projects, &(&1["status"]["type"] in @closed))
+       }}
+    end
+  end
+
+  defp by_team(numbers, options) do
+    numbers
+    |> Enum.group_by(&(&1 |> String.split("-") |> hd()), fn text ->
+      text |> String.split("-") |> List.last() |> String.to_integer()
+    end)
+    |> collect(fn {team, numbers} ->
+      pages(@numbers_query, %{team: team, numbers: numbers}, "issues", options)
+    end)
+  end
+
+  defp moved(number, options) do
+    case post(@issue_query, %{id: number}, options) do
+      {:ok, %{"issue" => node}} -> {:ok, [%{node | "identifier" => number}]}
+      {:error, {:graphql, ["Entity not found" <> _]}} -> {:ok, []}
+      error -> error
+    end
+  end
+
+  defp collect(items, read) do
+    Enum.reduce_while(items, {:ok, []}, fn item, {:ok, all} ->
+      case read.(item) do
+        {:ok, found} -> {:cont, {:ok, all ++ found}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp pages(query, variables, field, options, after_cursor \\ nil, all \\ []) do
+    with {:ok, data} <- post(query, Map.put(variables, :after, after_cursor), options) do
+      page = data[field]
+      all = [page["nodes"] | all]
+
+      if page["pageInfo"]["hasNextPage"],
+        do: pages(query, variables, field, options, page["pageInfo"]["endCursor"], all),
+        else: {:ok, all |> Enum.reverse() |> Enum.concat()}
+    end
+  end
+
+  defp post(query, variables, options) do
+    {key, options} = Keyword.pop!(options, :key)
+
+    request =
+      Req.new(
+        [
+          url: "https://api.linear.app/graphql",
+          headers: [authorization: key || ""],
+          user_agent: "koba",
+          receive_timeout: 30_000,
+          # Each request is a read, so a second try is safe although it is a POST.
+          retry: :transient
+        ] ++ options
+      )
+
+    case key && Req.post(request, json: %{query: query, variables: variables}) do
+      nil ->
+        {:error, :no_linear_key}
+
+      {:ok, %{body: %{"errors" => errors}}} ->
+        {:error, {:graphql, Enum.map(errors, & &1["message"])}}
+
+      {:ok, %{status: 200, body: %{"data" => data}}} ->
+        {:ok, data}
+
+      {:ok, %{status: status}} ->
+        {:error, {:http, status}}
+
+      {:error, error} ->
+        {:error, {:request, Exception.message(error)}}
+    end
+  end
+
+  defp issue(node, statuses) do
+    created_at = time(node["createdAt"])
+
+    %Issue{
+      number: node["identifier"],
+      aliases: node["previousIdentifiers"],
+      title: node["title"],
+      url: node["url"],
+      created_at: created_at,
+      body: node["description"] || "",
+      labels: Enum.map(node["labels"]["nodes"], & &1["name"]),
+      board_status: status(node["state"], statuses),
+      board_status_at: time(node["startedAt"]) || created_at,
+      comments:
+        for comment <- node["comments"]["nodes"] do
+          %{body: comment["body"], url: comment["url"], created_at: time(comment["createdAt"])}
+        end
+    }
+  end
+
+  defp status(%{"name" => name, "type" => type}, statuses) do
+    same_name = &(String.downcase(&1) == String.downcase(name))
+
+    statuses[name] || Enum.find(Progress.statuses(), same_name) ||
+      if(type == "started", do: "In Progress", else: "Todo")
+  end
+
+  defp pulls(node) do
+    for %{"url" => url} <- node["attachments"]["nodes"],
+        [_, name] <- [Regex.run(~r{\Ahttps://github\.com/([\w.-]+/[\w.-]+)/pull/\d+}, url)],
+        uniq: true,
+        do: String.downcase(name)
+  end
+
+  defp time(nil), do: nil
+
+  defp time(text) do
+    {:ok, time, 0} = DateTime.from_iso8601(text)
+    DateTime.truncate(time, :second)
+  end
+end

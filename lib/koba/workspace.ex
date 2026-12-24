@@ -1,7 +1,7 @@
 defmodule Koba.Workspace do
   @moduledoc "All repositories of the workspace, their activity, and the local work."
 
-  alias Koba.Repo
+  alias Koba.{Config, Repo}
   alias Koba.Tickets.Progress
   alias Koba.Workspace.{Local, Read}
 
@@ -28,34 +28,82 @@ defmodule Koba.Workspace do
     result
   end
 
+  @doc "The path of the file that describes the workspace."
+  def config_path do
+    Application.get_env(:koba, :config_file) ||
+      Path.join(Application.fetch_env!(:koba, :workspace), "koba.json")
+  end
+
+  @doc "Reads the file. An error keeps the last good file, and the page shows the error."
+  def read_config(path \\ config_path()) do
+    result = Config.load(path)
+
+    case result do
+      {:ok, config} -> save(config: config, config_error: nil)
+      {:error, message} -> save(config_error: message)
+    end
+
+    with {:ok, _config} <- result, do: :ok
+  end
+
+  def config, do: last_read().config || Config.empty()
+
+  @doc "The GitHub accounts from the file, or from the local settings."
+  def owners(config) do
+    case config["github_owners"] do
+      [] -> Application.fetch_env!(:koba, :owners)
+      owners -> owners
+    end
+  end
+
   @doc "The repositories whose tickets Koba reads."
   def sources do
-    for item <- last_read().github["repositories"],
-        (item["issues"] || 0) > 0,
-        !item["archived"],
-        do: item["repository"]
+    read = last_read()
+    config = read.config || Config.empty()
+
+    github =
+      for %{"repository" => name} = item <- read.github["repositories"],
+          (item["issues"] || 0) > 0,
+          !item["archived"],
+          Config.github_issues?(config, name),
+          do: name
+
+    linear =
+      for entry <- config["repositories"], entry["linear_projects"] != [], do: entry["repository"]
+
+    Enum.uniq_by(github ++ linear, &String.downcase/1)
   end
+
+  @doc "The local work of each repository, by ticket number. The names are in lower case."
+  def local_work,
+    do: Map.new(local_tickets(), fn {name, tickets} -> {name, tickets["work"] || %{}} end)
+
+  def local_tickets, do: last_read().local["tickets"]
 
   def report do
     read = last_read()
-    rows = rows(read.local["repositories"], read.github["repositories"])
+    config = read.config || Config.empty()
+    rows = rows(read.local["repositories"], read.github["repositories"], config)
 
     %{
       repositories: rows,
       totals: totals(rows),
+      config: config,
+      config_error: read.config_error,
       local_read_at: read.local_read_at,
       github_read_at: read.github_read_at
     }
   end
 
   @doc "Adds the repository, the local work, and the step to the tickets of a repository."
-  def with_progress(repository, tickets) do
-    local = last_read().local["tickets"][String.downcase(repository)] || %{}
-    on_main = MapSet.new(local["on_main"] || [])
+  def with_progress(repository, tickets, local \\ local_tickets()) do
+    local = local[String.downcase(repository)] || %{}
+    on_main = MapSet.new(local["on_main"] || [], &to_string/1)
 
     for ticket <- tickets do
-      work = Map.get(local["work"] || %{}, to_string(ticket.number), [])
-      step = Progress.at(ticket.board_status, work, ticket.number in on_main)
+      numbers = Enum.map([ticket.number | ticket.aliases], &to_string/1)
+      work = Enum.flat_map(numbers, &Map.get(local["work"] || %{}, &1, []))
+      step = Progress.at(ticket.board_status, work, Enum.any?(numbers, &(&1 in on_main)))
       Map.merge(Map.from_struct(ticket), %{repository: repository, work: work, step: step})
     end
   end
@@ -71,17 +119,22 @@ defmodule Koba.Workspace do
   defp scan do
     repositories = Local.scan(Application.fetch_env!(:koba, :workspace))
 
+    teams = config()["linear"]["teams"]
+
     tickets =
       for repository <- sources(), directory = clone(repository, repositories), into: %{} do
         {String.downcase(repository),
-         %{"work" => Local.ticket_work(directory), "on_main" => Local.main_tickets(directory)}}
+         %{
+           "work" => Local.ticket_work(directory, teams),
+           "on_main" => Local.main_tickets(directory, teams)
+         }}
       end
 
     %{repositories: repositories, tickets: tickets}
   end
 
   defp read_github do
-    Enum.reduce_while(Application.fetch_env!(:koba, :owners), {:ok, []}, fn owner, {:ok, all} ->
+    Enum.reduce_while(owners(config()), {:ok, []}, fn owner, {:ok, all} ->
       case Koba.GitHub.Client.repositories(owner) do
         {:ok, repositories} -> {:cont, {:ok, all ++ repositories}}
         {:error, reason} -> {:halt, {:error, reason}}
@@ -89,7 +142,7 @@ defmodule Koba.Workspace do
     end)
   end
 
-  defp rows(local, github) do
+  defp rows(local, github, config) do
     counts = Map.new(github, &{key(&1), &1})
     cloned = MapSet.new(local, &key/1)
     root = Enum.find(local, &(&1["path"] == "."))
@@ -99,9 +152,20 @@ defmodule Koba.Workspace do
       for item <- github,
           root && owner(item) == owner(root),
           key(item) not in cloned,
-          do: row(%{"path" => nil, "parent" => "."}, item)
+          do: item
 
-    (Enum.map(local, &row(&1, counts[key(&1)])) ++ cloud)
+    listed = cloned |> MapSet.union(MapSet.new(cloud, &key/1))
+    parent = root && "."
+
+    named =
+      for entry <- config["repositories"],
+          key(entry) not in listed,
+          do: counts[key(entry)] || %{"repository" => entry["repository"]}
+
+    remote =
+      for item <- cloud ++ named, do: row(%{"path" => nil, "parent" => parent}, item, config)
+
+    (Enum.map(local, &row(&1, counts[key(&1)], config)) ++ remote)
     |> Enum.group_by(& &1.parent)
     |> tree(nil, 0)
   end
@@ -116,7 +180,7 @@ defmodule Koba.Workspace do
     end)
   end
 
-  defp row(local, github) do
+  defp row(local, github, config) do
     by_day = local["commits"] || %{}
     days = Enum.map(Local.days(), &{&1, Map.get(by_day, Date.to_iso8601(&1), 0)})
     local_commits = days |> Enum.map(&elem(&1, 1)) |> Enum.sum()
@@ -135,6 +199,7 @@ defmodule Koba.Workspace do
       archived?: github["archived"] == true,
       worktrees: local["worktrees"],
       linear: local["linear"],
+      linear_projects: if(repository, do: Config.linear_projects(config, repository), else: []),
       issues: github["issues"],
       pulls: github["pulls"],
       commits: max(local_commits, github["commits"] || 0),

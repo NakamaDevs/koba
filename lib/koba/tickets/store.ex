@@ -5,12 +5,16 @@ defmodule Koba.Tickets.Store do
   alias Koba.Tickets.{Finding, Issue, Ticket, TicketAgent}
 
   @spec observe(String.t(), Issue.t(), Finding.t()) :: :ok | {:error, term()}
-  def observe(repository, %Issue{} = issue, %Finding{} = finding) do
-    with {:ok, address} <- Jido.agent_address(Koba.Jido, id(repository, issue.number)),
+  def observe(repository, %Issue{} = issue, %Finding{} = finding),
+    do: save(repository, issue.number, dump(issue, finding))
+
+  @doc "Saves the map from `dump/2`."
+  def save(repository, number, ticket) do
+    with {:ok, address} <- Jido.agent_address(Koba.Jido, id(repository, number)),
          :ok <- ensure_created(address),
          {:ok, server} <- Jido.activate_agent(Koba.Jido, address),
          :ok <- AgentServer.await_ready(server),
-         {:ok, signal} <- TicketAgent.observed_signal(%{ticket: dump(issue, finding)}),
+         {:ok, signal} <- TicketAgent.observed_signal(%{ticket: ticket}),
          {:ok, %{status: :committed}} <- AgentServer.call(server, signal) do
       :ok
     else
@@ -19,7 +23,7 @@ defmodule Koba.Tickets.Store do
     end
   end
 
-  @spec fetch(String.t(), pos_integer()) :: {:ok, Ticket.t()} | {:error, term()}
+  @spec fetch(String.t(), pos_integer() | String.t()) :: {:ok, Ticket.t()} | {:error, term()}
   def fetch(repository, number) do
     case Jido.Persistence.load_agent_with_revision(
            Koba.Jido,
@@ -42,9 +46,11 @@ defmodule Koba.Tickets.Store do
 
   defp id(repository, number), do: "#{repository}##{number}"
 
-  defp dump(issue, finding) do
+  @doc "A ticket as a map with JSON values."
+  def dump(issue, finding) do
     %{
       "number" => issue.number,
+      "aliases" => issue.aliases,
       "title" => issue.title,
       "url" => issue.url,
       "board_status" => issue.board_status,
@@ -58,9 +64,10 @@ defmodule Koba.Tickets.Store do
     }
   end
 
-  defp load(map) do
+  def load(map) do
     %Ticket{
       number: map["number"],
+      aliases: map["aliases"] || [],
       title: map["title"],
       url: map["url"],
       board_status: map["board_status"],

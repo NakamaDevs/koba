@@ -4,17 +4,18 @@ Koba (工場, a small workshop) is a small software delivery center on
 [Jido](https://github.com/agentjido/jido). It shows the real state of each
 ticket and the evidence for it.
 
-Koba only reads. It sends no write request to GitHub, and it changes nothing in
+Koba only reads. It sends no write request to GitHub or Linear, and it changes nothing in
 your repositories.
 
 - **Home:** what waits for you, and what is in work, in all repositories.
-- **Tickets:** the open GitHub issues of all repositories, or of a selection. Each one has a state, a
-  step from 1 (backlog) to 20 (published and reported), what it waits for, and
+- **Tickets:** the open GitHub and Linear issues of all repositories, or of a
+  selection. Each one has a state, a step from 1 (backlog) to 20 (published and reported), what it waits for, and
   the local work that is not in `main`.
 - **Done, still on this computer:** the worktrees, branches, and build output of
   closed tickets, and which of them are safe to clean.
 - **Repositories:** each repository of a workspace, with its children, its
   activity in 30 days, and its open issues and pull requests.
+- **Map:** the repositories that work together, and why.
 
 Koba is an early version. The steps and the state rules follow the project board
 of [Atode](https://github.com/NakamaDevs/atode), so another board needs changes in
@@ -41,6 +42,22 @@ KOBA_WORKSPACE = "~/Developer/example"   # the folder that holds your repositori
 KOBA_OWNERS = "example-org"              # GitHub accounts, with commas between them
 ```
 
+### Describe the workspace
+
+```sh
+mise exec -- mix koba.setup --dry-run
+mise exec -- mix koba.setup
+```
+
+This writes `koba.json` in the workspace folder. For each repository it says where
+its tickets are, and which repositories work with it. Correct it by hand: the next
+setup keeps your values, and Koba reads a change in a few seconds. Commit it in the
+root repository of the workspace, not in Koba. `KOBA_CONFIG` can name another path.
+See [the format](docs/specs/k7-workspace-file.md).
+
+For Linear, set `LINEAR_API_KEY` in `mise.local.toml`. A key with read access is
+sufficient. `LINEAR_API_KEY_EXAMPLE` is for the workspace `example` only.
+
 `GITHUB_TOKEN` replaces the token of `gh`. Use a token with read access only
 if you can: the `gh` token can also write, although Koba has no code that does.
 
@@ -60,6 +77,7 @@ mise run git-hooks:install   # run it before each push
 - [K4: show how near a ticket is to its end](docs/specs/k4-steps.md)
 - [K5: show what finished tickets left on this computer](docs/specs/k5-leftovers.md)
 - [K6: show every repository, not only one](docs/specs/k6-many-repositories.md)
+- [K7: one file describes the workspace](docs/specs/k7-workspace-file.md)
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.
 - `lib/koba/tickets/ticket_agent.ex` is one durable Jido agent for each issue.
 

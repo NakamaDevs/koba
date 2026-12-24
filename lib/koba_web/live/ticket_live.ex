@@ -3,9 +3,11 @@ defmodule KobaWeb.TicketLive do
 
   @impl true
   def mount(%{"owner" => owner, "name" => name, "number" => number}, _session, socket) do
-    with {number, ""} <- Integer.parse(number),
-         {:ok, ticket} <- Koba.Board.ticket("#{owner}/#{name}", number) do
-      {:ok, assign(socket, ticket: ticket, page_title: "#{name}##{number}")}
+    # GitHub has 7, and Linear has APP-7.
+    number = if number =~ ~r/\A\d+\z/, do: String.to_integer(number), else: number
+
+    with {:ok, ticket} <- Koba.Board.ticket("#{owner}/#{name}", number) do
+      {:ok, assign(socket, ticket: ticket, page_title: "#{name} #{number(number)}")}
     else
       _ ->
         {:ok, socket |> put_flash(:error, "Ticket not found") |> push_navigate(to: ~p"/tickets")}
@@ -34,14 +36,16 @@ defmodule KobaWeb.TicketLive do
           </.breadcrumb_item>
           <.breadcrumb_separator />
           <.breadcrumb_item>
-            <.breadcrumb_page>#{@ticket.number}</.breadcrumb_page>
+            <.breadcrumb_page>{number(@ticket.number)}</.breadcrumb_page>
           </.breadcrumb_item>
         </.breadcrumb_list>
       </.breadcrumb>
 
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="space-y-2">
-          <h1 class="text-2xl font-semibold tracking-tight">#{@ticket.number} {@ticket.title}</h1>
+          <h1 class="text-2xl font-semibold tracking-tight">
+            {number(@ticket.number)} {@ticket.title}
+          </h1>
           <.state_badge finding={@ticket.finding} />
         </div>
         <a href={@ticket.url} class={button_variant(%{variant: "outline", size: "sm"})}>
@@ -118,7 +122,7 @@ defmodule KobaWeb.TicketLive do
           <.card_title class="text-lg">Work on this computer</.card_title>
           <.card_description>
             <span :if={@ticket.work == []}>No worktree or branch has the number of this ticket.</span>
-            <span :if={@ticket.work != []}>Compared with the last origin/main on this computer.</span>
+            <span :if={@ticket.work != []}>Compared with the default branch, as this computer last saw it.</span>
           </.card_description>
         </.card_header>
         <.card_content :if={@ticket.work != []}>

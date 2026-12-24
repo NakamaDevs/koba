@@ -1,16 +1,21 @@
 defmodule KobaWeb.RepositoriesLive do
   use KobaWeb, :live_view
 
-  alias Koba.Workspace
+  alias Koba.{Observer, Workspace}
 
   @impl true
   def mount(_params, _session, socket) do
-    if connected?(socket), do: Workspace.subscribe()
+    if connected?(socket) do
+      Workspace.subscribe()
+      Observer.subscribe()
+    end
+
     {:ok, socket |> assign(page_title: "Repositories", selected: []) |> load()}
   end
 
   @impl true
-  def handle_info(:workspace_observed, socket), do: {:noreply, load(socket)}
+  def handle_info(event, socket) when event in [:workspace_observed, :observed],
+    do: {:noreply, load(socket)}
 
   @impl true
   def handle_event("select", %{"repository" => name}, socket) do
@@ -19,7 +24,16 @@ defmodule KobaWeb.RepositoriesLive do
     {:noreply, assign(socket, selected: selected)}
   end
 
-  defp load(socket), do: assign(socket, report: Workspace.report())
+  defp load(socket), do: assign(socket, report: Workspace.report(), counts: Observer.counts())
+
+  defp linear_count(_counts, %{linear_projects: []}), do: nil
+
+  defp linear_count(counts, row) do
+    case counts[String.downcase(row.repository)] do
+      nil -> nil
+      count -> count.linear
+    end
+  end
 
   # A folder and a repository that is only on GitHub can have the same name.
   defp id(%{path: nil, name: name}), do: "github-" <> name
@@ -94,6 +108,8 @@ defmodule KobaWeb.RepositoriesLive do
         </p>
       </div>
 
+      <.config_notice error={@report.config_error} />
+
       <.alert :if={@report.local_read_at == nil} id="first-read">
         <.lucide name="lucide-loader" />
         <.alert_title>Koba reads your repositories for the first time</.alert_title>
@@ -124,7 +140,7 @@ defmodule KobaWeb.RepositoriesLive do
         <.total
           id="total-issues"
           icon="lucide-circle-dot"
-          label="Open issues"
+          label="GitHub issues"
           value={@report.totals.issues}
         />
         <.total
@@ -150,8 +166,7 @@ defmodule KobaWeb.RepositoriesLive do
           </div>
           <.card_description>
             Select a name to see its tickets in Koba, or right-click it for all options. A child
-            repository is below its parent. The counts are GitHub issues: issues in Linear are not
-            here. Each activity chart has its own scale.
+            repository is below its parent. Each activity chart has its own scale.
           </.card_description>
         </.card_header>
         <.card_content class="overflow-x-auto">
@@ -161,7 +176,8 @@ defmodule KobaWeb.RepositoriesLive do
                 <.table_head>Repository</.table_head>
                 <.table_head>Activity, 30 days</.table_head>
                 <.table_head class="text-right">Commits</.table_head>
-                <.table_head class="text-right">Issues</.table_head>
+                <.table_head class="text-right">GitHub</.table_head>
+                <.table_head class="text-right">Linear</.table_head>
                 <.table_head class="text-right whitespace-nowrap">Pull requests</.table_head>
                 <.table_head class="text-right">Worktrees</.table_head>
                 <.table_head class="whitespace-nowrap">Last activity</.table_head>
@@ -215,8 +231,8 @@ defmodule KobaWeb.RepositoriesLive do
                     </a>
                     <.badge :if={row.submodule?} variant="outline">submodule</.badge>
                     <.badge :if={row.meta?} variant="outline">meta</.badge>
-                    <.badge :if={row.linear && !(row.issues && row.issues > 0)} variant="outline">
-                      Linear: {row.linear}
+                    <.badge :if={length(row.linear_projects) > 1} variant="outline">
+                      {length(row.linear_projects)} Linear projects
                     </.badge>
                     <.badge :if={!row.local?} variant="outline">GitHub only</.badge>
                     <.badge :if={row.archived?} variant="outline">archived</.badge>
@@ -228,6 +244,13 @@ defmodule KobaWeb.RepositoriesLive do
                 </.table_cell>
                 <.table_cell data-column="issues" class="py-3 text-right tabular-nums">
                   {row.issues || "–"}
+                </.table_cell>
+                <.table_cell
+                  data-column="linear"
+                  class="py-3 text-right tabular-nums"
+                  title={project_names(row.linear_projects)}
+                >
+                  {linear_count(@counts, row) || "–"}
                 </.table_cell>
                 <.table_cell data-column="pulls" class="py-3 text-right tabular-nums">
                   {row.pulls || "–"}

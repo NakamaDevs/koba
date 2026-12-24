@@ -24,12 +24,18 @@ defmodule KobaWeb.HomeLive do
     in_work =
       board.tickets
       |> Enum.filter(&(Board.in_work?(&1) and &1.finding.waiting_for != :person))
-      |> Enum.sort_by(&{-((&1.step && &1.step.number) || 0), &1.repository, &1.number})
+      |> Enum.sort_by(
+        &{-((&1.step && &1.step.number) || 0), &1.repository, Board.order(&1.number)}
+      )
+
+    {busy, quiet} = Enum.split_with(board.repositories, &(&1.active > 0 or &1.in_work > 0))
 
     assign(socket,
       board: board,
       in_work: in_work,
-      repositories: Enum.sort_by(board.repositories, &{-&1.waiting, -&1.in_work, -&1.open})
+      busy: Enum.sort_by(busy, &{-&1.waiting, -&1.in_work, -&1.active, -&1.open}),
+      quiet: Enum.filter(quiet, &(&1.open > 0)),
+      config_error: Workspace.report().config_error
     )
   end
 
@@ -44,9 +50,11 @@ defmodule KobaWeb.HomeLive do
         </p>
       </div>
 
+      <.config_notice error={@config_error} />
+
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <.link
-          :for={repository <- @repositories}
+          :for={repository <- @busy}
           id={"home-" <> slug(repository.name)}
           navigate={tickets_path([repository.name])}
           class="rounded-xl"
@@ -58,7 +66,8 @@ defmodule KobaWeb.HomeLive do
                 <span class="truncate">{repository.name}</span>
               </p>
               <p class="text-sm text-muted-foreground">{plural(repository.open, "open ticket")}</p>
-              <p class="flex gap-3 text-sm">
+              <p class="flex flex-wrap gap-x-3 text-sm">
+                <span :if={repository.active > 0}>{repository.active} started</span>
                 <span :if={repository.waiting > 0}>{repository.waiting} for you</span>
                 <span :if={repository.in_work > 0}>{repository.in_work} in work here</span>
               </p>
@@ -66,6 +75,13 @@ defmodule KobaWeb.HomeLive do
           </.card>
         </.link>
       </div>
+
+      <p :if={@quiet != []} id="quiet" class="text-sm text-muted-foreground">
+        {plural(length(@quiet), "more repository has", "more repositories have")} tickets that nobody started.
+        <.link navigate={~p"/repositories"} class="underline underline-offset-4">
+          See all repositories
+        </.link>
+      </p>
 
       <.waiting_card tickets={@board.waiting} />
 
@@ -89,7 +105,7 @@ defmodule KobaWeb.HomeLive do
                     navigate={ticket_path(ticket)}
                     class="font-medium underline-offset-4 hover:underline"
                   >
-                    #{ticket.number} {ticket.title}
+                    {number(ticket.number)} {ticket.title}
                   </.link>
                 </p>
               </div>

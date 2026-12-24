@@ -170,6 +170,25 @@ defmodule KobaWeb.CoreComponents do
   def tickets_path([]), do: ~p"/tickets"
   def tickets_path(repositories), do: ~p"/tickets?#{[repos: Enum.join(repositories, ",")]}"
 
+  @doc "The number of a ticket as its tracker shows it: `#7`, or `APP-7`."
+  def number(number) when is_integer(number), do: "##{number}"
+  def number(number), do: number
+
+  def project_names(projects), do: Enum.map_join(projects, ", ", & &1["name"])
+
+  @doc "Says that the file of the workspace has an error."
+  attr :error, :string, required: true
+
+  def config_notice(assigns) do
+    ~H"""
+    <.alert :if={@error} id="config-error" variant="destructive">
+      <.lucide name="lucide-circle-alert" />
+      <.alert_title>koba.json has an error</.alert_title>
+      <.alert_description>{@error}. Koba uses the last good file.</.alert_description>
+    </.alert>
+    """
+  end
+
   def ticket_path(ticket), do: "/tickets/#{ticket.repository}/#{ticket.number}"
 
   @doc "A part of a DOM id for a repository."
@@ -208,7 +227,7 @@ defmodule KobaWeb.CoreComponents do
                 navigate={ticket_path(ticket)}
                 class="font-medium underline-offset-4 hover:underline"
               >
-                #{ticket.number} {ticket.title}
+                {number(ticket.number)} {ticket.title}
               </.link>
               <.state_badge finding={ticket.finding} />
             </div>

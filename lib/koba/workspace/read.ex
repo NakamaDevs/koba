@@ -8,5 +8,7 @@ defmodule Koba.Workspace.Read do
     field :local_read_at, :utc_datetime
     field :github, :map, default: %{"repositories" => []}
     field :github_read_at, :utc_datetime
+    field :config, :map
+    field :config_error, :string
   end
 end

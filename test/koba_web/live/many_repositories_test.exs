@@ -1,10 +1,11 @@
 defmodule KobaWeb.ManyRepositoriesTest do
   use KobaWeb.ConnCase, async: false
 
+  import Ecto.Query, only: [from: 2]
   import Phoenix.LiveViewTest
 
   alias Koba.Observer
-  alias Koba.Tickets.Issue
+  alias Koba.Tickets.{Issue, Rules, Store}
 
   setup do
     start_supervised!(Koba.Jido)
@@ -56,12 +57,14 @@ defmodule KobaWeb.ManyRepositoriesTest do
     assert has_element?(view, "#waiting-for-you", "example/two")
     assert has_element?(view, "#in-work", "Quiet two")
     refute has_element?(view, "#in-work", "Quiet one")
+    # A ticket that nobody started does not count as started.
+    assert has_element?(view, "#home-example-one", "1 started")
     assert has_element?(view, "#home-example-one", "2 open tickets")
 
     menu =
       view |> element("header nav") |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
 
-    assert menu =~ ~r/Home\s+Repositories\s+Tickets/
+    assert menu =~ ~r/Home\s+Repositories\s+Tickets\s+Map/
   end
 
   test "K6-AC2 the filter shows only the selected repositories", %{conn: conn} do
@@ -85,6 +88,77 @@ defmodule KobaWeb.ManyRepositoriesTest do
     {:ok, _view, html} = live(conn, ~p"/tickets/example/one/2")
     assert html =~ "Quiet one"
     refute html =~ "3 changes"
+  end
+
+  @config """
+  {"schema_version": 1, "repositories": [
+    {"repository": "example/one", "linear_projects": [{"id": "p", "name": "First"}, {"id": "q", "name": "Second"}],
+     "related": [{"repository": "example/two", "why": "It calls the API"}]}]}
+  """
+
+  @tag :tmp_dir
+  test "K7-AC4 K7-AC5 K7-AC6 the map, an error in the file, and a missing key",
+       %{conn: conn, tmp_dir: root} do
+    path = Path.join(root, "koba.json")
+    File.write!(path, @config)
+    :ok = Koba.Workspace.read_config(path)
+
+    {:ok, view, _html} = live(conn, ~p"/map")
+    group = "#group-example-one"
+    assert has_element?(view, ~s(#{group} [data-node="example/two"]), "2 open tickets")
+    assert has_element?(view, "#{group} [data-relation=related]", "It calls the API")
+    assert has_element?(view, group, "First, Second")
+    refute has_element?(view, "#config-error")
+
+    {:ok, view, _html} = live(conn, ~p"/repositories")
+    assert has_element?(view, "#github-one", "2 Linear projects")
+
+    keys = ["LINEAR_API_KEY"]
+    old = System.get_env("LINEAR_API_KEY")
+    Enum.each(keys, &System.delete_env/1)
+    on_exit(fn -> old && System.put_env("LINEAR_API_KEY", old) end)
+    {:ok, view, _html} = live(conn, ~p"/tickets")
+    assert has_element?(view, "#no-linear-key")
+
+    File.write!(path, "{")
+    {:error, _} = Koba.Workspace.read_config(path)
+
+    for page <- [~p"/", ~p"/map", ~p"/repositories", ~p"/tickets"] do
+      {:ok, view, _html} = live(conn, page)
+      assert has_element?(view, "#config-error", "not valid JSON")
+    end
+  end
+
+  test "K7-AC1 a ticket of Linear has its own number", %{conn: conn} do
+    issues =
+      for n <- 1..160 do
+        %Issue{
+          number: "APP-#{n}",
+          title: "Linear #{n}",
+          url: "https://example.test/APP-#{n}",
+          created_at: ~U[2026-12-14 08:00:00Z],
+          board_status: if(n == 160, do: "In review", else: "Todo")
+        }
+      end
+
+    # Only the last read: 160 agents would take many seconds.
+    dump = &Store.dump(&1, Rules.infer(&1, tags: []))
+
+    :ok =
+      Observer.observe("example/five", fn _ -> {:ok, %{issues: [List.last(issues)], tags: []}} end)
+
+    Koba.Repo.update_all(from(r in Observer.Read, where: r.repository == "example/five"),
+      set: [tickets: Enum.map(issues, dump)]
+    )
+
+    {:ok, view, _html} = live(conn, ~p"/tickets?#{[repos: "example/five"]}")
+    assert has_element?(view, "#ticket-example-five-APP-160", "APP-160 Linear 160")
+    refute has_element?(view, "#ticket-example-five-APP-159")
+    view |> element("#more-tickets a", "Show all 160") |> render_click()
+    assert has_element?(view, "#ticket-example-five-APP-159")
+
+    {:ok, _view, html} = live(conn, ~p"/tickets/example/five/APP-160")
+    assert html =~ "APP-160 Linear 160"
   end
 
   test "K6-AC5 a repository that uses Linear says so", %{conn: conn} do

@@ -61,7 +61,12 @@ defmodule Koba.Tickets.Progress do
     "Permission block"
   ]
 
+  @statuses Map.keys(@by_status) ++ ["Todo" | @no_step]
+
   def steps, do: @steps
+
+  @doc "The board statuses that Koba knows."
+  def statuses, do: @statuses
 
   @doc "`work` is the local work of the ticket, from `Koba.Workspace.Local.ticket_work/1`."
   def at(status, _work, _on_main?) when is_map_key(@by_status, status),

@@ -73,6 +73,23 @@ defmodule Koba.Workspace.LocalTest do
     assert [%{"folder" => nil, "commits" => 1, "changes" => 0}] = work["10"]
   end
 
+  test "K7-AC2 matches the number of a Linear issue", %{tmp_dir: root} do
+    app = repository!(Path.join(root, "app"), "git@github.com:Example/app.git")
+    commit!(app, "fix: something (APP-3)")
+    commit!(app, "fix: something\n\nFixes app-4\nBlocked by APP-5 and UTF-8")
+    git!(app, ["update-ref", "refs/remotes/origin/main", "main"])
+
+    git!(app, ["worktree", "add", "-q", "-b", "feature/app-7-example", Path.join(root, "app-eng")])
+
+    commit!(Path.join(root, "app-eng"), "second")
+    git!(app, ["branch", "fix/utf-8-text", "feature/app-7-example"])
+
+    work = Local.ticket_work(app, ["APP"])
+    assert Map.keys(work) == ["APP-7"]
+    assert [%{"branch" => "feature/app-7-example", "commits" => 1}] = work["APP-7"]
+    assert Local.main_tickets(app, ["APP"]) == ["APP-3", "APP-4"]
+  end
+
   test "K6-AC5 finds the Linear project of a repository", %{tmp_dir: root} do
     app = repository!(Path.join(root, "app"), "git@github.com:Example/app.git")
     repository!(Path.join(root, "plain"), "git@github.com:Example/plain.git")

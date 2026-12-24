@@ -49,4 +49,15 @@ defmodule Koba.ObserverTest do
     assert :ok = Observer.observe("example/repo", reader([issue(2, "b")]))
     assert [%{number: 2}] = Observer.report("example/repo").tickets
   end
+
+  test "K7 a ticket can have a number from Linear" do
+    linear = %{issue("APP-7", "a") | aliases: ["OLD-1"]}
+    assert :ok = Observer.observe("example/repo", reader([issue(12, "b"), linear]))
+
+    assert [%{number: 12}, %{number: "APP-7", aliases: ["OLD-1"]}] =
+             Observer.report("example/repo").tickets
+
+    assert {:ok, %{number: "APP-7"}} = Koba.Tickets.Store.fetch("example/repo", "APP-7")
+    assert Observer.counts() == %{"example/repo" => %{github: 1, linear: 1}}
+  end
 end

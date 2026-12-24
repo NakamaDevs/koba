@@ -1,5 +1,10 @@
 defmodule Koba.Tickets.Issue do
-  @moduledoc "One tracker issue, normalized. It has no tracker-specific field."
+  @moduledoc """
+  One tracker issue, normalized. It has no tracker-specific field.
+
+  `number` is an integer from GitHub and a text such as `"APP-7"` from Linear.
+  `aliases` holds the numbers that the issue had before.
+  """
 
   @type comment :: %{body: String.t(), url: String.t(), created_at: DateTime.t()}
   @type t :: %__MODULE__{}
@@ -15,6 +20,7 @@ defmodule Koba.Tickets.Issue do
     :type,
     body: "",
     labels: [],
+    aliases: [],
     comments: []
   ]
 end

@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
+### Added
+
+- `koba.json` describes a workspace: the trackers, the submodules, and the related
+  repositories of each repository. Keep it in the root repository.
+- `mix koba.setup` finds these values and writes the file. It keeps what you wrote.
+- Tickets from Linear, next to GitHub issues. One repository can have more than one
+  Linear project, and one project can belong to more than one repository.
+- Branches such as `feature/app-7-example` match the Linear issue, also when the
+  issue moved to another team.
+- The Map page shows the repositories that work together.
+
+### Changed
+
+- Home shows a card only for a repository with work in progress.
+- Tickets shows the first 150 tickets. Those that nobody started are last.
+- Koba saves only the tickets that changed.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added

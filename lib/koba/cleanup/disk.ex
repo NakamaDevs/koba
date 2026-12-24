@@ -6,12 +6,14 @@ defmodule Koba.Cleanup.Disk do
   data, so an error must not look like "nothing to lose".
   """
 
+  alias Koba.Workspace.Local
+
   @build ~w(.dart_tool .gradle build _build deps node_modules Pods target DerivedData)
 
   @doc "Each worktree and each branch of a repository, but not the main worktree."
-  def items(directory, used \\ used_folders()) do
+  def items(directory, used \\ used_folders(), teams \\ []) do
     [main | worktrees] = worktrees(directory)
-    base = Koba.Workspace.Local.base(directory)
+    base = Local.base(directory)
     checked_out = Enum.map([main | worktrees], & &1.branch)
 
     branches =
@@ -21,7 +23,7 @@ defmodule Koba.Cleanup.Disk do
 
     (worktrees ++ branches)
     # Four at a time: the disk has other work to do.
-    |> Task.async_stream(&item(directory, main.folder, base, &1, used),
+    |> Task.async_stream(&item(directory, main.folder, base, &1, used, teams),
       max_concurrency: 4,
       timeout: :infinity
     )
@@ -38,9 +40,9 @@ defmodule Koba.Cleanup.Disk do
     folders ++ volumes(Enum.map(repositories, &(&1 |> String.split("/") |> List.last())))
   end
 
-  defp item(directory, root, base, %{folder: folder} = found, used) do
+  defp item(directory, root, base, %{folder: folder} = found, used, teams) do
     %{
-      "number" => number(found),
+      "number" => Local.number(found, teams),
       "branch" => found.branch,
       "folder" => folder && Path.relative_to(folder, root),
       "commits" => commits(directory, base, found.ref),
@@ -49,13 +51,6 @@ defmodule Koba.Cleanup.Disk do
       "kb" => if(folder, do: size([folder]), else: 0),
       "build_kb" => if(folder, do: build_size(folder), else: 0)
     }
-  end
-
-  defp number(%{branch: branch, folder: folder}) do
-    case Regex.run(~r/\bGH-(\d+)/i, branch || Path.basename(folder)) do
-      [_, number] -> String.to_integer(number)
-      nil -> nil
-    end
   end
 
   # `git cherry` skips a commit that main has with a different SHA.
@@ -79,8 +74,8 @@ defmodule Koba.Cleanup.Disk do
   defp used?(folder, used),
     do: Enum.any?(used, &(&1 == folder or String.starts_with?(&1, folder <> "/")))
 
-  # The working folder of each program of this user.
-  defp used_folders do
+  @doc "The working folder of each program of this user, or nil."
+  def used_folders do
     {text, _status} = System.cmd("lsof", ~w(-a -d cwd -Fn), stderr_to_stdout: true)
     folders = for "n" <> path <- lines(text), do: path
     if folders == [], do: nil, else: folders
@@ -113,7 +108,7 @@ defmodule Koba.Cleanup.Disk do
   end
 
   def volume_name(volume) do
-    case number(%{branch: volume, folder: nil}) do
+    case Local.number(%{branch: volume, folder: nil}, []) do
       nil -> "Docker volume"
       number -> "Docker volume of ##{number}"
     end

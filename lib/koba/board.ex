@@ -9,12 +9,14 @@ defmodule Koba.Board do
 
   @doc "`only` is a list of repository names. An empty list means all."
   def report(only \\ []) do
-    all =
-      for {name, read_at} <- Observer.reads() do
-        %{name: name, read_at: read_at, tickets: tickets(name, only)}
+    local = Workspace.local_tickets()
+    all = Observer.reads()
+
+    shown =
+      for read <- all, selected?(read.name, only) do
+        %{read | tickets: Workspace.with_progress(read.name, read.tickets, local)}
       end
 
-    shown = Enum.filter(all, &selected?(&1.name, only))
     tickets = Enum.flat_map(shown, & &1.tickets)
 
     %{
@@ -41,14 +43,19 @@ defmodule Koba.Board do
   def selected?(nil, _only), do: false
   def selected?(name, only), do: String.downcase(name) in Enum.map(only, &String.downcase/1)
 
+  @doc "A sort key: APP-9 is before APP-10."
+  def order(number) when is_integer(number), do: {"", number}
+
+  def order(number) do
+    [team, number] = String.split(number, "-")
+    {team, String.to_integer(number)}
+  end
+
+  @doc "Nothing shows that somebody started this ticket."
+  def idle?(ticket), do: match?(%{number: 1}, ticket.step)
+
   @doc "Work on this computer that is not in main."
   def in_work?(ticket), do: Enum.any?(ticket.work, &(&1["commits"] + &1["changes"] > 0))
-
-  defp tickets(name, only) do
-    if selected?(name, only),
-      do: Workspace.with_progress(name, Observer.report(name).tickets),
-      else: []
-  end
 
   defp summary(repository) do
     tickets = repository.tickets
@@ -56,6 +63,7 @@ defmodule Koba.Board do
     %{
       name: repository.name,
       open: length(tickets),
+      active: Enum.count(tickets, &(not idle?(&1))),
       waiting: Enum.count(tickets, &(&1.finding.waiting_for == :person)),
       in_work: Enum.count(tickets, &in_work?/1)
     }

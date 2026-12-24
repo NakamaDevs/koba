@@ -1,7 +1,10 @@
 defmodule KobaWeb.TicketsLive do
   use KobaWeb, :live_view
 
-  alias Koba.{Board, Cleanup, Observer, Workspace}
+  alias Koba.{Board, Cleanup, Observer, Trackers, Workspace}
+
+  # A browser needs seconds for a table with a thousand tickets.
+  @limit 150
 
   @impl true
   def mount(_params, _session, socket) do
@@ -17,7 +20,7 @@ defmodule KobaWeb.TicketsLive do
   @impl true
   def handle_params(params, _uri, socket) do
     only = params |> Map.get("repos", "") |> String.split(",", trim: true) |> Enum.uniq()
-    {:noreply, socket |> assign(only: only) |> load()}
+    {:noreply, socket |> assign(only: only, all?: params["all"] == "true") |> load()}
   end
 
   @impl true
@@ -29,23 +32,37 @@ defmodule KobaWeb.TicketsLive do
     only = socket.assigns.only
     board = Board.report(only)
     unknown = Enum.reject(only, &Board.selected?(&1, board.names))
+    report = Workspace.report()
+
+    # Tickets that nobody started are the last.
+    tickets =
+      Enum.sort_by(
+        board.tickets,
+        &{Board.idle?(&1), &1.finding.state, &1.repository, Board.order(&1.number)}
+      )
 
     assign(socket,
       board: board,
-      # A selected repository stays in the filter, also when Koba has no tickets for it.
-      names: board.names ++ unknown,
-      unknown: if(only == [], do: [], else: Enum.map(unknown, &{&1, linear(&1)})),
+      others:
+        if(only == [],
+          do: board.names,
+          else: board.names -- Enum.filter(board.names, &Board.selected?(&1, only))
+        ),
+      unknown: if(only == [], do: [], else: Enum.map(unknown, &{&1, linear(report, &1)})),
       many?: length(board.repositories) > 1,
       done: Cleanup.report(only),
-      tickets: Enum.sort_by(board.tickets, &{&1.finding.state, &1.repository, &1.number})
+      count: length(tickets),
+      tickets: if(socket.assigns.all?, do: tickets, else: Enum.take(tickets, @limit)),
+      config_error: report.config_error,
+      key_missing?: Trackers.key_missing?(report.config)
     )
   end
 
-  defp linear(name),
+  defp linear(report, name),
     do:
       Enum.find_value(
-        Workspace.report().repositories,
-        &(Board.selected?(&1.repository, [name]) && &1.linear)
+        report.repositories,
+        &(Board.selected?(&1.repository, [name]) && &1.linear_projects == [] && &1.linear)
       )
 
   defp toggle(only, name) do
@@ -53,6 +70,9 @@ defmodule KobaWeb.TicketsLive do
       do: Enum.reject(only, &Board.selected?(&1, [name])),
       else: only ++ [name]
   end
+
+  defp all_path([]), do: ~p"/tickets?all=true"
+  defp all_path(only), do: ~p"/tickets?#{[repos: Enum.join(only, ","), all: true]}"
 
   defp missing(%{missing_releases: []}), do: nil
   defp missing(%{missing_releases: missing}), do: Enum.join(missing, ", ")
@@ -79,19 +99,39 @@ defmodule KobaWeb.TicketsLive do
           All
         </.link>
         <.link
-          :for={name <- @names}
+          :for={name <- @only}
           patch={tickets_path(toggle(@only, name))}
-          aria-current={@only != [] && Board.selected?(name, @only) && "true"}
-          class={
-            button_variant(%{
-              variant: chip(@only != [] and Board.selected?(name, @only)),
-              size: "sm"
-            })
-          }
+          aria-current="true"
+          class={button_variant(%{variant: "default", size: "sm"})}
         >
           {name}
         </.link>
+        <details id="more-repositories" class="w-full" phx-mounted={JS.ignore_attributes("open")}>
+          <summary class="cursor-pointer py-1 text-sm">
+            Add a repository ({length(@others)})
+          </summary>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <.link
+              :for={name <- @others}
+              patch={tickets_path(toggle(@only, name))}
+              class={button_variant(%{variant: "outline", size: "sm"})}
+            >
+              {name}
+            </.link>
+          </div>
+        </details>
       </nav>
+
+      <.config_notice error={@config_error} />
+
+      <.alert :if={@key_missing?} id="no-linear-key">
+        <.lucide name="lucide-key-round" />
+        <.alert_title>Koba has no key for Linear</.alert_title>
+        <.alert_description>
+          Tickets in Linear are not here. Set <code>LINEAR_API_KEY</code>
+          in <code>mise.local.toml</code>, then start Koba again.
+        </.alert_description>
+      </.alert>
 
       <.alert :if={@unknown != []} id="no-tickets">
         <.lucide name="lucide-info" />
@@ -99,8 +139,9 @@ defmodule KobaWeb.TicketsLive do
         <.alert_description>
           <p :for={{name, linear} <- @unknown}>
             {name}:
-            <span :if={linear}>its tickets are in Linear ({linear}). Koba cannot read Linear yet.</span>
-            <span :if={!linear}>it has no open issue on GitHub.</span>
+            <span :if={linear}>its tickets are in Linear ({linear}), but <code>koba.json</code>
+            does not have this project. Run <code>mix koba.setup</code>.</span>
+            <span :if={!linear}>it has no open ticket.</span>
           </p>
         </.alert_description>
       </.alert>
@@ -109,7 +150,7 @@ defmodule KobaWeb.TicketsLive do
 
       <.card>
         <.card_header>
-          <.card_title class="text-lg">All open tickets ({length(@tickets)})</.card_title>
+          <.card_title class="text-lg">All open tickets ({@count})</.card_title>
         </.card_header>
         <.card_content class="overflow-x-auto">
           <.table class="[&_th]:px-3 [&_td]:px-3">
@@ -133,7 +174,7 @@ defmodule KobaWeb.TicketsLive do
                     navigate={ticket_path(ticket)}
                     class="font-medium underline-offset-4 hover:underline"
                   >
-                    #{ticket.number} {ticket.title}
+                    {number(ticket.number)} {ticket.title}
                   </.link>
                 </.table_cell>
                 <.table_cell><.state_badge finding={ticket.finding} /></.table_cell>
@@ -147,6 +188,12 @@ defmodule KobaWeb.TicketsLive do
               </.table_row>
             </.table_body>
           </.table>
+          <p :if={@count > length(@tickets)} id="more-tickets" class="pt-4 text-sm">
+            The first {length(@tickets)} are here. Tickets that nobody started are last.
+            <.link patch={all_path(@only)} class="underline underline-offset-4">
+              Show all {@count}
+            </.link>
+          </p>
         </.card_content>
       </.card>
 
@@ -156,7 +203,7 @@ defmodule KobaWeb.TicketsLive do
             Done, still on this computer ({length(@done.tickets)})
           </.card_title>
           <.card_description>
-            {length(@done.tickets)} of {@done.closed} closed tickets left worktrees or branches here: {size(
+            {plural(length(@done.tickets), "closed ticket")} left worktrees or branches here: {size(
               @done.kb
             )}, of which {size(@done.safe_kb)} is safe to clean. Koba removes nothing. Last read: {read_time(
               @done.read_at
@@ -181,7 +228,7 @@ defmodule KobaWeb.TicketsLive do
                 <.table_cell>
                   <p :if={@many?}><.repository_name repository={ticket.repository} /></p>
                   <a href={ticket.url} class="font-medium underline-offset-4 hover:underline">
-                    #{ticket.number} {ticket.title}
+                    {number(ticket.number)} {ticket.title}
                   </a>
                   <p class="text-xs text-muted-foreground">Closed {ticket.closed_on}</p>
                 </.table_cell>

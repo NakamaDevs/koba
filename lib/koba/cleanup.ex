@@ -6,7 +6,7 @@ defmodule Koba.Cleanup do
   """
 
   alias Koba.Cleanup.{Disk, Read}
-  alias Koba.{Board, Repo, Workspace}
+  alias Koba.{Board, Repo, Trackers, Workspace}
 
   @topic "cleanup"
   @id 1
@@ -52,7 +52,7 @@ defmodule Koba.Cleanup do
     all = Enum.flat_map(tickets, & &1.items)
 
     %{
-      tickets: Enum.sort_by(tickets, &{-&1.kb, -&1.number}),
+      tickets: Enum.sort_by(tickets, &{-&1.kb, Board.order(&1.number)}),
       other: Enum.sort_by(other, &(-&1.kb)),
       closed: length(closed),
       kb: sum(all, "kb"),
@@ -106,10 +106,13 @@ defmodule Koba.Cleanup do
   defp disk do
     repositories = Workspace.sources()
 
+    used = Disk.used_folders()
+    teams = Workspace.config()["linear"]["teams"]
+
     items =
       for repository <- repositories,
           directory = Workspace.clone(repository),
-          item <- Disk.items(directory),
+          item <- Disk.items(directory, used, teams),
           do: Map.put(item, "repository", repository)
 
     %{
@@ -119,7 +122,17 @@ defmodule Koba.Cleanup do
   end
 
   defp closed do
-    Enum.reduce_while(Workspace.sources(), {:ok, []}, fn repository, {:ok, all} ->
+    with {:ok, github} <- closed_github(),
+         {:ok, linear} <- closed_linear(),
+         do: {:ok, github ++ linear}
+  end
+
+  defp closed_github do
+    config = Workspace.config()
+
+    Workspace.sources()
+    |> Enum.filter(&Koba.Config.github_issues?(config, &1))
+    |> Enum.reduce_while({:ok, []}, fn repository, {:ok, all} ->
       case Koba.GitHub.Client.closed(repository) do
         {:ok, tickets} ->
           {:cont, {:ok, all ++ Enum.map(tickets, &Map.put(&1, "repository", repository))}}
@@ -128,6 +141,29 @@ defmodule Koba.Cleanup do
           {:halt, {:error, reason}}
       end
     end)
+  end
+
+  # Linear can have thousands of closed issues. Koba asks only for those on this disk.
+  defp closed_linear do
+    items = for item <- Repo.get(Read, @id).disk["items"], is_binary(item["number"]), do: item
+    numbers = items |> Enum.map(& &1["number"]) |> Enum.uniq()
+
+    case Trackers.closed(numbers, Workspace.config()) do
+      {:ok, tickets} ->
+        by_number = Map.new(tickets, &{&1["number"], &1})
+
+        {:ok,
+         for {repository, number} <- items |> Enum.map(&key/1) |> Enum.uniq(),
+             ticket = by_number[number] do
+           Map.put(ticket, "repository", repository)
+         end}
+
+      {:error, :no_linear_key} ->
+        {:ok, []}
+
+      error ->
+        error
+    end
   end
 
   defp save(changes) do

@@ -1,0 +1,5 @@
+.
+== Compilation error in file test/koba/trackers_test.exs ==
+** (KeyError) key :aliases not found
+    (koba 0.3.0) expanding struct: Koba.Tickets.Issue.__struct__/1
+    test/koba/trackers_test.exs:27: Koba.TrackersTest.issue/2

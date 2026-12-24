@@ -44,7 +44,8 @@ defmodule KobaWeb.Layouts do
               {name, path} <- [
                 {"Home", ~p"/"},
                 {"Repositories", ~p"/repositories"},
-                {"Tickets", ~p"/tickets"}
+                {"Tickets", ~p"/tickets"},
+                {"Map", ~p"/map"}
               ]
             }
             navigate={path}

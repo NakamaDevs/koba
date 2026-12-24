@@ -53,6 +53,13 @@ defmodule Koba.Cleanup.DiskTest do
     assert [%{"in_use" => nil, "commits" => nil}] = Disk.items(app, nil)
   end
 
+  test "K7-AC2 reads the number of a Linear issue", %{tmp_dir: root} do
+    app = repository!(Path.join(root, "app"), "git@github.com:Example/app.git")
+    git!(app, ["branch", "feature/app-7-x"])
+    assert [%{"number" => "APP-7"}] = Disk.items(app, [], ["APP"])
+    assert [%{"number" => nil}] = Disk.items(app, [], [])
+  end
+
   test "K5-AC5 a Docker volume with a ticket number names its ticket" do
     assert Disk.volume_name("app-dev-gh-35-postgres") == "Docker volume of #35"
     assert Disk.volume_name("app-postgres-data") == "Docker volume"

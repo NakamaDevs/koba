@@ -1,27 +1,54 @@
 defmodule Koba.Workspace.Poller do
-  @moduledoc "Reads the workspace at the start and then every ten minutes."
+  @moduledoc """
+  Reads the workspace at the start and then every ten minutes. A change of
+  `koba.json` starts a read at once.
+  """
   use GenServer
   require Logger
 
   @interval :timer.minutes(10)
+  @file_interval :timer.seconds(5)
 
   def start_link(_options), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
   @impl true
-  def init(nil), do: {:ok, nil, {:continue, :read}}
+  def init(nil) do
+    Process.send_after(self(), :file, @file_interval)
+    Process.send_after(self(), :read, @interval)
+    {:ok, nil, {:continue, :read}}
+  end
 
   @impl true
-  def handle_continue(:read, state), do: read(state)
+  def handle_continue(:read, _changed_at), do: read()
 
   @impl true
-  def handle_info(:read, state), do: read(state)
+  def handle_info(:read, _changed_at) do
+    Process.send_after(self(), :read, @interval)
+    read()
+  end
 
-  defp read(state) do
+  def handle_info(:file, changed_at) do
+    Process.send_after(self(), :file, @file_interval)
+    if changed_at() == changed_at, do: {:noreply, changed_at}, else: read()
+  end
+
+  defp read do
+    # First the time, so that a change during the read starts one more.
+    changed_at = changed_at()
+
+    with {:error, message} <- Koba.Workspace.read_config(), do: Logger.warning(message)
+
     with {:error, reason} <- Koba.Workspace.observe() do
       Logger.warning("read of the GitHub counts failed: #{inspect(reason)}")
     end
 
-    Process.send_after(self(), :read, @interval)
-    {:noreply, state}
+    {:noreply, changed_at}
+  end
+
+  defp changed_at do
+    case File.stat(Koba.Workspace.config_path()) do
+      {:ok, stat} -> {stat.mtime, stat.size}
+      {:error, _} -> nil
+    end
   end
 end
