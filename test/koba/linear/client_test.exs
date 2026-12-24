@@ -127,6 +127,33 @@ defmodule Koba.Linear.ClientTest do
     assert Client.numbered([], %{}, @options) == {:ok, []}
   end
 
+  test "K9-AC2 keeps a completed project only when it has open issues" do
+    project = fn id, type, issues ->
+      %{id: id, name: id, description: "", status: %{type: type}, issues: %{nodes: issues}}
+    end
+
+    projects = [
+      project.("started", "started", []),
+      project.("left", "completed", [%{id: "issue"}]),
+      project.("done", "completed", [])
+    ]
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      Req.Test.json(conn, %{
+        data: %{
+          organization: %{urlKey: "example"},
+          teams: %{nodes: [%{key: "APP"}]},
+          projects: %{pageInfo: %{hasNextPage: false, endCursor: nil}, nodes: projects}
+        }
+      })
+    end)
+
+    assert {:ok, %{workspace: "example", teams: ["APP"], projects: found}} =
+             Client.workspace(@options)
+
+    assert Enum.map(found, & &1["id"]) == ["started", "left"]
+  end
+
   test "no project needs no request" do
     assert Client.open([], %{}, @options) == {:ok, []}
   end

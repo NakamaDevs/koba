@@ -131,3 +131,16 @@ Scenario: K8-AC3 Folders of another workspace
   Given "skip_folders" has "archive"
   Then no repository below "archive" is on a page
 ```
+
+```gherkin
+Scenario: K9-AC1 A GitHub token without access to project boards
+  Given the token has no "read:project" scope
+  When Koba reads a repository
+  Then the tickets load without a board status, and the log says why
+```
+
+```gherkin
+Scenario: K9-AC2 A completed Linear project with open issues
+  When setup reads the projects of the Linear workspace
+  Then this project is in the result
+```

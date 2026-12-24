@@ -40,7 +40,10 @@ defmodule Koba.Linear.Client do
     organization { urlKey }
     teams(first: 100) { nodes { key } }
     projects(first: 100, after: $after) {
-      pageInfo { hasNextPage endCursor } nodes { id name description status { type } }
+      pageInfo { hasNextPage endCursor } nodes {
+        id name description status { type }
+        issues(first: 1, filter: {state: {type: {nin: ["completed", "canceled", "duplicate"]}}}) { nodes { id } }
+      }
     }
   }
   """
@@ -118,7 +121,7 @@ defmodule Koba.Linear.Client do
     end
   end
 
-  @doc "The name of the workspace, its team keys, and its projects that are not finished."
+  @doc "The name of the workspace, its team keys, and its projects that are not finished or have open issues."
   def workspace(options) do
     with {:ok, data} <- post(@workspace_query, %{after: nil}, options),
          {:ok, projects} <- pages(@workspace_query, %{}, "projects", options) do
@@ -126,7 +129,11 @@ defmodule Koba.Linear.Client do
        %{
          workspace: data["organization"]["urlKey"],
          teams: data["teams"]["nodes"] |> Enum.map(& &1["key"]) |> Enum.sort(),
-         projects: Enum.reject(projects, &(&1["status"]["type"] in @closed))
+         projects:
+           Enum.reject(
+             projects,
+             &(&1["status"]["type"] in @closed and &1["issues"]["nodes"] == [])
+           )
        }}
     end
   end

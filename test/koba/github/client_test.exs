@@ -91,6 +91,30 @@ defmodule Koba.GitHub.ClientTest do
     assert {:error, {:graphql, ["limit"]}} = Client.read("example/repo", options)
   end
 
+  test "K9-AC1 reads the tickets when the token has no access to project boards" do
+    Req.Test.stub(__MODULE__, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+
+      if Jason.decode!(body)["query"] =~ "projectItems" do
+        message = "The 'name' field requires one of the following scopes: ['read:project']"
+        Req.Test.json(conn, %{errors: [%{message: message}]})
+      else
+        node = Map.delete(issue_node(1), :projectItems)
+        respond(conn, [node], %{hasNextPage: false, endCursor: nil})
+      end
+    end)
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, %{issues: [issue], tags: ["server-v0.16.1"]}} =
+                 Client.read("example/repo", token: "synthetic", plug: {Req.Test, __MODULE__})
+
+        assert {issue.number, issue.board_status} == {1, nil}
+      end)
+
+    assert log =~ "read:project"
+  end
+
   test "K3-AC3 reads the counts of the repositories of an owner, on every page" do
     parent = self()
 

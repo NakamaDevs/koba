@@ -1,12 +1,20 @@
 defmodule Koba.GitHub.Client do
   @moduledoc """
-  Reads GitHub with three fixed GraphQL queries.
+  Reads GitHub with fixed GraphQL queries.
 
   This module has no function that writes (K1-AC3). GraphQL sends a read as a
   POST request, so the method alone does not show that a request is a read.
   """
 
   alias Koba.Tickets.Issue
+
+  require Logger
+
+  @board """
+  projectItems(first: 1) {
+    nodes { fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name updatedAt } } }
+  }
+  """
 
   @query """
   query($owner: String!, $name: String!, $after: String) {
@@ -20,15 +28,16 @@ defmodule Koba.GitHub.Client do
           number title url createdAt body
           issueType { name }
           labels(first: 20) { nodes { name } }
-          projectItems(first: 1) {
-            nodes { fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name updatedAt } } }
-          }
+          #{@board}
           comments(last: 10) { nodes { body url createdAt } }
         }
       }
     }
   }
   """
+
+  # For a token that has no access to project boards.
+  @query_without_board String.replace(@query, @board, "")
 
   @closed_query """
   query($owner: String!, $name: String!, $after: String) {
@@ -62,7 +71,27 @@ defmodule Koba.GitHub.Client do
           {:ok, %{issues: [Issue.t()], tags: [String.t()]}} | {:error, term()}
   def read(repository, options \\ []) do
     [owner, name] = String.split(repository, "/")
-    pages(request(options), %{owner: owner, name: name, after: nil}, [])
+    request = request(options)
+    variables = %{owner: owner, name: name, after: nil}
+
+    with {:error, {:graphql, messages}} = error <- pages(request, @query, variables, []) do
+      if Enum.any?(messages, &(&1 =~ "read:project")),
+        do: read_without_board(request, repository, variables),
+        else: error
+    end
+  end
+
+  # The board gives only the status, so the tickets must load without it.
+  defp read_without_board(request, repository, variables) do
+    with {:ok, %{issues: issues}} = result <- pages(request, @query_without_board, variables, []) do
+      if issues != [] do
+        Logger.warning(
+          "#{repository}: the GitHub token has no read:project scope, so the board status is not known"
+        )
+      end
+
+      result
+    end
   end
 
   @doc "The closed issues of a repository."
@@ -131,13 +160,13 @@ defmodule Koba.GitHub.Client do
     )
   end
 
-  defp pages(request, variables, issues) do
-    with {:ok, repository} <- post(request, @query, variables, "repository") do
+  defp pages(request, query, variables, issues) do
+    with {:ok, repository} <- post(request, query, variables, "repository") do
       page = repository["issues"]
       issues = issues ++ Enum.map(page["nodes"], &issue/1)
 
       if page["pageInfo"]["hasNextPage"],
-        do: pages(request, %{variables | after: page["pageInfo"]["endCursor"]}, issues),
+        do: pages(request, query, %{variables | after: page["pageInfo"]["endCursor"]}, issues),
         else: {:ok, %{issues: issues, tags: Enum.map(repository["refs"]["nodes"], & &1["name"])}}
     end
   end
@@ -159,7 +188,7 @@ defmodule Koba.GitHub.Client do
   end
 
   defp issue(node) do
-    {board_status, board_status_at} = board_status(node["projectItems"]["nodes"])
+    {board_status, board_status_at} = board_status(node["projectItems"])
 
     %Issue{
       number: node["number"],
@@ -178,8 +207,10 @@ defmodule Koba.GitHub.Client do
     }
   end
 
-  defp board_status([%{"fieldValueByName" => %{"name" => name, "updatedAt" => at}} | _]),
-    do: {name, time(at)}
+  defp board_status(%{
+         "nodes" => [%{"fieldValueByName" => %{"name" => name, "updatedAt" => at}} | _]
+       }),
+       do: {name, time(at)}
 
   defp board_status(_), do: {nil, nil}
 

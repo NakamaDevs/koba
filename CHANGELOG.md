@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-24
+
+### Fixed
+
+- Tickets load when the GitHub token has no `read:project` scope. Only the board
+  status is then not known, and the log says so.
+- `mix koba.setup` also finds a completed Linear project that still has open issues.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added
