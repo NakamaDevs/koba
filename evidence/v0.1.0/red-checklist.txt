@@ -1,0 +1,16 @@
+Running ExUnit with seed: 138843, max_cases: 20
+
+..
+
+  1) test K1-AC1 a checklist item is a plan, not a current wait (Koba.Tickets.RulesTest)
+     test/koba/tickets/rules_test.exs:68
+     Assertion with == failed
+     code:  assert Rules.infer(issue(body: body), tags: []).state == :unknown
+     left:  :waiting_answer
+     right: :unknown
+     stacktrace:
+       test/koba/tickets/rules_test.exs:70: (test)
+
+..........
+Finished in 0.06 seconds (0.06s async, 0.00s sync)
+13 tests, 1 failure

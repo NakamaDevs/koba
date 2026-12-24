@@ -5,7 +5,19 @@ defmodule Koba.Tickets.Finding do
   `since` is the date of the evidence, not the date of the read.
   """
 
-  @states [:new, :waiting_answer, :building, :releasing, :accepting, :unknown]
+  @states [
+    :new,
+    :clarifying,
+    :waiting_answer,
+    :building,
+    :verifying,
+    :releasing,
+    :accepting,
+    :blocked,
+    :stale,
+    :unknown
+  ]
+  @waits [:person, :agent, :check, :release, :deploy, :issue, :external]
 
   @type t :: %__MODULE__{}
 
@@ -21,4 +33,5 @@ defmodule Koba.Tickets.Finding do
   ]
 
   def states, do: @states
+  def waits, do: @waits
 end

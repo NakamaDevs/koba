@@ -11,6 +11,7 @@ defmodule Koba.Tickets.Issue do
     :url,
     :created_at,
     :board_status,
+    :board_status_at,
     :type,
     body: "",
     labels: [],

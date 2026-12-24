@@ -7,6 +7,9 @@
 # General application configuration
 import Config
 
+# The repository that Koba reads. Koba does not write to it.
+config :koba, repository: "NakamaDevs/atode"
+
 config :koba,
   ecto_repos: [Koba.Repo],
   generators: [timestamp_type: :utc_datetime]

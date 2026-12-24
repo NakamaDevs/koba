@@ -30,6 +30,10 @@ sign-in. The page listens on loopback only.
    repository.
 6. **Jido stays at the edge.** The rules are plain Elixir modules with no Jido
    import, because Jido 3 is a beta.
+7. **The board status is stronger than free text.** Since 2026-12-23, Atode has
+   a status for each kind of wait, and a wait comment starts with
+   `**Blocked, <date>. Waits on: <who or what>.**`. Koba uses both. The text
+   rules apply only to `In Progress`. An unknown status gives `unknown`.
 
 ## Criteria
 
@@ -89,11 +93,21 @@ Scenario: K1-AC7 Keep the last state when GitHub does not answer
   And the page shows the time of the last good read
 ```
 
+```gherkin
+Scenario: K1-AC8 Use the board status and the wait line
+  Given an open issue with the board status "Manual testing"
+  And a comment that starts with "Blocked, 2026-12-23. Waits on: the owner, a check on the phone."
+  When the service reads the repository
+  Then the ticket state is "accepting"
+  And "Waiting for you" shows "the owner, a check on the phone"
+  And the start date is the date when the board status changed
+```
+
 ## Proof
 
 | Criterion | Level |
 |---|---|
-| AC1, AC2, AC5 | Unit, and a run on Atode compared with the manual list of 23 tickets |
-| AC3 | Unit: the client has no write call. Integration: a stub server refuses every write |
+| AC1, AC2, AC5, AC8 | Unit, and a run on Atode compared with a manual list of 23 tickets |
+| AC3 | Unit: the client has one public function, and a stub server receives only the read query |
 | AC4 | Integration with PostgreSQL, and a real restart of the service |
 | AC6, AC7 | LiveView test |

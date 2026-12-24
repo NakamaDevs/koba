@@ -6,6 +6,8 @@ config :koba, Koba.Repo,
   password: "postgres",
   hostname: "localhost",
   port: 54391,
+  # The SQL log would hold issue text.
+  log: false,
   database: "koba_dev",
   stacktrace: true,
   show_sensitive_data_on_connection_error: true,

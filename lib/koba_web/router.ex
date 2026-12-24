@@ -17,7 +17,8 @@ defmodule KobaWeb.Router do
   scope "/", KobaWeb do
     pipe_through :browser
 
-    get "/", PageController, :home
+    live "/", TicketsLive
+    live "/tickets/:number", TicketLive
   end
 
   # Other scopes may use custom stacks.

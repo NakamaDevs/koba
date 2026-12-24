@@ -1,0 +1,54 @@
+Compiling 1 file (.ex)
+Compiling 3 files (.ex)
+Generated koba app
+Running ExUnit with seed: 169866, max_cases: 20
+
+.............
+
+  1) test K1-AC8 the board status and the wait line each kind of wait has its own state (Koba.Tickets.RulesTest)
+     test/koba/tickets/rules_test.exs:114
+     Assertion with == failed
+     code:  assert {status, finding.state, finding.waiting_for} == {status, state, waiting_for}
+     left:  {"Needs spec", :unknown, nil}
+     right: {"Needs spec", :clarifying, :agent}
+     stacktrace:
+       test/koba/tickets/rules_test.exs:128: anonymous fn/2 in Koba.Tickets.RulesTest."test K1-AC8 the board status and the wait line each kind of wait has its own state"/1
+       (elixir 1.19.5) lib/enum.ex:2520: Enum."-reduce/3-lists^foldl/2-0-"/3
+       test/koba/tickets/rules_test.exs:115: (test)
+
+
+
+  2) test K1-AC8 the board status and the wait line a manual test waits for a person since the status change (Koba.Tickets.RulesTest)
+     test/koba/tickets/rules_test.exs:103
+     Assertion with == failed
+     code:  assert finding.state == :accepting
+     left:  :waiting_answer
+     right: :accepting
+     stacktrace:
+       test/koba/tickets/rules_test.exs:107: (test)
+
+
+
+  3) test K1-AC8 the board status and the wait line a status with no wait line quotes the status (Koba.Tickets.RulesTest)
+     test/koba/tickets/rules_test.exs:139
+     Assertion with == failed
+     code:  assert finding.state == :accepting
+     left:  :unknown
+     right: :accepting
+     stacktrace:
+       test/koba/tickets/rules_test.exs:143: (test)
+
+
+
+  4) test reads every page and normalizes the issues (Koba.GitHub.ClientTest)
+     test/koba/github/client_test.exs:35
+     Assertion with == failed
+     code:  assert first.board_status_at == ~U[2026-12-16 08:00:00Z]
+     left:  nil
+     right: ~U[2026-12-16 08:00:00Z]
+     stacktrace:
+       test/koba/github/client_test.exs:50: (test)
+
+.............
+Finished in 4.1 seconds (0.09s async, 4.1s sync)
+30 tests, 4 failures

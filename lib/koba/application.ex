@@ -17,9 +17,12 @@ defmodule Koba.Application do
 
     # Tests start their own instance, because each one needs a sandbox connection.
     children =
-      if Application.get_env(:koba, :start_jido, true),
-        do: List.insert_at(children, 2, Koba.Jido),
-        else: children
+      if Application.get_env(:koba, :start_jido, true) do
+        repository = Application.fetch_env!(:koba, :repository)
+        List.insert_at(children, 2, Koba.Jido) ++ [{Koba.Observer.Poller, repository}]
+      else
+        children
+      end
 
     # See https://elixir.hexdocs.pm/Supervisor.html
     # for other strategies and supported options

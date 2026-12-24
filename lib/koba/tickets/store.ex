@@ -2,15 +2,15 @@ defmodule Koba.Tickets.Store do
   @moduledoc "Saves and reads findings through the ticket agents."
 
   alias Jido.AgentServer
-  alias Koba.Tickets.{Finding, TicketAgent}
+  alias Koba.Tickets.{Finding, Issue, Ticket, TicketAgent}
 
-  @spec observe(String.t(), pos_integer(), Finding.t()) :: :ok | {:error, term()}
-  def observe(repository, number, %Finding{} = finding) do
-    with {:ok, address} <- Jido.agent_address(Koba.Jido, id(repository, number)),
+  @spec observe(String.t(), Issue.t(), Finding.t()) :: :ok | {:error, term()}
+  def observe(repository, %Issue{} = issue, %Finding{} = finding) do
+    with {:ok, address} <- Jido.agent_address(Koba.Jido, id(repository, issue.number)),
          :ok <- ensure_created(address),
          {:ok, server} <- Jido.activate_agent(Koba.Jido, address),
          :ok <- AgentServer.await_ready(server),
-         {:ok, signal} <- TicketAgent.observed_signal(%{finding: dump(finding)}),
+         {:ok, signal} <- TicketAgent.observed_signal(%{ticket: dump(issue, finding)}),
          {:ok, %{status: :committed}} <- AgentServer.call(server, signal) do
       :ok
     else
@@ -19,14 +19,14 @@ defmodule Koba.Tickets.Store do
     end
   end
 
-  @spec fetch(String.t(), pos_integer()) :: {:ok, Finding.t()} | {:error, term()}
+  @spec fetch(String.t(), pos_integer()) :: {:ok, Ticket.t()} | {:error, term()}
   def fetch(repository, number) do
     case Jido.Persistence.load_agent_with_revision(
            Koba.Jido,
            TicketAgent,
            id(repository, number)
          ) do
-      {:ok, %{state: %{finding: finding}}, _revision} when finding != %{} -> {:ok, load(finding)}
+      {:ok, %{state: %{ticket: ticket}}, _revision} when ticket != %{} -> {:ok, load(ticket)}
       {:ok, _agent, _revision} -> {:error, :not_found}
       {:error, reason} -> {:error, reason}
     end
@@ -42,8 +42,11 @@ defmodule Koba.Tickets.Store do
 
   defp id(repository, number), do: "#{repository}##{number}"
 
-  defp dump(finding) do
+  defp dump(issue, finding) do
     %{
+      "number" => issue.number,
+      "title" => issue.title,
+      "url" => issue.url,
       "state" => Atom.to_string(finding.state),
       "rule" => finding.rule,
       "quote" => finding.quote,
@@ -55,16 +58,28 @@ defmodule Koba.Tickets.Store do
   end
 
   defp load(map) do
+    %Ticket{
+      number: map["number"],
+      title: map["title"],
+      url: map["url"],
+      finding: load_finding(map)
+    }
+  end
+
+  defp load_finding(map) do
     %Finding{
-      state: String.to_existing_atom(map["state"]),
+      state: known(map["state"], Finding.states()),
       rule: map["rule"],
       quote: map["quote"],
       source_url: map["source_url"],
       since: parse_time(map["since"]),
-      waiting_for: map["waiting_for"] && String.to_existing_atom(map["waiting_for"]),
+      waiting_for: map["waiting_for"] && known(map["waiting_for"], Finding.waits()),
       missing_releases: map["missing_releases"]
     }
   end
+
+  defp known(text, atoms),
+    do: Enum.find(atoms, &(Atom.to_string(&1) == text)) || raise("unknown value #{text}")
 
   defp parse_time(nil), do: nil
 

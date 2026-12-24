@@ -1,0 +1,238 @@
+Compiling 21 files (.ex)
+Generated koba app
+Running ExUnit with seed: 342415, max_cases: 20
+
+...........    warning: Koba.Observer.observe/2 is undefined (module Koba.Observer is not available or is yet to be defined)
+    │
+ 36 │       Observer.observe(repository, fn _ -> {:ok, %{issues: issues, tags: ["mobile-v0.7.1"]}} end)
+    │                ~
+    │
+    └─ test/koba_web/live/tickets_live_test.exs:36:16: KobaWeb.TicketsLiveTest.__ex_unit_setup_1/1
+
+
+
+  1) test K1-AC3 sends only the read query (Koba.GitHub.ClientTest)
+     test/koba/github/client_test.exs:54
+     ** (UndefinedFunctionError) function Koba.GitHub.Client.read/2 is undefined (module Koba.GitHub.Client is not available)
+     code: Client.read("example/repo", token: "synthetic", plug: {Req.Test, __MODULE__})
+     stacktrace:
+       Koba.GitHub.Client.read("example/repo", [token: "synthetic", plug: {Req.Test, Koba.GitHub.ClientTest}])
+       test/koba/github/client_test.exs:64: (test)
+
+    warning: no route path for KobaWeb.Router matches "/tickets/1"
+    │
+ 56 │     {:ok, view, html} = live(conn, ~p"/tickets/1")
+    │                                      ~
+    │
+    └─ test/koba_web/live/tickets_live_test.exs:56: KobaWeb.TicketsLiveTest."test K1-AC6 a ticket shows the rule, the quote, and the source"/1
+
+
+
+  2) test an HTTP error and a GraphQL error are errors (Koba.GitHub.ClientTest)
+     test/koba/github/client_test.exs:75
+     ** (UndefinedFunctionError) function Koba.GitHub.Client.read/2 is undefined (module Koba.GitHub.Client is not available)
+     code: assert {:error, {:http, 502}} = Client.read("example/repo", options)
+     stacktrace:
+       Koba.GitHub.Client.read("example/repo", [token: "synthetic", plug: {Req.Test, Koba.GitHub.ClientTest}, retry: false])
+       test/koba/github/client_test.exs:78: (test)
+
+
+
+  3) test K1-AC3 the client has no function that writes (Koba.GitHub.ClientTest)
+     test/koba/github/client_test.exs:71
+     ** (UndefinedFunctionError) function Koba.GitHub.Client.__info__/1 is undefined (module Koba.GitHub.Client is not available)
+     code: assert Client.__info__(:functions) == [read: 1, read: 2]
+     stacktrace:
+       Koba.GitHub.Client.__info__(:functions)
+       test/koba/github/client_test.exs:72: (test)
+
+
+
+  4) test reads every page and normalizes the issues (Koba.GitHub.ClientTest)
+     test/koba/github/client_test.exs:33
+     ** (UndefinedFunctionError) function Koba.GitHub.Client.read/2 is undefined (module Koba.GitHub.Client is not available)
+     code: Client.read("example/repo", token: "synthetic", plug: {Req.Test, __MODULE__})
+     stacktrace:
+       Koba.GitHub.Client.read("example/repo", [token: "synthetic", plug: {Req.Test, Koba.GitHub.ClientTest}])
+       test/koba/github/client_test.exs:44: (test)
+
+    warning: Koba.GitHub.Client.read/2 is undefined (module Koba.GitHub.Client is not available or is yet to be defined)
+    │
+ 44 │              Client.read("example/repo", token: "synthetic", plug: {Req.Test, __MODULE__})
+    │                     ~
+    │
+    └─ test/koba/github/client_test.exs:44:21: Koba.GitHub.ClientTest."test reads every page and normalizes the issues"/1
+    └─ test/koba/github/client_test.exs:64:21: Koba.GitHub.ClientTest."test K1-AC3 sends only the read query"/1
+    └─ test/koba/github/client_test.exs:78:44: Koba.GitHub.ClientTest."test an HTTP error and a GraphQL error are errors"/1
+    └─ test/koba/github/client_test.exs:81:53: Koba.GitHub.ClientTest."test an HTTP error and a GraphQL error are errors"/1
+
+    warning: Koba.GitHub.Client.__info__/1 is undefined (module Koba.GitHub.Client is not available or is yet to be defined)
+    │
+ 72 │     assert Client.__info__(:functions) == [read: 1, read: 2]
+    │                   ~
+    │
+    └─ test/koba/github/client_test.exs:72:19: Koba.GitHub.ClientTest."test K1-AC3 the client has no function that writes"/1
+
+    warning: Koba.Observer.observe/2 is undefined (module Koba.Observer is not available or is yet to be defined)
+    │
+ 29 │     assert :ok = Observer.observe("example/repo", read)
+    │                           ~
+    │
+    └─ test/koba/observer_test.exs:29:27: Koba.ObserverTest."test a read saves each ticket and the time"/1
+    └─ test/koba/observer_test.exs:38:27: Koba.ObserverTest."test K1-AC7 an error keeps the last state and the last good time"/1
+    └─ test/koba/observer_test.exs:42:23: Koba.ObserverTest."test K1-AC7 an error keeps the last state and the last good time"/1
+    └─ test/koba/observer_test.exs:48:27: Koba.ObserverTest."test a closed issue leaves the report"/1
+    └─ test/koba/observer_test.exs:49:27: Koba.ObserverTest."test a closed issue leaves the report"/1
+    └─ test/koba/observer_test.exs:54:27: Koba.ObserverTest."test K1-AC4 the report survives a restart of the Jido instance"/1
+
+    warning: Koba.Observer.report/1 is undefined (module Koba.Observer is not available or is yet to be defined)
+    │
+ 31 │     assert %{last_good_read: %DateTime{}, tickets: [one, two]} = Observer.report("example/repo")
+    │                                                                           ~
+    │
+    └─ test/koba/observer_test.exs:31:75: Koba.ObserverTest."test a read saves each ticket and the time"/1
+    └─ test/koba/observer_test.exs:39:23: Koba.ObserverTest."test K1-AC7 an error keeps the last state and the last good time"/1
+    └─ test/koba/observer_test.exs:44:21: Koba.ObserverTest."test K1-AC7 an error keeps the last state and the last good time"/1
+    └─ test/koba/observer_test.exs:50:38: Koba.ObserverTest."test a closed issue leaves the report"/1
+    └─ test/koba/observer_test.exs:55:23: Koba.ObserverTest."test K1-AC4 the report survives a restart of the Jido instance"/1
+    └─ test/koba/observer_test.exs:58:21: Koba.ObserverTest."test K1-AC4 the report survives a restart of the Jido instance"/1
+
+.
+
+  5) test K1-AC2 an unknown ticket is shown as unknown (KobaWeb.TicketsLiveTest)
+     test/koba_web/live/tickets_live_test.exs:50
+     ** (ArgumentError) could not fetch application environment :repository for application :koba because configuration at :repository was not set
+     stacktrace:
+       (elixir 1.19.5) lib/application.ex:775: Application.fetch_env!/2
+       test/koba_web/live/tickets_live_test.exs:11: KobaWeb.TicketsLiveTest.__ex_unit_setup_1/1
+       test/koba_web/live/tickets_live_test.exs:1: KobaWeb.TicketsLiveTest.__ex_unit__/2
+
+
+
+  6) test K1-AC7 the page shows the time of the last good read (KobaWeb.TicketsLiveTest)
+     test/koba_web/live/tickets_live_test.exs:62
+     ** (ArgumentError) could not fetch application environment :repository for application :koba because configuration at :repository was not set
+     stacktrace:
+       (elixir 1.19.5) lib/application.ex:775: Application.fetch_env!/2
+       test/koba_web/live/tickets_live_test.exs:11: KobaWeb.TicketsLiveTest.__ex_unit_setup_1/1
+       test/koba_web/live/tickets_live_test.exs:1: KobaWeb.TicketsLiveTest.__ex_unit__/2
+
+
+
+  7) test K1-AC6 a ticket shows the rule, the quote, and the source (KobaWeb.TicketsLiveTest)
+     test/koba_web/live/tickets_live_test.exs:55
+     ** (ArgumentError) could not fetch application environment :repository for application :koba because configuration at :repository was not set
+     stacktrace:
+       (elixir 1.19.5) lib/application.ex:775: Application.fetch_env!/2
+       test/koba_web/live/tickets_live_test.exs:11: KobaWeb.TicketsLiveTest.__ex_unit_setup_1/1
+       test/koba_web/live/tickets_live_test.exs:1: KobaWeb.TicketsLiveTest.__ex_unit__/2
+
+
+
+  8) test K1-AC1 the check and its start date are in Waiting for you (KobaWeb.TicketsLiveTest)
+     test/koba_web/live/tickets_live_test.exs:41
+     ** (ArgumentError) could not fetch application environment :repository for application :koba because configuration at :repository was not set
+     stacktrace:
+       (elixir 1.19.5) lib/application.ex:775: Application.fetch_env!/2
+       test/koba_web/live/tickets_live_test.exs:11: KobaWeb.TicketsLiveTest.__ex_unit_setup_1/1
+       test/koba_web/live/tickets_live_test.exs:1: KobaWeb.TicketsLiveTest.__ex_unit__/2
+
+
+
+  9) test a second observation replaces the first (Koba.Tickets.TicketAgentTest)
+     test/koba/tickets/ticket_agent_test.exs:46
+     ** (Protocol.UndefinedError) protocol String.Chars not implemented for Koba.Tickets.Issue (a struct). This protocol is implemented for: Atom, BitString, Date, DateTime, Decimal, Float, Integer, JSV.Ref, List, NaiveDateTime, Phoenix.LiveComponent.CID, Postgrex.Copy, Postgrex.Query, Postgrex.TextQuery, Runic.Identity, Time, URI, Version, Version.Requirement
+
+     Got value:
+
+         %Koba.Tickets.Issue{
+           number: 2,
+           title: "Synthetic",
+           url: "https://example.test/2",
+           created_at: ~U[2026-12-15 11:12:00Z],
+           board_status: nil,
+           type: nil,
+           body: "",
+           labels: [],
+           comments: []
+         }
+
+     code: assert :ok = Store.observe("example/repo", issue(2), finding())
+     stacktrace:
+       (elixir 1.19.5) lib/string/chars.ex:7: String.Chars.impl_for!/1
+       (elixir 1.19.5) lib/string/chars.ex:26: String.Chars.to_string/1
+       (koba 0.1.0) lib/koba/tickets/store.ex:43: Koba.Tickets.Store.id/2
+       (koba 0.1.0) lib/koba/tickets/store.ex:9: Koba.Tickets.Store.observe/3
+       test/koba/tickets/ticket_agent_test.exs:48: (test)
+
+.
+
+ 10) test K1-AC4 the state and the start date survive a restart (Koba.Tickets.TicketAgentTest)
+     test/koba/tickets/ticket_agent_test.exs:33
+     ** (Protocol.UndefinedError) protocol String.Chars not implemented for Koba.Tickets.Issue (a struct). This protocol is implemented for: Atom, BitString, Date, DateTime, Decimal, Float, Integer, JSV.Ref, List, NaiveDateTime, Phoenix.LiveComponent.CID, Postgrex.Copy, Postgrex.Query, Postgrex.TextQuery, Runic.Identity, Time, URI, Version, Version.Requirement
+
+     Got value:
+
+         %Koba.Tickets.Issue{
+           number: 1,
+           title: "Synthetic",
+           url: "https://example.test/1",
+           created_at: ~U[2026-12-15 11:12:00Z],
+           board_status: nil,
+           type: nil,
+           body: "",
+           labels: [],
+           comments: []
+         }
+
+     code: assert :ok = Store.observe("example/repo", issue(1), finding())
+     stacktrace:
+       (elixir 1.19.5) lib/string/chars.ex:7: String.Chars.impl_for!/1
+       (elixir 1.19.5) lib/string/chars.ex:26: String.Chars.to_string/1
+       (koba 0.1.0) lib/koba/tickets/store.ex:43: Koba.Tickets.Store.id/2
+       (koba 0.1.0) lib/koba/tickets/store.ex:9: Koba.Tickets.Store.observe/3
+       test/koba/tickets/ticket_agent_test.exs:35: (test)
+
+
+
+ 11) test K1-AC7 an error keeps the last state and the last good time (Koba.ObserverTest)
+     test/koba/observer_test.exs:37
+     ** (UndefinedFunctionError) function Koba.Observer.observe/2 is undefined (module Koba.Observer is not available)
+     code: assert :ok = Observer.observe("example/repo", reader([issue(1, "This waits for the owner.")]))
+     stacktrace:
+       Koba.Observer.observe("example/repo", #Function<0.18631532/1 in Koba.ObserverTest.reader/1>)
+       test/koba/observer_test.exs:38: (test)
+
+
+
+ 12) test K1-AC4 the report survives a restart of the Jido instance (Koba.ObserverTest)
+     test/koba/observer_test.exs:53
+     ** (UndefinedFunctionError) function Koba.Observer.observe/2 is undefined (module Koba.Observer is not available)
+     code: assert :ok = Observer.observe("example/repo", reader([issue(1, "This waits for the owner.")]))
+     stacktrace:
+       Koba.Observer.observe("example/repo", #Function<0.18631532/1 in Koba.ObserverTest.reader/1>)
+       test/koba/observer_test.exs:54: (test)
+
+
+
+ 13) test a closed issue leaves the report (Koba.ObserverTest)
+     test/koba/observer_test.exs:47
+     ** (UndefinedFunctionError) function Koba.Observer.observe/2 is undefined (module Koba.Observer is not available)
+     code: assert :ok = Observer.observe("example/repo", reader([issue(1, "a"), issue(2, "b")]))
+     stacktrace:
+       Koba.Observer.observe("example/repo", #Function<0.18631532/1 in Koba.ObserverTest.reader/1>)
+       test/koba/observer_test.exs:48: (test)
+
+
+
+ 14) test a read saves each ticket and the time (Koba.ObserverTest)
+     test/koba/observer_test.exs:27
+     ** (UndefinedFunctionError) function Koba.Observer.observe/2 is undefined (module Koba.Observer is not available)
+     code: assert :ok = Observer.observe("example/repo", read)
+     stacktrace:
+       Koba.Observer.observe("example/repo", #Function<0.18631532/1 in Koba.ObserverTest.reader/1>)
+       test/koba/observer_test.exs:29: (test)
+
+
+Finished in 0.9 seconds (0.6s async, 0.3s sync)
+27 tests, 14 failures

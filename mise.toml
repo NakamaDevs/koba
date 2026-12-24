@@ -4,3 +4,24 @@ erlang = "28.4.1"
 
 [env]
 MIX_OS_DEPS_COMPILE_PARTITION_COUNT = "6"
+
+[tasks."db:start"]
+description = "Start the local PostgreSQL on port 54391"
+run = "docker compose up -d --wait"
+
+[tasks.server]
+description = "Start Koba on http://127.0.0.1:4150"
+depends = ["db:start"]
+run = "mix ecto.create --quiet && mix ecto.migrate --quiet && mix phx.server"
+
+[tasks."verify:static"]
+run = "mix format --check-formatted && MIX_ENV=test mix compile --warnings-as-errors"
+
+[tasks."verify:test"]
+depends = ["db:start"]
+wait_for = ["verify:static"]
+run = "MIX_ENV=test mix test --warnings-as-errors"
+
+[tasks.verify]
+description = "Run every local check"
+depends = ["verify:static", "verify:test"]

@@ -1,18 +1,40 @@
 # Koba
 
-To start your Phoenix server:
+Koba (工場, a small workshop) is a small software delivery center on
+[Jido](https://github.com/agentjido/jido). It shows the real state of each
+ticket and the evidence for it.
 
-* Run `mix setup` to install and setup dependencies
-* Start Phoenix endpoint with `mix phx.server` or inside IEx with `iex -S mix phx.server`
+Release 0.1 only reads. It reads the open issues of one GitHub repository,
+infers a state for each one, and lists what waits for a person. It sends no
+write request to GitHub.
 
-Now you can visit [`localhost:4000`](http://localhost:4000) from your browser.
+## Run
 
-Ready to run in production? Please [check our deployment guides](https://phoenix.hexdocs.pm/deployment.html).
+You need mise, Docker, and a `gh` login that can read the repository.
 
-## Learn more
+```sh
+mise trust
+mise exec -- mix deps.get
+mise run server
+```
 
-* Official website: https://www.phoenixframework.org/
-* Guides: https://phoenix.hexdocs.pm/overview.html
-* Docs: https://phoenix.hexdocs.pm
-* Forum: https://elixirforum.com/c/phoenix-forum
-* Source: https://github.com/phoenixframework/phoenix
+Open <http://127.0.0.1:4150>. The page listens on loopback only and has no
+sign-in. Koba reads the repository every five minutes. The repository name is
+in `config/config.exs`.
+
+`GITHUB_TOKEN` replaces the token of `gh`. Use a token with read access only
+if you can: the `gh` token can also write, although Koba has no code that does.
+
+## Check
+
+```sh
+mise run verify
+```
+
+## Design
+
+- [K1: show the real state of each ticket](docs/specs/k1-observe.md)
+- `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.
+- `lib/koba/tickets/ticket_agent.ex` is one durable Jido agent for each issue.
+
+Jido is a beta, so `mix.exs` pins `3.0.0-beta.3` exactly.

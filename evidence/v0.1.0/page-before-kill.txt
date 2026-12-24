@@ -1,0 +1,39 @@
+Last good read: 2026-12-24 11:08 UTC
+Waiting for you (8)
+22 accepting person
+85 accepting person
+97 accepting person
+99 accepting check
+109 accepting person
+33 blocked issue
+77 blocked issue
+84 blocked external
+96 new 
+100 new 
+114 new 
+116 new 
+117 new 
+129 new 
+86 releasing person
+94 releasing release
+105 releasing release
+110 releasing release
+106 stale agent
+98 unknown 
+108 unknown 
+115 unknown 
+121 unknown 
+122 unknown 
+125 unknown 
+126 unknown 
+55 waiting_answer person
+67 waiting_answer person
+71 waiting_answer person
+since 2026-12-14
+since 2026-12-24
+since 2026-12-24
+since 2026-12-24
+since 2026-12-24
+since 2026-12-24
+since 2026-12-24
+since 2026-12-24
