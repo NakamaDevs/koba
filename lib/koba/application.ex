@@ -7,27 +7,27 @@ defmodule Koba.Application do
 
   @impl true
   def start(_type, _args) do
-    children = [
-      KobaWeb.Telemetry,
-      Koba.Repo,
-      {DNSCluster, query: Application.get_env(:koba, :dns_cluster_query) || :ignore},
-      {Phoenix.PubSub, name: Koba.PubSub},
-      KobaWeb.Endpoint
-    ]
-
-    # Tests start their own instance, because each one needs a sandbox connection.
-    children =
-      if Application.get_env(:koba, :start_jido, true) do
-        repository = Application.fetch_env!(:koba, :repository)
-        List.insert_at(children, 2, Koba.Jido) ++ [{Koba.Observer.Poller, repository}]
-      else
-        children
-      end
+    # Tests start their own Jido instance, because each one needs a sandbox connection.
+    children = children(Application.get_env(:koba, :start_jido, true))
 
     # See https://elixir.hexdocs.pm/Supervisor.html
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: Koba.Supervisor]
     Supervisor.start_link(children, opts)
+  end
+
+  @doc "The processes in start order. Jido reads its agents through the repo."
+  def children(start_jido?) do
+    repository = Application.fetch_env!(:koba, :repository)
+
+    [KobaWeb.Telemetry, TwMerge.Cache, Koba.Repo] ++
+      if(start_jido?, do: [Koba.Jido], else: []) ++
+      [
+        {DNSCluster, query: Application.get_env(:koba, :dns_cluster_query) || :ignore},
+        {Phoenix.PubSub, name: Koba.PubSub},
+        KobaWeb.Endpoint
+      ] ++
+      if(start_jido?, do: [{Koba.Observer.Poller, repository}], else: [])
   end
 
   # Tell Phoenix to update the endpoint configuration

@@ -63,4 +63,26 @@ defmodule KobaWeb.TicketsLiveTest do
     {:ok, view, _html} = live(conn, ~p"/")
     assert view |> element("#last-good-read") |> render() =~ ~r/\d{4}-\d\d-\d\d \d\d:\d\d/
   end
+
+  test "K2-AC1 a badge shows the state", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+    assert has_element?(view, "#ticket-1 [data-state-badge].rounded-full", "accepting")
+  end
+
+  test "K2-AC2 the breadcrumb goes back to the list", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/tickets/1")
+
+    view |> element("nav[aria-label=breadcrumb] a", "Tickets") |> render_click()
+    assert_redirect(view, ~p"/")
+  end
+
+  test "K2-AC3 an alert shows that a ticket does not exist", %{conn: conn} do
+    {:ok, view, _html} = conn |> live(~p"/tickets/999") |> follow_redirect(conn, ~p"/")
+    assert has_element?(view, "#flash-error [role=alert][data-part=root]", "Ticket not found")
+
+    # The alert adds left padding to each element after its icon. That padding hid Close.
+    refute has_element?(view, "#flash-error [role=alert] > span ~ button")
+    view |> element("#flash-error button[aria-label=Close]") |> render_click()
+    refute has_element?(view, "#flash-error")
+  end
 end

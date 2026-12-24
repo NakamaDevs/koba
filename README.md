@@ -34,6 +34,8 @@ mise run verify
 ## Design
 
 - [K1: show the real state of each ticket](docs/specs/k1-observe.md)
+- [K2: use shadcn components](docs/specs/k2-shadcn.md). Use a
+  [SaladUI](https://salad-storybook.fly.dev) component before you write one.
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.
 - `lib/koba/tickets/ticket_agent.ex` is one durable Jido agent for each issue.
 

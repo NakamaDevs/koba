@@ -79,7 +79,9 @@ defmodule KobaWeb do
     quote do
       # HTML escaping functionality
       import Phoenix.HTML
-      # Core UI components
+      # The shadcn components, for all pages
+      use SaladUI
+      # Flash messages and the ticket badge
       import KobaWeb.CoreComponents
 
       # Common modules used in templates

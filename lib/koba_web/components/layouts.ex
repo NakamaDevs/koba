@@ -35,15 +35,15 @@ defmodule KobaWeb.Layouts do
 
   def app(assigns) do
     ~H"""
-    <header class="navbar px-4 sm:px-6 lg:px-8">
-      <div class="flex-1"><.link navigate={~p"/"} class="font-semibold">Koba</.link></div>
-      <.theme_toggle />
+    <header class="border-b">
+      <div class="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
+        <.link navigate={~p"/"} class="font-semibold tracking-tight">Koba</.link>
+        <.theme_menu />
+      </div>
     </header>
 
-    <main class="px-4 py-20 sm:px-6 lg:px-8">
-      <div class="mx-auto max-w-5xl space-y-4">
-        {render_slot(@inner_block)}
-      </div>
+    <main class="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+      {render_slot(@inner_block)}
     </main>
 
     <.flash_group flash={@flash} />
@@ -62,7 +62,7 @@ defmodule KobaWeb.Layouts do
 
   def flash_group(assigns) do
     ~H"""
-    <div id={@id} aria-live="polite">
+    <div id={@id} aria-live="polite" class="fixed top-4 right-4 z-50 w-80 space-y-2 sm:w-96">
       <.flash kind={:info} flash={@flash} />
       <.flash kind={:error} flash={@flash} />
 
@@ -100,39 +100,30 @@ defmodule KobaWeb.Layouts do
   end
 
   @doc """
-  Provides dark vs light theme toggle based on themes defined in app.css.
+  Selects the light, dark, or system theme.
 
-  See <head> in root.html.heex which applies the theme before page load.
+  The script in root.html.heex applies the theme and keeps the selection.
   """
-  def theme_toggle(assigns) do
+  def theme_menu(assigns) do
     ~H"""
-    <div class="card relative flex flex-row items-center border-2 border-base-300 bg-base-300 rounded-full">
-      <div class="absolute w-1/3 h-full rounded-full border-1 border-base-200 bg-base-100 brightness-200 left-0 [[data-theme=light]_&]:left-1/3 [[data-theme=dark]_&]:left-2/3 [[data-theme-source=system]_&]:!left-0 transition-[left]" />
-
-      <button
-        class="flex p-2 cursor-pointer w-1/3"
-        phx-click={JS.dispatch("phx:set-theme")}
-        data-phx-theme="system"
+    <.dropdown_menu id="theme-menu">
+      <.dropdown_menu_trigger
+        class={button_variant(%{variant: "ghost", size: "icon"})}
+        aria-label="Select a theme"
       >
-        <.icon name="hero-computer-desktop-micro" class="size-4 opacity-75 hover:opacity-100" />
-      </button>
-
-      <button
-        class="flex p-2 cursor-pointer w-1/3"
-        phx-click={JS.dispatch("phx:set-theme")}
-        data-phx-theme="light"
-      >
-        <.icon name="hero-sun-micro" class="size-4 opacity-75 hover:opacity-100" />
-      </button>
-
-      <button
-        class="flex p-2 cursor-pointer w-1/3"
-        phx-click={JS.dispatch("phx:set-theme")}
-        data-phx-theme="dark"
-      >
-        <.icon name="hero-moon-micro" class="size-4 opacity-75 hover:opacity-100" />
-      </button>
-    </div>
+        <.icon name="hero-sun" class="size-4 dark:hidden" />
+        <.icon name="hero-moon" class="hidden size-4 dark:block" />
+      </.dropdown_menu_trigger>
+      <.dropdown_menu_content align="end">
+        <.dropdown_menu_item
+          :for={theme <- ~w(light dark system)}
+          value={theme}
+          on-select={JS.dispatch("phx:set-theme", detail: %{theme: theme})}
+        >
+          {String.capitalize(theme)}
+        </.dropdown_menu_item>
+      </.dropdown_menu_content>
+    </.dropdown_menu>
     """
   end
 end

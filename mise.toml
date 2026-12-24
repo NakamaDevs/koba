@@ -17,11 +17,16 @@ run = "mix ecto.create --quiet && mix ecto.migrate --quiet && mix phx.server"
 [tasks."verify:static"]
 run = "mix format --check-formatted && MIX_ENV=test mix compile --warnings-as-errors"
 
+[tasks."verify:assets"]
+description = "Build the stylesheet and the script. A failed build stops the check"
+wait_for = ["verify:static"]
+run = "MIX_ENV=test mix do tailwind koba + esbuild koba"
+
 [tasks."verify:test"]
 depends = ["db:start"]
-wait_for = ["verify:static"]
+wait_for = ["verify:static", "verify:assets"]
 run = "MIX_ENV=test mix test --warnings-as-errors"
 
 [tasks.verify]
 description = "Run every local check"
-depends = ["verify:static", "verify:test"]
+depends = ["verify:static", "verify:assets", "verify:test"]

@@ -1,0 +1,84 @@
+Running ExUnit with seed: 269410, max_cases: 20
+
+
+
+  1) test K2-AC5 the built stylesheet has the shadcn theme and component styles (KobaWeb.StylesheetTest)
+     test/koba_web/stylesheet_test.exs:5
+     ** (File.Error) could not read file "priv/static/assets/css/app.css": no such file or directory
+     code: css = File.read!("priv/static/assets/css/app.css")
+     stacktrace:
+       (elixir 1.19.5) lib/file.ex:435: File.read!/1
+       test/koba_web/stylesheet_test.exs:6: (test)
+
+.....
+
+  2) test K2-AC3 an alert shows that a ticket does not exist (KobaWeb.TicketsLiveTest)
+     test/koba_web/live/tickets_live_test.exs:79
+     Expected truthy, got false
+     code: assert has_element?(view, "#flash-error [role=alert][data-part=root]", "Ticket not found")
+     arguments:
+
+         # 1
+         #Phoenix.LiveViewTest.View<
+           id: "phx-GPQ_e02qEzy1lASh",
+           module: KobaWeb.TicketsLive,
+           pid: #PID<0.656.0>,
+           endpoint: KobaWeb.Endpoint,
+           ...
+         >
+
+         # 2
+         "#flash-error [role=alert][data-part=root]"
+
+         # 3
+         "Ticket not found"
+
+     stacktrace:
+       test/koba_web/live/tickets_live_test.exs:81: (test)
+
+..
+
+  3) test K2-AC2 the breadcrumb goes back to the list (KobaWeb.TicketsLiveTest)
+     test/koba_web/live/tickets_live_test.exs:72
+     ** (ArgumentError) selector "nav[aria-label=breadcrumb] a" did not return any element within: 
+
+             Evidence, 2026-12-15
+           </dt><dd><blockquote class="border-l-2 border-base-300 pl-3">It stays open until the owner confirms on the phone.</blockquote><a href="https://example.test/issues/1#c1" class="underline">So
+         Attempting to reconnect
+         <span phx-r="" class="hero-arrow-path ml-1 size-3 motion-safe:animate-spin"></span></p></div><div class="flex-1"></div><button type="button" class="group self-start cursor-pointer" aria-label
+         Attempting to reconnect
+         <span phx-r="" class="hero-arrow-path ml-1 size-3 motion-safe:animate-spin"></span></p></div><div class="flex-1"></div><button type="button" class="group self-start cursor-pointer" aria-label
+     code: view |> element("nav[aria-label=breadcrumb] a", "Tickets") |> render_click()
+     stacktrace:
+       (phoenix_live_view 1.2.18) lib/phoenix_live_view/test/live_view_test.ex:1229: Phoenix.LiveViewTest.call/2
+       test/koba_web/live/tickets_live_test.exs:75: (test)
+
+.
+
+  4) test K2-AC1 a badge shows the state (KobaWeb.TicketsLiveTest)
+     test/koba_web/live/tickets_live_test.exs:67
+     Expected truthy, got false
+     code: assert has_element?(view, "#ticket-1 [data-state-badge].rounded-full", "accepting")
+     arguments:
+
+         # 1
+         #Phoenix.LiveViewTest.View<
+           id: "phx-GPQ_e74HYoL2wghB",
+           module: KobaWeb.TicketsLive,
+           pid: #PID<0.1142.0>,
+           endpoint: KobaWeb.Endpoint,
+           ...
+         >
+
+         # 2
+         "#ticket-1 [data-state-badge].rounded-full"
+
+         # 3
+         "accepting"
+
+     stacktrace:
+       test/koba_web/live/tickets_live_test.exs:69: (test)
+
+
+Finished in 3.6 seconds (0.09s async, 3.5s sync)
+12 tests, 4 failures

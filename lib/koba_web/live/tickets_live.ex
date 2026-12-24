@@ -26,7 +26,7 @@ defmodule KobaWeb.TicketsLive do
     )
   end
 
-  defp waits_for(%{missing_releases: [], waiting_for: waiting_for}), do: waiting_for
+  defp waits_for(%{missing_releases: [], waiting_for: waiting_for}), do: words(waiting_for)
   defp waits_for(%{missing_releases: missing}), do: Enum.join(missing, ", ")
 
   defp read_time(nil), do: "none"
@@ -36,52 +36,69 @@ defmodule KobaWeb.TicketsLive do
   def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash}>
-      <h1 class="text-2xl font-semibold">{@repository}</h1>
-      <p id="last-good-read" class="text-sm opacity-70">Last good read: {read_time(@read_at)}</p>
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight">{@repository}</h1>
+        <p id="last-good-read" class="text-sm text-muted-foreground">
+          Last good read: {read_time(@read_at)}
+        </p>
+      </div>
 
-      <section id="waiting-for-you" class="mt-6">
-        <h2 class="text-xl font-semibold">Waiting for you ({length(@waiting)})</h2>
-        <p :if={@waiting == []} class="mt-2">No ticket waits for you.</p>
-        <ul class="mt-2 space-y-3">
-          <li :for={ticket <- @waiting} class="rounded border border-base-300 p-3">
-            <.link navigate={~p"/tickets/#{ticket.number}"} class="font-medium underline">
-              #{ticket.number} {ticket.title}
-            </.link>
-            <p class="mt-1">{ticket.finding.quote}</p>
-            <p class="text-sm opacity-70">
-              Since {Calendar.strftime(ticket.finding.since, "%Y-%m-%d")}
-            </p>
-          </li>
-        </ul>
-      </section>
-
-      <section class="mt-8">
-        <h2 class="text-xl font-semibold">All open tickets ({length(@tickets)})</h2>
-        <table class="mt-2 w-full text-left">
-          <thead>
-            <tr>
-              <th class="py-1">Ticket</th>
-              <th>State</th>
-              <th>Waits for</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              :for={ticket <- @tickets}
-              id={"ticket-#{ticket.number}"}
-              class="border-t border-base-300"
-            >
-              <td class="py-1 pr-4">
-                <.link navigate={~p"/tickets/#{ticket.number}"} class="underline">
+      <.card id="waiting-for-you">
+        <.card_header>
+          <.card_title class="text-lg">Waiting for you ({length(@waiting)})</.card_title>
+          <.card_description :if={@waiting == []}>No ticket waits for you.</.card_description>
+        </.card_header>
+        <.card_content :if={@waiting != []}>
+          <ul class="divide-y">
+            <li :for={ticket <- @waiting} class="space-y-1 py-4 first:pt-0 last:pb-0">
+              <div class="flex items-start justify-between gap-4">
+                <.link
+                  navigate={~p"/tickets/#{ticket.number}"}
+                  class="font-medium underline-offset-4 hover:underline"
+                >
                   #{ticket.number} {ticket.title}
                 </.link>
-              </td>
-              <td class="pr-4">{ticket.finding.state}</td>
-              <td>{waits_for(ticket.finding)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
+                <.state_badge finding={ticket.finding} />
+              </div>
+              <p class="text-sm">{ticket.finding.quote}</p>
+              <p class="text-sm text-muted-foreground">
+                Since {Calendar.strftime(ticket.finding.since, "%Y-%m-%d")}
+              </p>
+            </li>
+          </ul>
+        </.card_content>
+      </.card>
+
+      <.card>
+        <.card_header>
+          <.card_title class="text-lg">All open tickets ({length(@tickets)})</.card_title>
+        </.card_header>
+        <.card_content class="overflow-x-auto">
+          <.table>
+            <.table_header>
+              <.table_row>
+                <.table_head>Ticket</.table_head>
+                <.table_head>State</.table_head>
+                <.table_head class="whitespace-nowrap">Waits for</.table_head>
+              </.table_row>
+            </.table_header>
+            <.table_body>
+              <.table_row :for={ticket <- @tickets} id={"ticket-#{ticket.number}"}>
+                <.table_cell>
+                  <.link
+                    navigate={~p"/tickets/#{ticket.number}"}
+                    class="font-medium underline-offset-4 hover:underline"
+                  >
+                    #{ticket.number} {ticket.title}
+                  </.link>
+                </.table_cell>
+                <.table_cell><.state_badge finding={ticket.finding} /></.table_cell>
+                <.table_cell class="text-muted-foreground">{waits_for(ticket.finding)}</.table_cell>
+              </.table_row>
+            </.table_body>
+          </.table>
+        </.card_content>
+      </.card>
     </Layouts.app>
     """
   end

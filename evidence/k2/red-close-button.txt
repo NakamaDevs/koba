@@ -1,0 +1,9 @@
+  1) test K2-AC3 an alert shows that a ticket does not exist (KobaWeb.TicketsLiveTest)
+     test/koba_web/live/tickets_live_test.exs:79
+     Expected false or nil, got true
+     code: refute has_element?(view, "#flash-error [role=alert] > span ~ button")
+     arguments:
+
+         # 1
+--
+7 tests, 1 failure
