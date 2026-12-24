@@ -12,24 +12,24 @@ published and reported: that is the only "done".
 | Step | Name | Koba sees it from |
 |---|---|---|
 | 1 | Backlog | `Todo` |
-| 2 | Triaged | not visible yet |
+| 2 | Triage | not visible yet |
 | 3 | Requirements and spec | `Needs spec` |
-| 4 | Questions answered | `Awaiting decision`, `Account setup`, `Budget approval` |
-| 5 | Plan ready | not visible yet |
+| 4 | Questions | `Awaiting decision`, `Account setup`, `Budget approval` |
+| 5 | Plan | not visible yet |
 | 6 | Started | `In Progress` and no other evidence |
-| 7 | Tests and code in work | Changed files in a worktree |
+| 7 | Tests and code | Changed files in a worktree |
 | 8 | Committed on a branch | A commit that is not in main |
-| 9 | Checked locally | not visible yet |
-| 10 | Reviewed | `In review` |
-| 11 | Findings corrected | not visible yet |
-| 12 | Ready to push | `Push queue` |
+| 9 | Local checks | not visible yet |
+| 10 | Review | `In review` |
+| 11 | Corrections | not visible yet |
+| 12 | Push to main | `Push queue` |
 | 13 | On main | A commit in main that names the ticket |
 | 14 | Automated tests | `Automated testing` |
-| 15 | Tested by a person | `Manual testing` |
-| 16 | Released | `Awaiting release` |
-| 17 | Deployed | `Awaiting deploy`, `Deploy hold` |
-| 18 | Approved by the store | `Approval process` |
-| 19 | Accepted on the real system | `In QA` |
+| 15 | Test by a person | `Manual testing` |
+| 16 | Release | `Awaiting release` |
+| 17 | Deploy | `Awaiting deploy`, `Deploy hold` |
+| 18 | Store approval | `Approval process` |
+| 19 | Acceptance on the real system | `In QA` |
 | 20 | Published and reported | `Done` |
 
 ## Decisions

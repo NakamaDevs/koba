@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A ticket that waits for a release or a deploy does not show "Released" or
+  "Deployed". Each step has the name of its work.
+
 ## [0.1.0] - 2026-12-24
 
 ### Added

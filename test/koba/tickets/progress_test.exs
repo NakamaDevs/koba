@@ -53,6 +53,14 @@ defmodule Koba.Tickets.ProgressTest do
     end
   end
 
+  test "a step that still waits does not say that it is complete" do
+    names =
+      for status <- ["Manual testing", "Awaiting release", "Deploy hold", "Approval process"],
+          do: Progress.at(status, [], true).name
+
+    assert names == ["Test by a person", "Release", "Deploy", "Store approval"]
+  end
+
   test "K4-AC3 a step has a reason" do
     assert Progress.at("Manual testing", [], false).reason ==
              "The board status is Manual testing."

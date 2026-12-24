@@ -1,0 +1,4 @@
+  1) test a step that still waits does not say that it is complete (Koba.Tickets.ProgressTest)
+     left:  ["Tested by a person", "Released", "Deployed",
+     right: ["Test by a person", "Release", "Deploy", "Store approval"]
+6 tests, 1 failure
