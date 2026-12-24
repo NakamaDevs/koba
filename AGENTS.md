@@ -1,3 +1,26 @@
+# Koba agent guide
+
+Koba uses the delivery model of [Atode](https://github.com/NakamaDevs/atode).
+
+- The repository is public (MIT). Do not write private repository names, work
+  data, or credentials in code, tests, evidence, issues, or commits.
+- Track work in GitHub issues, not Linear. Put `Refs #1` or `Fixes #1` in the
+  commit body.
+- Commit and push to `main`. No pull requests, and no CI on each push.
+- `mise run verify` is the gate. The `pre-push` hook runs it. Install the hook
+  with `mise run git-hooks:install`.
+- Write a short spec in `docs/specs/` first, then a test that fails, then the
+  code. Keep the evidence in `evidence/`.
+- Add a line under `## [Unreleased]` in `CHANGELOG.md` for each change. Release
+  as soon as it works.
+- Use a SaladUI (shadcn) component before you write one. Look at the page in a
+  real browser before you report.
+- Koba only reads. A change that writes to GitHub, to a repository, or that
+  starts an agent needs a decision of the owner first.
+- Write everything in Simplified Technical English.
+
+The text below comes from Phoenix. The rules above win.
+
 This is a web application written using the Phoenix web framework.
 
 ## Project guidelines

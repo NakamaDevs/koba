@@ -1,0 +1,13 @@
+default_install_hook_types:
+  - pre-push
+
+repos:
+  - repo: local
+    hooks:
+      - id: verify
+        name: Run every local check
+        entry: mise run verify
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

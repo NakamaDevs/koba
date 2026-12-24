@@ -1,6 +1,8 @@
 [tools]
 elixir = "1.19.5-otp-28"
 erlang = "28.4.1"
+gitleaks = "8.30.0"
+prek = "0.4.11"
 
 [env]
 MIX_OS_DEPS_COMPILE_PARTITION_COUNT = "6"
@@ -22,11 +24,25 @@ description = "Build the stylesheet and the script. A failed build stops the che
 wait_for = ["verify:static"]
 run = "MIX_ENV=test mix do tailwind koba + esbuild koba"
 
-[tasks."verify:test"]
+[tasks."security:secrets"]
+description = "Look for secrets in the full Git history"
+run = "gitleaks git --no-banner --redact=100 ."
+
+[tasks."git-hooks:install"]
+description = "Run mise run verify before each push"
+run = "prek install"
+
+# Two halves at the same time. Each half has its own database.
+[tasks."verify:test:1"]
 depends = ["db:start"]
 wait_for = ["verify:static", "verify:assets"]
-run = "MIX_ENV=test mix test --warnings-as-errors"
+run = "MIX_ENV=test MIX_TEST_PARTITION=1 mix test --warnings-as-errors --partitions 2"
+
+[tasks."verify:test:2"]
+depends = ["db:start"]
+wait_for = ["verify:static", "verify:assets"]
+run = "MIX_ENV=test MIX_TEST_PARTITION=2 mix test --warnings-as-errors --partitions 2"
 
 [tasks.verify]
 description = "Run every local check"
-depends = ["verify:static", "verify:assets", "verify:test"]
+depends = ["security:secrets", "verify:static", "verify:assets", "verify:test:1", "verify:test:2"]
