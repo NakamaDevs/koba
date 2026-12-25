@@ -46,13 +46,60 @@ defmodule Koba.Workspace.LocalTest do
   test "K11-AC2 gives the farthest stage of a ticket and of a merge commit", %{tmp_dir: root} do
     %{app: app, squash: squash, head: head} = squashed!(root)
     at = fn -> Local.stages(app, @flow) end
+
+    merged = fn shas ->
+      pulls =
+        for {sha, n} <- Enum.with_index(shas), do: merged_pull(n, "x#{n}", "other", sha, "none")
+
+      Local.facts(app, at.(), pulls)["merged"]
+    end
+
     assert Local.named(app, at.(), []) == %{"7" => "dev"}
-    assert Local.merged(app, at.(), [squash, head, "unknown", nil]) == %{squash => "dev"}
+    assert merged.([squash, head, "unknown", nil]) == %{squash => "dev"}
 
     git!(app, ["update-ref", "refs/remotes/origin/main", squash])
     git!(app, ["tag", "prod-1", squash])
     assert Local.named(app, at.(), []) == %{"7" => "prod-*"}
-    assert Local.merged(app, at.(), [squash]) == %{squash => "prod-*"}
+    assert merged.([squash]) == %{squash => "prod-*"}
+  end
+
+  defp merged_pull(number, branch, base, commit, head, at \\ DateTime.utc_now()) do
+    %{
+      "number" => number,
+      "branch" => branch,
+      "base" => base,
+      "merge_commit" => commit,
+      "head" => head,
+      "fork" => false,
+      "merged_at" => DateTime.to_iso8601(at)
+    }
+  end
+
+  test "K11-AC8 finds work that a force-update removed", %{tmp_dir: root} do
+    %{app: app, squash: squash, head: head} = squashed!(root)
+    stages = Local.stages(app, @flow)
+    main = git!(app, ["rev-parse", "main"])
+    before = DateTime.add(DateTime.utc_now(), -1, :hour)
+    later = DateTime.add(DateTime.utc_now(), 1, :hour)
+
+    first = merged_pull(1, "feat/GH-7-x", "dev", squash, head, before)
+    # Dev had the work when it went to an integration branch.
+    good = merged_pull(2, "dev", "integration/a", "m2", squash, before)
+    assert %{"gone" => [], "lost" => [], "unread" => []} = Local.facts(app, stages, [first, good])
+
+    git!(app, ["update-ref", "--create-reflog", "refs/remotes/origin/dev", main])
+    bad = merged_pull(3, "dev", "integration/b", "m3", main, before)
+    unread = merged_pull(4, "dev", "integration/c", "m4", String.duplicate("a", 40), before)
+    facts = Local.facts(app, stages, [first, good, bad, unread])
+    assert facts["gone"] == [1]
+    # The three pull requests from dev are also from the same source branch.
+    assert "1>3" in facts["lost"] and "1>2" not in facts["lost"]
+    assert facts["unread"] == [4]
+
+    # The merge is newer than the clone, so the clone cannot say that it is gone.
+    assert Local.facts(app, stages, [%{first | "merged_at" => DateTime.to_iso8601(later)}])[
+             "gone"
+           ] == []
   end
 
   test "K11 a merged pull request has the local commits", %{tmp_dir: root} do

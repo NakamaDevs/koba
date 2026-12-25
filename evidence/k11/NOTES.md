@@ -11,5 +11,10 @@
   went to main. Git and GitHub confirm that main does not have this work.
 - Chrome: the Tickets page and a ticket page show the stage. Phone width was not checked.
 - The page with all tickets answers in 0.95 s, and the normal page in 0.36 s.
-- Not checked with real data here: a flow with integration and development branches.
-  The tests cover it with synthetic pull requests and real Git repositories.
+
+## 0.7.0 with a real flow of integration, development, main, and production tags
+
+- 2,202 merged pull requests were compared with Git. 60 were wrong: a force-update had
+  removed their work from the branch. 22 local branches were "safe to clean" because of
+  this, and they were not safe.
+- 0.7.1 corrects this. Git must show each part of the way before a branch is "safe".

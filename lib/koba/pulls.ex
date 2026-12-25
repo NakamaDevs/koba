@@ -108,7 +108,7 @@ defmodule Koba.Pulls do
 
     read.pulls
     |> Enum.filter(& &1["merged_at"])
-    |> Flow.places(stages, local["merged"] || %{})
+    |> Flow.places(stages, local["facts"] || %{})
     |> Map.new()
   end
 

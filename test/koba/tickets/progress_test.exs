@@ -81,6 +81,7 @@ defmodule Koba.Tickets.ProgressTest do
     assert reason =~ "on dev"
     assert at.(:shared, "integration/x").number == 12
     assert at.(:other, "feature/x").number == 12
+    assert at.(:gone, "dev").reason =~ "no longer on dev"
     assert at.(:main, "main").number == 13
     assert at.(:production, "prod-*").number == 19
     # The board names a step, and local work is stronger.

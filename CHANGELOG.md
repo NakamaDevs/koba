@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-25
+
+### Fixed
+
+- Work that a force-update removed from a branch shows "no longer on dev", for
+  example. Koba 0.7.0 said that it was still there, and could show its local branch as
+  "safe to clean" although no other branch had the work.
+- "Safe to clean" needs a proof in Git for each part of the way to a stage. A name of a
+  branch is not sufficient.
+- The pages are faster with thousands of merged pull requests.
+
 ## [0.7.0] - 2026-12-25
 
 ### Added

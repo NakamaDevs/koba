@@ -44,12 +44,19 @@ a repository has one stage, its default branch, and works as before.
 7. **"Safe to clean" needs a branch with a fixed name,** such as `dev` or `main`, or a
    production tag. An integration branch is not sufficient, because it can go away
    without a merge.
+   Git must show each part of the way there. The names of branches are not a proof.
 8. **A stage that the clone does not have is not in the flow of that repository.**
-9. **Koba does not fetch.** The page says when the clone last did.
+9. **Git overrules a name.** A force-update can remove merged work from a branch.
+   When the clone got the branch after the merge, and the merge commit is not there,
+   the work is "no longer on dev". A later pull request that does not have the work
+   does not move it.
+10. **Koba does not fetch.** The page says when the clone last did.
 
 ## Limits
 
 - A revert does not move work back.
+- After a force-update that keeps the work with new commits, the page also says "no
+  longer on dev".
 - Pull requests go back 90 days (K10). For older work, only commits that name the
   ticket count.
 - Koba does not read steps from a file of another tool. Git and GitHub have what the
@@ -98,6 +105,20 @@ Scenario: K11-AC6 Protect work that is only on an integration branch
 ```
 
 ```gherkin
+Scenario: K11-AC8 A force-update removes merged work
+  Given a pull request was merged into "dev"
+  And a later force-update of "dev" removed it
+  Then the page shows "no longer on dev"
+```
+
+```gherkin
+Scenario: K11-AC9 The clean-up does not trust a name
+  Given the names of the branches say that the work is on "dev"
+  And Git in the clone does not show it
+  Then the branch is "check first"
+```
+
+```gherkin
 Scenario: K11-AC7 A repository without a flow
   Then its steps and its clean-up are as before
 ```
@@ -107,5 +128,5 @@ Scenario: K11-AC7 A repository without a flow
 | Criterion | Level |
 |---|---|
 | AC1, AC3, AC4 | Unit with synthetic pull requests, and the ticket page |
-| AC2, AC5, AC6 | Integration with real Git repositories in a temporary folder |
+| AC2, AC5, AC6, AC8, AC9 | Integration with real Git repositories in a temporary folder |
 | AC7 | The tests of K4, K5, and K10 |

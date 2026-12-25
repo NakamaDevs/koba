@@ -165,16 +165,91 @@ defmodule Koba.Workspace.Local do
         do: {number, stage["name"]}
   end
 
-  @doc "The farthest stage of each of these merge commits of the last 100 days."
-  def merged(directory, stages, shas) do
-    known = shas |> Enum.reject(&is_nil/1) |> MapSet.new()
+  @doc """
+  What Git says about the merged pull requests of the last 100 days:
 
-    for stage <- stages,
-        MapSet.size(known) > 0,
-        sha <- lines(git(directory, ["rev-list", "--since=100 days ago", revision(stage)])),
-        sha in known,
-        into: %{},
-        do: {sha, stage["name"]}
+  - `merged`: the farthest stage of each merge commit and last commit
+  - `gone`: the numbers whose merge commit is not in the target branch any more
+  - `lost`: `"1>2"` when pull request 2 took the branch, but not the work of 1
+  - `unread`: the numbers whose last commit this clone does not have
+  """
+  def facts(_directory, _stages, []),
+    do: %{"merged" => %{}, "gone" => [], "lost" => [], "unread" => []}
+
+  def facts(directory, stages, pulls) do
+    known = pulls |> Enum.flat_map(&[&1["merge_commit"], &1["head"]]) |> MapSet.new()
+    has = Map.new(stages, &{&1["name"], recent(directory, revision(&1)) || MapSet.new()})
+    next = parallel(next(pulls), &{&1, recent(directory, &1["head"])})
+
+    %{
+      "merged" =>
+        for(
+          %{"name" => name} <- stages,
+          sha <- has[name],
+          sha in known,
+          into: %{},
+          do: {sha, name}
+        ),
+      "gone" => gone(directory, stages, has, pulls),
+      "lost" =>
+        for({pull, commits} <- next, commits != nil, lost <- lost(pull, commits, pulls), do: lost),
+      "unread" => for({pull, nil} <- next, do: pull["number"])
+    }
+  end
+
+  defp recent(directory, revision) do
+    with {:ok, text} <- run(directory, ["rev-list", "--since=100 days ago", revision]),
+         do: MapSet.new(lines(text))
+  end
+
+  # The pull requests that took the work of an earlier one to the next branch.
+  defp next(pulls) do
+    bases = MapSet.new(pulls, & &1["base"])
+    sources = pulls |> Enum.reject(& &1["fork"]) |> Enum.frequencies_by(& &1["branch"])
+
+    Enum.filter(pulls, fn pull ->
+      !pull["fork"] and (pull["branch"] in bases or sources[pull["branch"]] > 1)
+    end)
+  end
+
+  defp lost(next, commits, pulls) do
+    for pull <- pulls,
+        pull["number"] != next["number"],
+        pull["merged_at"] <= next["merged_at"],
+        sha = work(pull, next["branch"]),
+        sha not in commits,
+        do: "#{pull["number"]}>#{next["number"]}"
+  end
+
+  defp work(%{"base" => branch} = pull, branch), do: pull["merge_commit"]
+  defp work(%{"branch" => branch, "fork" => false} = pull, branch), do: pull["head"]
+  defp work(_pull, _branch), do: nil
+
+  # A clone that is older than the merge cannot say that the work is gone.
+  defp gone(directory, stages, has, pulls) do
+    for %{"kind" => kind, "name" => name} = stage <- stages,
+        kind in ["branch", "main"],
+        updated = updated_at(directory, reference(stage)),
+        pull <- pulls,
+        pull["base"] == name,
+        pull["merge_commit"] not in has[name],
+        {:ok, merged_at, _} = DateTime.from_iso8601(pull["merged_at"]),
+        DateTime.to_unix(merged_at) < updated,
+        do: pull["number"]
+  end
+
+  # The reflog has the time when this clone got the branch. Without one, the date of
+  # its last commit is the earliest time that it can be.
+  defp updated_at(directory, reference) do
+    reflog = git(directory, ["log", "-g", "-1", "--date=unix", "--format=%gd", reference])
+
+    case Regex.run(~r/@\{(\d+)\}$/, reflog) do
+      [_, time] ->
+        String.to_integer(time)
+
+      nil ->
+        directory |> git(["log", "-1", "--format=%ct", reference]) |> String.to_integer()
+    end
   end
 
   defp named_github(text) do

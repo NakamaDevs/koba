@@ -176,7 +176,7 @@ defmodule Koba.Workspace do
            "flow" => stages,
            "work" => Local.ticket_work(directory, teams, stages, pulls),
            "named" => Local.named(directory, stages, teams),
-           "merged" => Local.merged(directory, stages, Enum.map(pulls, & &1["merge_commit"])),
+           "facts" => Local.facts(directory, stages, pulls),
            "fetched_at" => Local.fetched_at(directory)
          }}
       end

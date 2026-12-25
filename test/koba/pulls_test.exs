@@ -126,7 +126,7 @@ defmodule Koba.PullsTest do
   end
 
   test "K11 a clone without the branches of the server uses the names" do
-    tickets = %{"example/app" => %{"flow" => [], "merged" => %{}}}
+    tickets = %{"example/app" => %{"flow" => [], "facts" => %{}}}
     Koba.Workspace.observe(fn -> %{repositories: [], tickets: tickets} end, fn -> {:ok, []} end)
     merged = %{"merged_at" => ago(0), "branch" => "app-1", "merge_commit" => "a", "head" => "b"}
     observe(%{"example/app" => [pull("example/app", 1, merged)]})

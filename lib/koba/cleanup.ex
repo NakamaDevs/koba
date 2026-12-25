@@ -130,7 +130,7 @@ defmodule Koba.Cleanup do
     }
   end
 
-  defp safe(pulls), do: Enum.filter(pulls || [], &Flow.safe?(&1["place"]))
+  defp safe(pulls), do: Enum.filter(pulls || [], & &1["place"].safe?)
 
   defp closed do
     with {:ok, github} <- closed_github(),
