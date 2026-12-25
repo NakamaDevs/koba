@@ -26,7 +26,12 @@ defmodule Koba.Application do
         KobaWeb.Endpoint
       ] ++
       if(start_jido?,
-        do: [Koba.Observer.Poller, Koba.Cleanup.Poller, Koba.Workspace.Poller],
+        do: [
+          Koba.Observer.Poller,
+          Koba.Cleanup.Poller,
+          Koba.Pulls.Poller,
+          Koba.Workspace.Poller
+        ],
         else: []
       )
   end

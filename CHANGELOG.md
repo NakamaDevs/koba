@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
+### Added
+
+- Each ticket shows its pull requests from all repositories: open, draft, stuck
+  with the reason, or merged. Koba finds them by the link in the tracker, the
+  branch name, and the title.
+
 ### Changed
 
 - The developer dashboard at `/dev/dashboard` is off by default.

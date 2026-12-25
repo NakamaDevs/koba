@@ -67,6 +67,24 @@ defmodule Koba.GitHub.Client do
   }
   """
 
+  # The newest change is first, so a read can stop at the time of the last read.
+  @pulls_query """
+  query($owner: String!, $name: String!, $after: String, $states: [PullRequestState!], $open: Boolean!) {
+    repository(owner: $owner, name: $name) {
+      pullRequests(first: 50, after: $after, states: $states, orderBy: {field: UPDATED_AT, direction: DESC}) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          number title url isDraft headRefName baseRefName updatedAt mergedAt
+          closingIssuesReferences(first: 10) { nodes { number repository { nameWithOwner } } }
+          mergeable @include(if: $open)
+          reviewDecision @include(if: $open)
+          commits(last: 1) @include(if: $open) { nodes { commit { statusCheckRollup { state } } } }
+        }
+      }
+    }
+  }
+  """
+
   @spec read(String.t(), keyword()) ::
           {:ok, %{issues: [Issue.t()], tags: [String.t()]}} | {:error, term()}
   def read(repository, options \\ []) do
@@ -113,6 +131,61 @@ defmodule Koba.GitHub.Client do
         do: closed_pages(request, %{variables | after: page["pageInfo"]["endCursor"]}, all),
         else: {:ok, all}
     end
+  end
+
+  @doc "All open pull requests, and the merged ones with a change after `since`."
+  @spec pulls(String.t(), DateTime.t(), keyword()) :: {:ok, [map()]} | {:error, term()}
+  def pulls(repository, since, options \\ []) do
+    [owner, name] = String.split(repository, "/")
+    request = request(options)
+    variables = %{owner: owner, name: name, after: nil}
+
+    with {:ok, open} <-
+           pull_pages(request, Map.merge(variables, %{states: ["OPEN"], open: true}), nil, []),
+         {:ok, merged} <-
+           pull_pages(
+             request,
+             Map.merge(variables, %{states: ["MERGED"], open: false}),
+             since,
+             []
+           ),
+         do: {:ok, open ++ merged}
+  end
+
+  defp pull_pages(request, variables, since, all) do
+    with {:ok, %{"pullRequests" => page}} <- post(request, @pulls_query, variables, "repository") do
+      new =
+        Enum.take_while(page["nodes"], &(!since or DateTime.after?(time(&1["updatedAt"]), since)))
+
+      all = all ++ Enum.map(new, &pull/1)
+
+      if page["pageInfo"]["hasNextPage"] and length(new) == length(page["nodes"]),
+        do: pull_pages(request, %{variables | after: page["pageInfo"]["endCursor"]}, since, all),
+        else: {:ok, all}
+    end
+  end
+
+  defp pull(node) do
+    commit = List.first(node["commits"]["nodes"] || [])
+
+    %{
+      "number" => node["number"],
+      "title" => node["title"],
+      "url" => node["url"],
+      "draft" => node["isDraft"],
+      "branch" => node["headRefName"],
+      "base" => node["baseRefName"],
+      "updated_at" => node["updatedAt"],
+      "merged_at" => node["mergedAt"],
+      "conflict" => node["mergeable"] == "CONFLICTING",
+      "review" => node["reviewDecision"],
+      "checks" => commit["commit"]["statusCheckRollup"]["state"],
+      "closes" =>
+        for(
+          issue <- node["closingIssuesReferences"]["nodes"],
+          do: "#{issue["repository"]["nameWithOwner"]}##{issue["number"]}"
+        )
+    }
   end
 
   @doc "The counts of all repositories of an owner. The commits cover 30 days."

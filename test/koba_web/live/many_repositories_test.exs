@@ -90,6 +90,36 @@ defmodule KobaWeb.ManyRepositoriesTest do
     refute html =~ "3 changes"
   end
 
+  test "K10-AC1 a ticket shows its pull requests of all repositories", %{conn: conn} do
+    pull = %{
+      "number" => 5,
+      "title" => "Synthetic change",
+      "url" => "https://example.test/pull/5",
+      "draft" => false,
+      "branch" => "fix/GH-1",
+      "base" => "dev",
+      "updated_at" => DateTime.to_iso8601(DateTime.utc_now()),
+      "merged_at" => nil,
+      "conflict" => true,
+      "review" => nil,
+      "checks" => nil,
+      "closes" => ["example/two#1"]
+    }
+
+    {:ok, view, _html} = live(conn, ~p"/tickets")
+    Koba.Pulls.observe(["example/one"], fn _, _ -> {:ok, [pull]} end)
+
+    assert has_element?(view, "#ticket-example-one-1 [data-column=pulls]", "stuck")
+    assert has_element?(view, "#ticket-example-two-1 [data-column=pulls]", "one #5")
+    refute has_element?(view, "#ticket-example-three-1 [data-column=pulls] a")
+
+    {:ok, view, _html} = live(conn, ~p"/tickets/example/two/1")
+    assert has_element?(view, ~s(#pull-requests [data-pull="example/one#5"]), "conflict")
+    assert has_element?(view, "#pull-requests", "goes to")
+    {:ok, view, _html} = live(conn, ~p"/tickets/example/three/1")
+    assert has_element?(view, "#pull-requests", "No open pull request")
+  end
+
   @config """
   {"schema_version": 1, "repositories": [
     {"repository": "example/one", "linear_projects": [{"id": "p", "name": "First"}, {"id": "q", "name": "Second"}],

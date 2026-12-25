@@ -117,6 +117,43 @@ defmodule KobaWeb.TicketLive do
         </.card_content>
       </.card>
 
+      <.card id="pull-requests">
+        <.card_header>
+          <.card_title class="text-lg">Pull requests ({length(@ticket.pulls)})</.card_title>
+          <.card_description :if={@ticket.pulls == []}>
+            No open pull request, and none merged in the last 90 days, has the number of this ticket.
+          </.card_description>
+          <.card_description :if={@ticket.pulls != []}>
+            From the links in the tracker, the branch names, and the titles.
+          </.card_description>
+        </.card_header>
+        <.card_content :if={@ticket.pulls != []}>
+          <ul class="divide-y">
+            <li
+              :for={pull <- @ticket.pulls}
+              data-pull={"#{pull.repository}##{pull.number}"}
+              class="space-y-1 py-3 text-sm first:pt-0 last:pb-0"
+            >
+              <a href={pull.url} class="font-medium underline-offset-4 hover:underline">
+                {pull.repository} #{pull.number} {pull.title}
+              </a>
+              <p class="flex flex-wrap items-center gap-x-2">
+                <.pull_state state={pull.state} />
+                <span :if={pull.reasons != []}>{Enum.join(pull.reasons, ", ")}</span>
+                <span :if={pull.base} class="text-muted-foreground">
+                  {if pull.state == :merged, do: "merged into", else: "goes to"}
+                  <code>{pull.base}</code>
+                  · {if pull.state == :merged, do: "on", else: "last update"} {Calendar.strftime(
+                    pull.at,
+                    "%Y-%m-%d"
+                  )}
+                </span>
+              </p>
+            </li>
+          </ul>
+        </.card_content>
+      </.card>
+
       <.card>
         <.card_header>
           <.card_title class="text-lg">Work on this computer</.card_title>

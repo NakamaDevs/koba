@@ -216,6 +216,7 @@ defmodule Koba.Linear.Client do
     %Issue{
       number: node["identifier"],
       aliases: node["previousIdentifiers"],
+      links: pull_links(node),
       title: node["title"],
       url: node["url"],
       created_at: created_at,
@@ -238,10 +239,18 @@ defmodule Koba.Linear.Client do
   end
 
   defp pulls(node) do
+    for url <- pull_links(node), uniq: true do
+      [_, _, _, owner, name | _] = String.split(url, "/")
+      String.downcase("#{owner}/#{name}")
+    end
+  end
+
+  # An attachment can go to one comment or file of the pull request.
+  defp pull_links(node) do
     for %{"url" => url} <- node["attachments"]["nodes"],
-        [_, name] <- [Regex.run(~r{\Ahttps://github\.com/([\w.-]+/[\w.-]+)/pull/\d+}, url)],
+        [link] <- [Regex.run(~r{\Ahttps://github\.com/[\w.-]+/[\w.-]+/pull/\d+}, url)],
         uniq: true,
-        do: String.downcase(name)
+        do: link
   end
 
   defp time(nil), do: nil

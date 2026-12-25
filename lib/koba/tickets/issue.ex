@@ -3,7 +3,8 @@ defmodule Koba.Tickets.Issue do
   One tracker issue, normalized. It has no tracker-specific field.
 
   `number` is an integer from GitHub and a text such as `"APP-7"` from Linear.
-  `aliases` holds the numbers that the issue had before.
+  `aliases` holds the numbers that the issue had before. `links` holds the
+  addresses of the pull requests that the tracker links.
   """
 
   @type comment :: %{body: String.t(), url: String.t(), created_at: DateTime.t()}
@@ -21,6 +22,7 @@ defmodule Koba.Tickets.Issue do
     body: "",
     labels: [],
     aliases: [],
+    links: [],
     comments: []
   ]
 end

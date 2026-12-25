@@ -82,6 +82,15 @@ defmodule Koba.Workspace do
     Enum.uniq_by(github ++ linear ++ by_number, &String.downcase/1)
   end
 
+  @doc "The counts of GitHub for each repository of the workspace that is not archived."
+  def on_github do
+    read = last_read()
+    local = for %{"repository" => "" <> name} <- read.local["repositories"], do: name
+    listed = for entry <- (read.config || Config.empty())["repositories"], do: entry["repository"]
+    names = MapSet.new(local ++ listed ++ sources(), &String.downcase/1)
+    Enum.filter(read.github["repositories"], &(!&1["archived"] and key(&1) in names))
+  end
+
   @doc "The local work of each repository, by ticket number. The names are in lower case."
   def local_work,
     do: Map.new(local_tickets(), fn {name, tickets} -> {name, tickets["work"] || %{}} end)

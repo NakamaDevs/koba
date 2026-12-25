@@ -1,7 +1,7 @@
 defmodule KobaWeb.TicketsLive do
   use KobaWeb, :live_view
 
-  alias Koba.{Board, Cleanup, Observer, Trackers, Workspace}
+  alias Koba.{Board, Cleanup, Observer, Pulls, Trackers, Workspace}
 
   # A browser needs seconds for a table with a thousand tickets.
   @limit 150
@@ -12,6 +12,7 @@ defmodule KobaWeb.TicketsLive do
       Observer.subscribe()
       Workspace.subscribe()
       Cleanup.subscribe()
+      Pulls.subscribe()
     end
 
     {:ok, assign(socket, page_title: "Tickets")}
@@ -25,7 +26,7 @@ defmodule KobaWeb.TicketsLive do
 
   @impl true
   def handle_info(event, socket)
-      when event in [:observed, :workspace_observed, :cleanup_observed],
+      when event in [:observed, :workspace_observed, :cleanup_observed, :pulls_observed],
       do: {:noreply, load(socket)}
 
   defp load(socket) do
@@ -160,6 +161,7 @@ defmodule KobaWeb.TicketsLive do
                 <.table_head>State</.table_head>
                 <.table_head>Step</.table_head>
                 <.table_head class="text-center whitespace-nowrap">Waits for</.table_head>
+                <.table_head class="whitespace-nowrap">Pull requests</.table_head>
                 <.table_head class="whitespace-nowrap">Not in main</.table_head>
               </.table_row>
             </.table_header>
@@ -181,6 +183,9 @@ defmodule KobaWeb.TicketsLive do
                 <.table_cell><.step step={ticket.step} /></.table_cell>
                 <.table_cell>
                   <.wait_label wait={ticket.finding.waiting_for} detail={missing(ticket.finding)} />
+                </.table_cell>
+                <.table_cell data-column="pulls">
+                  <.pulls pulls={ticket.pulls} repository={ticket.repository} />
                 </.table_cell>
                 <.table_cell data-column="local">
                   <.local_work work={ticket.work} />

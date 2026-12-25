@@ -80,6 +80,7 @@ defmodule Koba.Linear.ClientTest do
              one
 
     assert two.pulls == ["example/app"]
+    assert [<<"https://github.com/", _::binary>>] = two.issue.links
     assert %{board_status: "In review", aliases: ["OLD-9"], labels: ["bug"]} = two.issue
     assert two.issue.board_status_at == ~U[2026-12-16 08:00:00Z]
     assert [%{body: "Note", created_at: ~U[2026-12-15 08:00:00Z]}] = two.issue.comments

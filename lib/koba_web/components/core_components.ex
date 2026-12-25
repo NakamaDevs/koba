@@ -149,6 +149,66 @@ defmodule KobaWeb.CoreComponents do
     """
   end
 
+  @pull_states %{
+    open: {"lucide-git-pull-request", "text-emerald-700 dark:text-emerald-400"},
+    draft: {"lucide-git-pull-request-draft", "text-muted-foreground"},
+    stuck: {"lucide-triangle-alert", "text-red-700 dark:text-red-400"},
+    merged: {"lucide-git-merge", "text-violet-700 dark:text-violet-400"},
+    not_found: {"lucide-git-pull-request-closed", "text-muted-foreground"}
+  }
+
+  @doc "Shows the state of a pull request: an icon, a color, and always its name."
+  attr :state, :atom, required: true
+
+  def pull_state(assigns) do
+    {icon, color} = Map.fetch!(@pull_states, assigns.state)
+    assigns = assign(assigns, icon: icon, color: color)
+
+    ~H"""
+    <span data-pull-state={@state} class={["inline-flex items-center gap-1 font-medium", @color]}>
+      <.lucide name={@icon} /> {if @state == :not_found, do: "closed or older", else: @state}
+    </span>
+    """
+  end
+
+  @doc "The pull requests of a ticket in a table: each open one, and the number of merged ones."
+  attr :pulls, :list, required: true
+  attr :repository, :string, required: true
+
+  def pulls(assigns) do
+    {merged, other} =
+      assigns.pulls
+      |> Enum.reject(&(&1.state == :not_found))
+      |> Enum.split_with(&(&1.state == :merged))
+
+    {first, more} = Enum.split(other, 3)
+    assigns = assign(assigns, first: first, more: length(more), merged: length(merged))
+
+    ~H"""
+    <div class="space-y-1 text-xs whitespace-nowrap">
+      <div :for={pull <- @first} title={pull.title}>
+        <p class="flex items-center gap-1.5">
+          <a href={pull.url} class="underline-offset-4 hover:underline">
+            {pull_name(pull, @repository)}
+          </a>
+          <.pull_state state={pull.state} />
+        </p>
+        <p :if={pull.reasons != []} class="text-muted-foreground">
+          {Enum.join(pull.reasons, ", ")}
+        </p>
+      </div>
+      <p :if={@more > 0} class="text-muted-foreground">and {@more} more</p>
+      <p :if={@merged > 0} class="text-muted-foreground">{@merged} merged</p>
+    </div>
+    """
+  end
+
+  defp pull_name(pull, repository) do
+    if String.downcase(pull.repository) == String.downcase(repository),
+      do: "##{pull.number}",
+      else: "#{pull.repository |> String.split("/") |> List.last()} ##{pull.number}"
+  end
+
   @doc "Shows the step of a ticket, from 1 to 20."
   attr :step, :map, required: true
 

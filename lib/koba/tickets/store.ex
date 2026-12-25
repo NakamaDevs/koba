@@ -51,6 +51,7 @@ defmodule Koba.Tickets.Store do
     %{
       "number" => issue.number,
       "aliases" => issue.aliases,
+      "links" => issue.links,
       "title" => issue.title,
       "url" => issue.url,
       "board_status" => issue.board_status,
@@ -68,6 +69,7 @@ defmodule Koba.Tickets.Store do
     %Ticket{
       number: map["number"],
       aliases: map["aliases"] || [],
+      links: map["links"] || [],
       title: map["title"],
       url: map["url"],
       board_status: map["board_status"],

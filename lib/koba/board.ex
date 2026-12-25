@@ -5,16 +5,18 @@ defmodule Koba.Board do
   Names of repositories compare without case, as on GitHub.
   """
 
-  alias Koba.{Observer, Workspace}
+  alias Koba.{Observer, Pulls, Workspace}
 
   @doc "`only` is a list of repository names. An empty list means all."
   def report(only \\ []) do
     local = Workspace.local_tickets()
+    index = Pulls.index()
     all = Observer.reads()
 
     shown =
       for read <- all, selected?(read.name, only) do
-        %{read | tickets: Workspace.with_progress(read.name, read.tickets, local)}
+        tickets = Workspace.with_progress(read.name, read.tickets, local)
+        %{read | tickets: with_pulls(tickets, index)}
       end
 
     tickets = Enum.flat_map(shown, & &1.tickets)
@@ -34,10 +36,13 @@ defmodule Koba.Board do
 
   def ticket(repository, number) do
     with {:ok, ticket} <- Koba.Tickets.Store.fetch(repository, number) do
-      [ticket] = Workspace.with_progress(repository, [ticket])
+      [ticket] = repository |> Workspace.with_progress([ticket]) |> with_pulls(Pulls.index())
       {:ok, ticket}
     end
   end
+
+  defp with_pulls(tickets, index),
+    do: Enum.map(tickets, &Map.put(&1, :pulls, Pulls.of(&1, &1.repository, index)))
 
   def selected?(_name, []), do: true
   def selected?(nil, _only), do: false

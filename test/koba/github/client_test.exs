@@ -75,6 +75,8 @@ defmodule Koba.GitHub.ClientTest do
     assert Client.__info__(:functions) == [
              closed: 1,
              closed: 2,
+             pulls: 2,
+             pulls: 3,
              read: 1,
              read: 2,
              repositories: 1,
@@ -151,6 +153,60 @@ defmodule Koba.GitHub.ClientTest do
     assert %{"repository" => "Example/second", "commits" => 0} = second
     assert_received {:query, "query" <> _ = query}
     refute query =~ "mutation"
+  end
+
+  test "K10 reads the open pull requests, and the merged ones until the last read" do
+    Req.Test.stub(__MODULE__, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      %{"query" => query, "variables" => variables} = Jason.decode!(body)
+      refute query =~ "mutation"
+
+      node = fn number, updated, changes ->
+        Map.merge(
+          %{
+            number: number,
+            title: "Synthetic",
+            url: "https://example.test/pull/#{number}",
+            isDraft: false,
+            headRefName: "fix/app-7",
+            baseRefName: "main",
+            updatedAt: updated,
+            mergedAt: updated,
+            closingIssuesReferences: %{
+              nodes: [%{number: 7, repository: %{nameWithOwner: "example/repo"}}]
+            }
+          },
+          changes
+        )
+      end
+
+      open = %{
+        mergedAt: nil,
+        mergeable: "CONFLICTING",
+        reviewDecision: "CHANGES_REQUESTED",
+        commits: %{nodes: [%{commit: %{statusCheckRollup: %{state: "FAILURE"}}}]}
+      }
+
+      nodes =
+        case variables["states"] do
+          ["OPEN"] ->
+            [node.(1, "2026-01-01T08:00:00Z", open)]
+
+          ["MERGED"] ->
+            [node.(2, "2026-12-20T08:00:00Z", %{}), node.(3, "2026-12-01T08:00:00Z", %{})]
+        end
+
+      page = %{hasNextPage: variables["states"] == ["MERGED"], endCursor: "next"}
+
+      Req.Test.json(conn, %{data: %{repository: %{pullRequests: %{pageInfo: page, nodes: nodes}}}})
+    end)
+
+    options = [token: "synthetic", plug: {Req.Test, __MODULE__}]
+    assert {:ok, [open, merged]} = Client.pulls("example/repo", ~U[2026-12-10 08:00:00Z], options)
+
+    assert %{"number" => 1, "conflict" => true, "checks" => "FAILURE", "merged_at" => nil} = open
+    assert %{"review" => "CHANGES_REQUESTED", "closes" => ["example/repo#7"]} = open
+    assert %{"number" => 2, "conflict" => false, "checks" => nil} = merged
   end
 
   test "K5-AC1 reads the closed tickets" do
