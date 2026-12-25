@@ -43,7 +43,7 @@ defmodule KobaWeb.ManyRepositoriesTest do
         fn ->
           %{
             repositories: [linear],
-            tickets: %{"example/two" => %{"work" => work, "on_main" => []}}
+            tickets: %{"example/two" => %{"work" => work, "named" => %{}}}
           }
         end,
         fn -> {:ok, []} end
@@ -118,6 +118,52 @@ defmodule KobaWeb.ManyRepositoriesTest do
     assert has_element?(view, "#pull-requests", "goes to")
     {:ok, view, _html} = live(conn, ~p"/tickets/example/three/1")
     assert has_element?(view, "#pull-requests", "No open pull request")
+  end
+
+  @tag :tmp_dir
+  test "K11-AC1 the page shows how far the merged work is", %{conn: conn, tmp_dir: root} do
+    path = Path.join(root, "koba.json")
+
+    File.write!(path, """
+    {"schema_version": 1, "repositories": [],
+     "flow": {"branches": ["integration/*", "dev", "main"], "production_tag": "prod-*"}}
+    """)
+
+    :ok = Koba.Workspace.read_config(path)
+
+    pull = fn number, from, to, hours ->
+      at = DateTime.utc_now(:second) |> DateTime.add(-hours, :hour) |> DateTime.to_iso8601()
+
+      %{
+        "number" => number,
+        "title" => "Synthetic change",
+        "url" => "https://example.test/pull/#{number}",
+        "draft" => false,
+        "branch" => from,
+        "base" => to,
+        "updated_at" => at,
+        "merged_at" => at,
+        "merge_commit" => "sha#{number}",
+        "head" => "head#{number}",
+        "fork" => false,
+        "conflict" => false,
+        "review" => nil,
+        "checks" => nil,
+        "closes" => []
+      }
+    end
+
+    first = pull.(5, "fix/GH-2-x", "integration/app-1", 3)
+    next = pull.(6, "integration/app-1", "dev", 2)
+    Koba.Pulls.observe(["example/one"], fn _, _ -> {:ok, [first, next]} end)
+
+    {:ok, view, _html} = live(conn, ~p"/tickets")
+    assert has_element?(view, "#ticket-example-one-2 [data-column=pulls]", "1 merged, on dev")
+
+    {:ok, view, _html} = live(conn, ~p"/tickets/example/one/2")
+    row = ~s(#pull-requests [data-pull="example/one#5"])
+    assert has_element?(view, row, "integration/app-1")
+    assert has_element?(view, row <> " [data-stage]", "on dev")
   end
 
   @config """

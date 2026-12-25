@@ -52,6 +52,10 @@ defmodule Koba.CleanupTest do
 
     assert verdict.(%{}) == {:safe, []}
     assert verdict.(%{"commits" => 2}) == {:check, ["2 commits not in main"]}
+
+    assert verdict.(%{"commits" => 2, "bases" => ["dev", "main"]}) ==
+             {:check, ["2 commits not in dev or main"]}
+
     assert verdict.(%{"changes" => 1}) == {:check, ["1 changed file"]}
     assert verdict.(%{"commits" => nil}) == {:check, ["Git gave no answer"]}
     assert verdict.(%{"changes" => nil}) == {:check, ["Git gave no answer"]}

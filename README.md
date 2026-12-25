@@ -62,6 +62,17 @@ setup keeps your values, and Koba reads a change in a few seconds. Commit it in 
 root repository of the workspace, not in Koba. `KOBA_CONFIG` can name another path.
 See [the format](docs/specs/k7-workspace-file.md).
 
+When work goes through more branches than main, name them in order in `koba.json`.
+Koba then shows how far each ticket is, also after a squash merge:
+
+```json
+"flow": {"branches": ["integration/*", "dev", "main"], "production_tag": "prod-*"}
+```
+
+It is for all repositories, and a repository can have its own `flow`. Koba finds
+production tags in the clones and does not fetch, so run `git fetch` there.
+See [the rules](docs/specs/k11-flow.md).
+
 For Linear, set `LINEAR_API_KEY` in `mise.local.toml`. A key with read access is
 sufficient. `LINEAR_API_KEY_EXAMPLE` is for the workspace `example` only.
 
@@ -85,6 +96,8 @@ mise run git-hooks:install   # run it before each push
 - [K5: show what finished tickets left on this computer](docs/specs/k5-leftovers.md)
 - [K6: show every repository, not only one](docs/specs/k6-many-repositories.md)
 - [K7: one file describes the workspace](docs/specs/k7-workspace-file.md)
+- [K10: show the pull requests of each ticket](docs/specs/k10-pull-requests.md)
+- [K11: follow work to production](docs/specs/k11-flow.md)
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.
 - `lib/koba/tickets/ticket_agent.ex` is one durable Jido agent for each issue.
 

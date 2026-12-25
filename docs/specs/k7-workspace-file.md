@@ -22,6 +22,7 @@ versioned file in the root repository of the workspace holds this.
     "tickets": "all",
     "statuses": {"Ready for QA": "Manual testing"}
   },
+  "flow": {"branches": ["dev", "main"], "production_tag": "v*"},
   "skip_folders": ["archive"],
   "repositories": [
     {
@@ -62,7 +63,8 @@ versioned file in the root repository of the workspace holds this.
     the tickets that somebody started (K8).
 11. **A ticket number in a branch or a folder is sufficient.** Koba reads that issue
     also when no repository in the file has its project (K8).
-12. **The Map shows only repositories with a relation:** a submodule, a relation
+12. **`flow` is optional,** for the workspace or for one repository (K11).
+13. **The Map shows only repositories with a relation:** a submodule, a relation
     from the file, or a shared Linear project.
 
 `since` for a Linear issue is the date when its work started, or its creation

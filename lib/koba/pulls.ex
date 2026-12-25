@@ -7,7 +7,7 @@ defmodule Koba.Pulls do
   require Logger
 
   alias Koba.Pulls.Read
-  alias Koba.{Repo, Workspace}
+  alias Koba.{Flow, Repo, Workspace}
 
   @topic "pulls"
   @days 90
@@ -74,13 +74,52 @@ defmodule Koba.Pulls do
 
   @doc "All pull requests, by each key that a ticket can have. See `of/3`."
   def index do
-    for read <- Repo.all(Read),
-        pull <- read.pulls,
-        pull = Map.put(pull, "repository", read.repository),
+    for pull <- placed(),
         key <- keys(pull),
         reduce: %{} do
       index -> Map.update(index, key, [pull], &[pull | &1])
     end
+  end
+
+  @doc "The merged pull requests of each repository, with their place. The names are in lower case."
+  def merged do
+    placed()
+    |> Enum.filter(& &1["merged_at"])
+    |> Enum.group_by(&String.downcase(&1["repository"]))
+  end
+
+  defp placed do
+    local = Workspace.local_tickets()
+    config = Workspace.config()
+
+    for read <- Repo.all(Read),
+        places = places(read, local[String.downcase(read.repository)], config),
+        pull <- read.pulls,
+        do: Map.merge(pull, %{"repository" => read.repository, "place" => places[pull["number"]]})
+  end
+
+  # Without a clone, nothing shows whether the repository has a production tag.
+  defp places(read, local, config) do
+    stages =
+      case local["flow"] do
+        [_ | _] = stages -> stages
+        _ -> config |> Flow.stages(read.repository) |> Enum.reject(&(&1["kind"] == "production"))
+      end
+
+    read.pulls
+    |> Enum.filter(& &1["merged_at"])
+    |> Flow.places(stages, local["merged"] || %{})
+    |> Map.new()
+  end
+
+  @doc "The merged pull requests of a repository as GitHub has them."
+  def merged_in(repository) do
+    name = String.downcase(repository)
+
+    for read <- Repo.all(Read),
+        String.downcase(read.repository) == name,
+        %{"merged_at" => "" <> _} = pull <- read.pulls,
+        do: pull
   end
 
   @doc "The pull requests of a ticket: the stuck ones first, the merged ones last."
@@ -138,6 +177,7 @@ defmodule Koba.Pulls do
       url: pull["url"],
       base: pull["base"],
       state: state(pull, reasons),
+      place: pull["place"],
       reasons: reasons,
       at: time(pull["merged_at"] || pull["updated_at"])
     }
@@ -154,6 +194,7 @@ defmodule Koba.Pulls do
       url: url,
       base: nil,
       state: :not_found,
+      place: nil,
       reasons: [],
       at: nil
     }

@@ -18,18 +18,18 @@ published and reported: that is the only "done".
 | 5 | Plan | not visible yet |
 | 6 | Started | `In Progress` and no other evidence |
 | 7 | Tests and code | Changed files in a worktree |
-| 8 | Committed on a branch | A commit that is not in main |
+| 8 | Committed on a branch | A commit that is not merged |
 | 9 | Local checks | not visible yet |
 | 10 | Review | `In review` |
 | 11 | Corrections | not visible yet |
-| 12 | Push to main | `Push queue` |
-| 13 | On main | A commit in main that names the ticket |
+| 12 | Push to main | `Push queue`, or merged work before main (K11) |
+| 13 | On main | Merged pull requests, or a commit in main that names the ticket |
 | 14 | Automated tests | `Automated testing` |
 | 15 | Test by a person | `Manual testing` |
 | 16 | Release | `Awaiting release` |
 | 17 | Deploy | `Awaiting deploy`, `Deploy hold` |
 | 18 | Store approval | `Approval process` |
-| 19 | Acceptance on the real system | `In QA` |
+| 19 | Acceptance on the real system | `In QA`, or merged work in a production tag (K11) |
 | 20 | Published and reported | `Done` |
 
 ## Decisions

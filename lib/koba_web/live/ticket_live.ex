@@ -1,6 +1,8 @@
 defmodule KobaWeb.TicketLive do
   use KobaWeb, :live_view
 
+  alias Koba.Flow
+
   @impl true
   def mount(%{"owner" => owner, "name" => name, "number" => number}, _session, socket) do
     # GitHub has 7, and Linear has APP-7.
@@ -125,6 +127,15 @@ defmodule KobaWeb.TicketLive do
           </.card_description>
           <.card_description :if={@ticket.pulls != []}>
             From the links in the tracker, the branch names, and the titles.
+            <span :if={@ticket.place && @ticket.place.from == :pulls}>
+              The slowest merged part is {Flow.text(@ticket.place)}.
+            </span>
+            <span :if={@ticket.fetched_at}>
+              The clone was last fetched on {Calendar.strftime(
+                @ticket.fetched_at,
+                "%Y-%m-%d"
+              )}.
+            </span>
           </.card_description>
         </.card_header>
         <.card_content :if={@ticket.pulls != []}>
@@ -148,6 +159,9 @@ defmodule KobaWeb.TicketLive do
                     "%Y-%m-%d"
                   )}
                 </span>
+                <.badge :if={pull.place} variant="secondary" data-stage={pull.place.kind}>
+                  now {Flow.text(pull.place)}
+                </.badge>
               </p>
             </li>
           </ul>
@@ -159,7 +173,11 @@ defmodule KobaWeb.TicketLive do
           <.card_title class="text-lg">Work on this computer</.card_title>
           <.card_description>
             <span :if={@ticket.work == []}>No worktree or branch has the number of this ticket.</span>
-            <span :if={@ticket.work != []}>Compared with the default branch, as this computer last saw it.</span>
+            <span :if={@ticket.work != []}>
+              Compared with the merged pull requests, and with the branches of the server as this
+              computer last fetched them{@ticket.fetched_at &&
+                Calendar.strftime(@ticket.fetched_at, " on %Y-%m-%d")}.
+            </span>
           </.card_description>
         </.card_header>
         <.card_content :if={@ticket.work != []}>

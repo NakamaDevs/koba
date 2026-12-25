@@ -89,7 +89,7 @@ defmodule KobaWeb.HomeLive do
         <.card_header>
           <.card_title class="text-lg">In work on this computer ({length(@in_work)})</.card_title>
           <.card_description>
-            These tickets have commits or changes that are not in main.
+            These tickets have commits or changes that are not merged.
           </.card_description>
         </.card_header>
         <.card_content>

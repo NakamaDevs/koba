@@ -23,7 +23,7 @@ each one with its state, so nobody must look for it on GitHub.
 5. **A linked pull request that Koba did not find has the text "closed or older".** The
    tracker has only its address.
 6. **Merged does not mean "on main".** A pull request can go to an integration
-   branch, so the page shows the target branch, and the step does not change (#13).
+   branch, so the page shows the target branch, and how far the work is now (K11).
 7. **An error keeps the last good read of that repository.**
 
 ## Acceptance

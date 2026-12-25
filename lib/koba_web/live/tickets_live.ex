@@ -162,7 +162,7 @@ defmodule KobaWeb.TicketsLive do
                 <.table_head>Step</.table_head>
                 <.table_head class="text-center whitespace-nowrap">Waits for</.table_head>
                 <.table_head class="whitespace-nowrap">Pull requests</.table_head>
-                <.table_head class="whitespace-nowrap">Not in main</.table_head>
+                <.table_head class="whitespace-nowrap">Not merged</.table_head>
               </.table_row>
             </.table_header>
             <.table_body>
@@ -185,7 +185,7 @@ defmodule KobaWeb.TicketsLive do
                   <.wait_label wait={ticket.finding.waiting_for} detail={missing(ticket.finding)} />
                 </.table_cell>
                 <.table_cell data-column="pulls">
-                  <.pulls pulls={ticket.pulls} repository={ticket.repository} />
+                  <.pulls pulls={ticket.pulls} place={ticket.place} repository={ticket.repository} />
                 </.table_cell>
                 <.table_cell data-column="local">
                   <.local_work work={ticket.work} />

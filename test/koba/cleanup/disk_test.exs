@@ -53,6 +53,36 @@ defmodule Koba.Cleanup.DiskTest do
     assert [%{"in_use" => nil, "commits" => nil}] = Disk.items(app, nil)
   end
 
+  test "K11-AC5 and K11-AC6 a merged pull request or a fixed stage protects the commits", %{
+    tmp_dir: root
+  } do
+    app = repository!(Path.join(root, "app"), "git@github.com:Example/app.git")
+    git!(app, ["update-ref", "refs/remotes/origin/main", "main"])
+    git!(app, ["checkout", "-q", "-b", "feat/GH-7-x"])
+    commit!(app, "one")
+    commit!(app, "two")
+    head = git!(app, ["rev-parse", "HEAD"])
+    git!(app, ["checkout", "-q", "main"])
+    # The integration branch has the commits, and it can go away.
+    git!(app, ["update-ref", "refs/remotes/origin/integration/a", head])
+
+    stages = [
+      %{"name" => "integration/*", "kind" => "shared"},
+      %{"name" => "dev", "kind" => "branch"},
+      %{"name" => "main", "kind" => "main"}
+    ]
+
+    items = &Disk.items(app, [], [], &1, &2)
+    assert [%{"commits" => 2, "bases" => ["main"]}] = items.(stages, [])
+    pull = %{"branch" => "feat/GH-7-x", "head" => head}
+    assert [%{"commits" => 0}] = items.(stages, [pull])
+
+    git!(app, ["update-ref", "refs/remotes/origin/dev", head])
+    git!(app, ["branch", "dev", head])
+    # The local copy of a stage is not a leftover.
+    assert [%{"commits" => 0, "bases" => ["dev", "main"]}] = items.(stages, [])
+  end
+
   test "K7-AC2 reads the number of a Linear issue", %{tmp_dir: root} do
     app = repository!(Path.join(root, "app"), "git@github.com:Example/app.git")
     git!(app, ["branch", "feature/app-7-x"])

@@ -122,7 +122,7 @@ defmodule KobaWeb.CoreComponents do
     """
   end
 
-  @doc "Shows the work for a ticket that is on this computer and not in main."
+  @doc "Shows the work for a ticket that is on this computer and not merged."
   attr :work, :list, required: true
 
   def local_work(assigns) do
@@ -173,6 +173,7 @@ defmodule KobaWeb.CoreComponents do
 
   @doc "The pull requests of a ticket in a table: each open one, and the number of merged ones."
   attr :pulls, :list, required: true
+  attr :place, :map, default: nil
   attr :repository, :string, required: true
 
   def pulls(assigns) do
@@ -198,7 +199,9 @@ defmodule KobaWeb.CoreComponents do
         </p>
       </div>
       <p :if={@more > 0} class="text-muted-foreground">and {@more} more</p>
-      <p :if={@merged > 0} class="text-muted-foreground">{@merged} merged</p>
+      <p :if={@merged > 0} class="text-muted-foreground">
+        {@merged} merged, {Koba.Flow.text(@place)}
+      </p>
     </div>
     """
   end

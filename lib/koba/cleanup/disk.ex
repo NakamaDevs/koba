@@ -11,19 +11,21 @@ defmodule Koba.Cleanup.Disk do
   @build ~w(.dart_tool .gradle build _build deps node_modules Pods target DerivedData)
 
   @doc "Each worktree and each branch of a repository, but not the main worktree."
-  def items(directory, used \\ used_folders(), teams \\ []) do
+  def items(directory, used \\ used_folders(), teams \\ [], stages \\ nil, pulls \\ []) do
     [main | worktrees] = worktrees(directory)
-    base = Local.base(directory)
+    # An integration branch can go away, so its commits are not safe there.
+    stages = directory |> Local.stages(stages) |> Enum.reject(&(&1["kind"] == "shared"))
+    copies = [Local.default(directory) | Enum.map(stages, & &1["name"])]
     checked_out = Enum.map([main | worktrees], & &1.branch)
 
     branches =
       for branch <- branches(directory),
-          branch not in [String.replace_prefix(base, "origin/", "") | checked_out],
+          branch not in copies and branch not in checked_out,
           do: %{branch: branch, folder: nil, ref: branch}
 
     (worktrees ++ branches)
     # Four at a time: the disk has other work to do.
-    |> Task.async_stream(&item(directory, main.folder, base, &1, used, teams),
+    |> Task.async_stream(&item(directory, main.folder, {stages, pulls}, &1, used, teams),
       max_concurrency: 4,
       timeout: :infinity
     )
@@ -40,23 +42,18 @@ defmodule Koba.Cleanup.Disk do
     folders ++ volumes(Enum.map(repositories, &(&1 |> String.split("/") |> List.last())))
   end
 
-  defp item(directory, root, base, %{folder: folder} = found, used, teams) do
+  defp item(directory, root, {stages, pulls}, %{folder: folder} = found, used, teams) do
     %{
       "number" => Local.number(found, teams),
       "branch" => found.branch,
       "folder" => folder && Path.relative_to(folder, root),
-      "commits" => commits(directory, base, found.ref),
+      "commits" => Local.missing(directory, stages, found, pulls),
+      "bases" => for(%{"kind" => kind, "name" => name} <- stages, kind != "production", do: name),
       "changes" => if(folder, do: changes(folder), else: 0),
       "in_use" => if(folder, do: used?(folder, used), else: false),
       "kb" => if(folder, do: size([folder]), else: 0),
       "build_kb" => if(folder, do: build_size(folder), else: 0)
     }
-  end
-
-  # `git cherry` skips a commit that main has with a different SHA.
-  defp commits(directory, base, ref) do
-    with {:ok, text} <- git(directory, ["cherry", base, ref]),
-         do: text |> lines() |> Enum.count(&String.starts_with?(&1, "+"))
   end
 
   # Without a valid .git file, Git answers for the repository above the folder.

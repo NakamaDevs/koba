@@ -41,11 +41,14 @@ defmodule Koba.Workspace.Local do
   @doc """
   The work on this computer for each ticket number, from names such as
   `feat/GH-7-example`, or `feat/APP-7-example` when `teams` has `"APP"`. A folder name counts only when its worktree has no branch.
+
+  A commit that a stage or a merged pull request has is not local work. `pulls` are
+  the merged ones, with `branch` and `head`.
   """
-  def ticket_work(directory, teams \\ []) do
+  def ticket_work(directory, teams \\ [], stages \\ nil, pulls \\ []) do
+    stages = stages || stages(directory)
     [_main | worktrees] = worktrees(directory)
     checked_out = Enum.map(worktrees, & &1.branch)
-    base = base(directory)
 
     branches =
       for branch <- lines(git(directory, ~w[for-each-ref refs/heads --format=%(refname:short)])),
@@ -59,13 +62,88 @@ defmodule Koba.Workspace.Local do
        %{
          "branch" => item.branch,
          "folder" => item.folder && Path.relative_to(item.folder, Path.expand(directory)),
-         "commits" => new_commits(directory, base, item.ref),
+         "commits" => missing(directory, stages, item, pulls) || 0,
          "changes" =>
            if(item.folder, do: length(lines(git(item.folder, ~w(status --porcelain)))), else: 0)
        }}
     end)
     |> Enum.reject(fn {_, work} -> work["folder"] == nil and work["commits"] == 0 end)
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
+  @doc """
+  The number of commits of a branch that no stage and no merged pull request has,
+  or nil when Git gives no answer.
+  """
+  def missing(_directory, [], _item, _pulls), do: nil
+
+  def missing(directory, stages, %{ref: ref, branch: branch}, pulls) do
+    with {:ok, own} <- commits(directory, [ref, "--not" | Enum.map(stages, &revision/1)]),
+         {:ok, own} <- without_copies(directory, stages, ref, own) do
+      pulls
+      |> Enum.filter(&(&1["branch"] == branch))
+      |> Enum.reduce(own, &without_pull(directory, ref, &1, &2))
+      |> MapSet.size()
+    end
+  end
+
+  # `git cherry` finds a commit that a stage has with a different SHA.
+  defp without_copies(directory, stages, ref, own) do
+    stages
+    |> Enum.filter(&(&1["kind"] in ["branch", "main"]))
+    |> Enum.reduce_while({:ok, own}, fn stage, {:ok, own} ->
+      with false <- Enum.empty?(own),
+           {:ok, text} <- run(directory, ["cherry", revision(stage), ref]) do
+        new = for "+ " <> sha <- lines(text), into: MapSet.new(), do: sha
+        {:cont, {:ok, MapSet.intersection(own, new)}}
+      else
+        true -> {:halt, {:ok, own}}
+        nil -> {:halt, nil}
+      end
+    end)
+  end
+
+  # The clone can miss the last commit of the pull request. Then nothing changes.
+  defp without_pull(directory, ref, pull, own) do
+    with false <- Enum.empty?(own),
+         {:ok, after_pull} <- commits(directory, [ref, "--not", pull["head"]]) do
+      MapSet.intersection(own, after_pull)
+    else
+      _ -> own
+    end
+  end
+
+  defp commits(directory, arguments) do
+    with {:ok, text} <- run(directory, ["rev-list" | arguments]),
+         do: {:ok, MapSet.new(lines(text))}
+  end
+
+  @doc "The stages that this clone has. Without a flow, that is the default branch."
+  def stages(directory, stages \\ nil) do
+    (stages || [%{"name" => default(directory), "kind" => "main"}])
+    |> Enum.filter(&(git(directory, ["for-each-ref", "--count=1", reference(&1)]) != ""))
+  end
+
+  @doc "The name of the default branch, for example `main`."
+  def default(directory), do: directory |> base() |> String.replace_prefix("origin/", "")
+
+  defp reference(%{"kind" => "production", "name" => name}), do: "refs/tags/#{name}"
+  defp reference(%{"name" => name}), do: "refs/remotes/origin/#{name}"
+
+  defp revision(stage) do
+    if stage["name"] =~ "*", do: "--glob=#{reference(stage)}", else: reference(stage)
+  end
+
+  @doc "The time of the last fetch in this clone or in one of its worktrees, or nil."
+  def fetched_at(directory) do
+    folder = git(directory, ~w(rev-parse --path-format=absolute --git-common-dir))
+
+    times =
+      for file <- [folder <> "/FETCH_HEAD" | Path.wildcard(folder <> "/worktrees/*/FETCH_HEAD")],
+          {:ok, %{mtime: time}} <- [File.stat(file, time: :posix)],
+          do: time
+
+    if times != [], do: times |> Enum.max() |> DateTime.from_unix!() |> DateTime.to_iso8601()
   end
 
   @doc "The default branch on the server, as this clone knows it."
@@ -75,24 +153,40 @@ defmodule Koba.Workspace.Local do
   end
 
   @doc """
-  The tickets that a commit in main names with `Refs #7` or `Fixes APP-7`. For
-  Linear, the first line of a commit can also name one, for example `(APP-7)`.
+  The farthest stage with a commit that names a ticket, with `Refs #7` or
+  `Fixes APP-7`. For Linear, the first line of a commit can also name one, for
+  example `(APP-7)`.
   """
-  def main_tickets(directory, teams \\ []) do
-    text = git(directory, ["log", base(directory), "--format=subject: %s%n%b"])
-
-    github =
-      for [number] <-
-            Regex.scan(~r/\b(?:Refs|Fixes|Closes) #(\d+)/, text, capture: :all_but_first),
-          uniq: true,
-          do: String.to_integer(number)
-
-    Enum.sort(github) ++ main_linear(text, teams)
+  def named(directory, stages, teams) do
+    for stage <- stages,
+        text = git(directory, ["log", revision(stage), "--format=subject: %s%n%b"]),
+        number <- named_github(text) ++ named_linear(text, teams),
+        into: %{},
+        do: {number, stage["name"]}
   end
 
-  defp main_linear(_text, []), do: []
+  @doc "The farthest stage of each of these merge commits of the last 100 days."
+  def merged(directory, stages, shas) do
+    known = shas |> Enum.reject(&is_nil/1) |> MapSet.new()
 
-  defp main_linear(text, teams) do
+    for stage <- stages,
+        MapSet.size(known) > 0,
+        sha <- lines(git(directory, ["rev-list", "--since=100 days ago", revision(stage)])),
+        sha in known,
+        into: %{},
+        do: {sha, stage["name"]}
+  end
+
+  defp named_github(text) do
+    for [number] <-
+          Regex.scan(~r/\b(?:Refs|Fixes|Closes) #(\d+)/, text, capture: :all_but_first),
+        uniq: true,
+        do: number
+  end
+
+  defp named_linear(_text, []), do: []
+
+  defp named_linear(text, teams) do
     issue = "(?:#{Enum.join(teams, "|")})-\\d+"
     named = ~r/^subject: .*$|\b(?:Refs|Fixes|Closes|Resolves):? #{issue}\b/im
 
@@ -101,7 +195,6 @@ defmodule Koba.Workspace.Local do
         uniq: true do
       String.upcase(number)
     end
-    |> Enum.sort()
   end
 
   @doc "The ticket number in a branch, or in a folder that has no branch."
@@ -117,14 +210,6 @@ defmodule Koba.Workspace.Local do
       nil ->
         nil
     end
-  end
-
-  # `git cherry` skips a commit that main has with a different SHA.
-  defp new_commits(directory, base, ref) do
-    directory
-    |> git(["cherry", base, ref])
-    |> lines()
-    |> Enum.count(&String.starts_with?(&1, "+"))
   end
 
   defp walk(root, path, depth, skip) do
@@ -239,12 +324,19 @@ defmodule Koba.Workspace.Local do
 
   # An error gives no text: a new repository has no commit, and that is normal.
   defp git(directory, arguments) do
+    case run(directory, arguments) do
+      {:ok, text} -> text
+      nil -> ""
+    end
+  end
+
+  defp run(directory, arguments) do
     case System.cmd("git", ["--no-optional-locks", "-C", directory | arguments],
            stderr_to_stdout: true,
            env: [{"TZ", "UTC"}]
          ) do
-      {output, 0} -> String.trim_trailing(output)
-      {_error, _status} -> ""
+      {output, 0} -> {:ok, String.trim_trailing(output)}
+      {_error, _status} -> nil
     end
   end
 

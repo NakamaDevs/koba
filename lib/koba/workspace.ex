@@ -1,7 +1,7 @@
 defmodule Koba.Workspace do
   @moduledoc "All repositories of the workspace, their activity, and the local work."
 
-  alias Koba.{Config, Repo}
+  alias Koba.{Config, Flow, Pulls, Repo}
   alias Koba.Tickets.Progress
   alias Koba.Workspace.{Local, Read}
 
@@ -112,16 +112,39 @@ defmodule Koba.Workspace do
     }
   end
 
-  @doc "Adds the repository, the local work, and the step to the tickets of a repository."
-  def with_progress(repository, tickets, local \\ local_tickets()) do
+  @doc "Adds the repository, the local work, the pull requests, the place, and the step to its tickets."
+  def with_progress(repository, tickets, local \\ local_tickets(), index \\ Pulls.index()) do
     local = local[String.downcase(repository)] || %{}
-    on_main = MapSet.new(local["on_main"] || [], &to_string/1)
 
     for ticket <- tickets do
       numbers = Enum.map([ticket.number | ticket.aliases], &to_string/1)
       work = Enum.flat_map(numbers, &Map.get(local["work"] || %{}, &1, []))
-      step = Progress.at(ticket.board_status, work, Enum.any?(numbers, &(&1 in on_main)))
-      Map.merge(Map.from_struct(ticket), %{repository: repository, work: work, step: step})
+      pulls = Pulls.of(ticket, repository, index)
+      place = place(pulls, numbers, local)
+
+      Map.merge(Map.from_struct(ticket), %{
+        repository: repository,
+        work: work,
+        pulls: pulls,
+        place: place,
+        fetched_at: time(local["fetched_at"]),
+        step: Progress.at(ticket.board_status, work, place)
+      })
+    end
+  end
+
+  # With no merged pull request, the commits that name the ticket decide.
+  defp place(pulls, numbers, local) do
+    merged = for %{state: :merged, place: place} <- pulls, do: place
+
+    if merged != [] do
+      Map.put(Flow.slowest(merged), :from, :pulls)
+    else
+      stages = local["flow"] || [%{"name" => "main", "kind" => "main"}]
+      names = for number <- numbers, name = local["named"][number], do: Flow.place(stages, name)
+
+      with %{} = place <- names |> Enum.filter(& &1) |> Enum.max_by(& &1.index, fn -> nil end),
+           do: Map.put(place, :from, :commits)
     end
   end
 
@@ -144,10 +167,17 @@ defmodule Koba.Workspace do
 
     tickets =
       for repository <- names, directory = clone(repository, repositories), into: %{} do
+        stages = Flow.stages(config, repository, Local.default(directory))
+        stages = Local.stages(directory, stages)
+        pulls = Pulls.merged_in(repository)
+
         {String.downcase(repository),
          %{
-           "work" => Local.ticket_work(directory, teams),
-           "on_main" => Local.main_tickets(directory, teams)
+           "flow" => stages,
+           "work" => Local.ticket_work(directory, teams, stages, pulls),
+           "named" => Local.named(directory, stages, teams),
+           "merged" => Local.merged(directory, stages, Enum.map(pulls, & &1["merge_commit"])),
+           "fetched_at" => Local.fetched_at(directory)
          }}
       end
 

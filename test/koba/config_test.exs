@@ -49,6 +49,34 @@ defmodule Koba.ConfigTest do
     end
   end
 
+  test "K11 the flow must name its branches", %{tmp_dir: root} do
+    load = fn flow ->
+      Config.load(write(root, ~s({"schema_version": 1, "flow": #{flow}, "repositories": []})))
+    end
+
+    assert {:ok, %{"flow" => %{"branches" => ["dev", "main"]}}} =
+             load.(~s({"branches": ["dev", "main"], "production_tag": "v*"}))
+
+    for {flow, message} <- [
+          {~s({"branches": []}), "flow: branches must name one or more branches"},
+          {~s({"production_tag": "v*"}), "flow: branches must name one or more branches"},
+          {~s({"branches": ["dev", "release/*"]}),
+           "flow: the last branch must be one branch, without *"},
+          {~s({"branches": ["main"], "production_tag": 1}), "flow: production_tag must be text"},
+          {~s({"branches": ["main"], "tag": "v*"}), ~s(flow: unknown field "tag")}
+        ] do
+      assert load.(flow) == {:error, message}
+    end
+
+    entry = ~s({"repository": "a/b", "flow": {"branches": []}})
+    path = write(root, ~s({"schema_version": 1, "repositories": [#{entry}]}))
+    assert {:error, "a/b: flow: branches must" <> _} = Config.load(path)
+
+    # The setup does not write a flow that nobody chose.
+    refute Config.encode(%{Config.empty() | "repositories" => [%{"repository" => "a/b"}]}) =~
+             "flow"
+  end
+
   test "a status must have a meaning that Koba knows", %{tmp_dir: root} do
     path = write(root, ~s({"schema_version": 1, "linear": {"statuses": {"Soon": "Perhaps"}}}))
 

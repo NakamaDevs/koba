@@ -6,7 +6,9 @@ defmodule Koba.Cleanup do
   """
 
   alias Koba.Cleanup.{Disk, Read}
-  alias Koba.{Board, Repo, Trackers, Workspace}
+  alias Koba.{Board, Flow, Pulls, Repo, Trackers, Workspace}
+
+  alias Koba.Workspace.Local
 
   @topic "cleanup"
   @id 1
@@ -68,8 +70,11 @@ defmodule Koba.Cleanup do
   def verdict(items) do
     in_use = if Enum.any?(items, &(&1["in_use"] == true)), do: ["a program runs in it"], else: []
 
+    bases = items |> Enum.flat_map(&(&1["bases"] || [])) |> Enum.uniq()
+    bases = if bases == [], do: "main", else: Enum.join(bases, " or ")
+
     reasons =
-      count(items, "commits", "commit not in main", "commits not in main") ++
+      count(items, "commits", "commit not in #{bases}", "commits not in #{bases}") ++
         count(items, "changes", "changed file", "changed files") ++
         if(Enum.any?(items, &(is_nil(&1["commits"]) or is_nil(&1["changes"]))),
           do: ["Git gave no answer"],
@@ -107,12 +112,16 @@ defmodule Koba.Cleanup do
     repositories = Workspace.sources()
 
     used = Disk.used_folders()
-    teams = Workspace.config()["linear"]["teams"]
+    config = Workspace.config()
+    teams = config["linear"]["teams"]
+    merged = Pulls.merged()
 
     items =
       for repository <- repositories,
           directory = Workspace.clone(repository),
-          item <- Disk.items(directory, used, teams),
+          stages = Flow.stages(config, repository, Local.default(directory)),
+          pulls = safe(merged[String.downcase(repository)]),
+          item <- Disk.items(directory, used, teams, stages, pulls),
           do: Map.put(item, "repository", repository)
 
     %{
@@ -120,6 +129,8 @@ defmodule Koba.Cleanup do
       shared: Disk.shared(Application.fetch_env!(:koba, :shared_caches), repositories)
     }
   end
+
+  defp safe(pulls), do: Enum.filter(pulls || [], &Flow.safe?(&1["place"]))
 
   defp closed do
     with {:ok, github} <- closed_github(),

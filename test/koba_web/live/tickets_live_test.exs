@@ -108,7 +108,7 @@ defmodule KobaWeb.TicketsLiveTest do
     :ok =
       Koba.Workspace.observe(
         fn ->
-          %{repositories: [], tickets: %{"example/repo" => %{"work" => work, "on_main" => []}}}
+          %{repositories: [], tickets: %{"example/repo" => %{"work" => work, "named" => %{}}}}
         end,
         fn ->
           {:ok, []}
@@ -134,7 +134,10 @@ defmodule KobaWeb.TicketsLiveTest do
     :ok =
       Koba.Workspace.observe(
         fn ->
-          %{repositories: [], tickets: %{"example/repo" => %{"work" => work, "on_main" => [1]}}}
+          %{
+            repositories: [],
+            tickets: %{"example/repo" => %{"work" => work, "named" => %{"1" => "main"}}}
+          }
         end,
         fn -> {:ok, []} end
       )
@@ -157,7 +160,7 @@ defmodule KobaWeb.TicketsLiveTest do
     :ok =
       Koba.Workspace.observe(
         fn ->
-          %{repositories: [], tickets: %{"example/repo" => %{"work" => work, "on_main" => []}}}
+          %{repositories: [], tickets: %{"example/repo" => %{"work" => work, "named" => %{}}}}
         end,
         fn -> {:ok, []} end
       )

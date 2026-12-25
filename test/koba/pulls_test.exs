@@ -124,4 +124,12 @@ defmodule Koba.PullsTest do
     assert log =~ "example/app"
     assert [%{number: 1}] = of("APP-1", "example/app")
   end
+
+  test "K11 a clone without the branches of the server uses the names" do
+    tickets = %{"example/app" => %{"flow" => [], "merged" => %{}}}
+    Koba.Workspace.observe(fn -> %{repositories: [], tickets: tickets} end, fn -> {:ok, []} end)
+    merged = %{"merged_at" => ago(0), "branch" => "app-1", "merge_commit" => "a", "head" => "b"}
+    observe(%{"example/app" => [pull("example/app", 1, merged)]})
+    assert [%{place: %{kind: :main, name: "main"}}] = of("APP-1", "example/app")
+  end
 end

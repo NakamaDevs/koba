@@ -13,6 +13,7 @@ removes nothing. The clean-up comes later, in its own issue.
 1. **"Safe to clean" needs proof.** Git must answer each question: no commit that
    is missing in main, no changed file, and no program that runs in the folder.
    When Git or the system does not answer, the result is "check first".
+   A merged pull request can also have the commits (K11).
 2. **One bad part decides for the ticket.** The detail shows each part.
 3. **Build output is measured apart**, because a build can make it again.
 4. **Shared caches have their own card.** More than one worktree uses them, so

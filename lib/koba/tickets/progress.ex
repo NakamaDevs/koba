@@ -3,8 +3,11 @@ defmodule Koba.Tickets.Progress do
   The step of a ticket, from 1 (backlog) to 20 (published and reported).
 
   The board status gives the step when it names one. For the other statuses, the
-  work in Git gives it. See `docs/specs/k4-steps.md`.
+  local work gives it, and then the stage of the merged work. See
+  `docs/specs/k4-steps.md` and `docs/specs/k11-flow.md`.
   """
+
+  alias Koba.Flow
 
   @names [
     "Backlog",
@@ -68,36 +71,50 @@ defmodule Koba.Tickets.Progress do
   @doc "The board statuses that Koba knows."
   def statuses, do: @statuses
 
-  @doc "`work` is the local work of the ticket, from `Koba.Workspace.Local.ticket_work/1`."
-  def at(status, _work, _on_main?) when is_map_key(@by_status, status),
+  @doc """
+  `work` is the local work of the ticket, from `Koba.Workspace.Local.ticket_work/4`.
+  `place` is how far its merged work is, from `Koba.Flow`, or nil.
+  """
+  def at(status, _work, _place) when is_map_key(@by_status, status),
     do: step(@by_status[status], "The board status is #{status}.")
 
-  def at("Todo", work, _on_main?),
+  def at("Todo", work, _place),
     do: from_work(work) || step(1, "The board status is Todo, and there is no local work.")
 
-  def at(nil, work, on_main?) do
-    from_work(work) || on_main(on_main?) ||
+  def at(nil, work, place) do
+    from_work(work) || merged(place) ||
       step(1, "The ticket has no board status, and Git shows no work for it.")
   end
 
-  def at(status, work, on_main?) when status in @no_step do
-    from_work(work) || on_main(on_main?) ||
+  def at(status, work, place) when status in @no_step do
+    from_work(work) || merged(place) ||
       step(6, "The board status is #{status}, and Git shows no commit yet.")
   end
 
-  def at(_status, _work, _on_main?), do: nil
+  def at(_status, _work, _place), do: nil
 
-  defp on_main(false), do: nil
+  defp merged(nil), do: nil
 
-  defp on_main(true),
-    do: step(13, "A commit in main names this ticket, and no local work is left.")
+  defp merged(place) do
+    what =
+      case place.from do
+        :pulls -> "The merged work is #{Flow.text(place)}"
+        :commits -> "A commit that names this ticket is #{Flow.text(place)}"
+      end
+
+    case place.kind do
+      :production -> step(19, "#{what}, and no local work is left.")
+      :main -> step(13, "#{what}, and no local work is left.")
+      _ -> step(12, "#{what}, and not on the main branch yet.")
+    end
+  end
 
   defp from_work(work) do
     commits = work |> Enum.map(& &1["commits"]) |> Enum.sum()
     changes = work |> Enum.map(& &1["changes"]) |> Enum.sum()
 
     cond do
-      commits > 0 -> step(8, "Local branches have #{count(commits, "commit")} not in main.")
+      commits > 0 -> step(8, "Local branches have #{count(commits, "commit")} not merged yet.")
       changes > 0 -> step(7, "A worktree has #{count(changes, "changed file")}.")
       true -> nil
     end

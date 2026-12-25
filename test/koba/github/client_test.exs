@@ -172,6 +172,9 @@ defmodule Koba.GitHub.ClientTest do
             baseRefName: "main",
             updatedAt: updated,
             mergedAt: updated,
+            headRefOid: "abc",
+            isCrossRepository: false,
+            mergeCommit: %{oid: "def"},
             closingIssuesReferences: %{
               nodes: [%{number: 7, repository: %{nameWithOwner: "example/repo"}}]
             }
@@ -182,6 +185,7 @@ defmodule Koba.GitHub.ClientTest do
 
       open = %{
         mergedAt: nil,
+        mergeCommit: nil,
         mergeable: "CONFLICTING",
         reviewDecision: "CHANGES_REQUESTED",
         commits: %{nodes: [%{commit: %{statusCheckRollup: %{state: "FAILURE"}}}]}
@@ -207,6 +211,8 @@ defmodule Koba.GitHub.ClientTest do
     assert %{"number" => 1, "conflict" => true, "checks" => "FAILURE", "merged_at" => nil} = open
     assert %{"review" => "CHANGES_REQUESTED", "closes" => ["example/repo#7"]} = open
     assert %{"number" => 2, "conflict" => false, "checks" => nil} = merged
+    assert %{"head" => "abc", "merge_commit" => "def", "fork" => false} = merged
+    assert open["merge_commit"] == nil
   end
 
   test "K5-AC1 reads the closed tickets" do

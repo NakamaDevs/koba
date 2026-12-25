@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25
+
+### Added
+
+- `flow` in `koba.json` names the branches in order, and the pattern of a production
+  tag. Koba shows how far the merged work of each ticket is: on an integration
+  branch, on a development branch, on main, or in production. It follows squash merges.
+
+### Changed
+
+- The steps use the stage of the merged work: 12 before main, 13 on main, and 19 in
+  production.
+- A commit that a merged pull request has is no longer "not merged", and its branch
+  can be "safe to clean" after a squash merge.
+
 ## [0.6.0] - 2026-12-24
 
 ### Added

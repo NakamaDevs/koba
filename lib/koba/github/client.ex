@@ -75,6 +75,7 @@ defmodule Koba.GitHub.Client do
         pageInfo { hasNextPage endCursor }
         nodes {
           number title url isDraft headRefName baseRefName updatedAt mergedAt
+          headRefOid isCrossRepository mergeCommit { oid }
           closingIssuesReferences(first: 10) { nodes { number repository { nameWithOwner } } }
           mergeable @include(if: $open)
           reviewDecision @include(if: $open)
@@ -175,6 +176,9 @@ defmodule Koba.GitHub.Client do
       "draft" => node["isDraft"],
       "branch" => node["headRefName"],
       "base" => node["baseRefName"],
+      "head" => node["headRefOid"],
+      "fork" => node["isCrossRepository"],
+      "merge_commit" => node["mergeCommit"]["oid"],
       "updated_at" => node["updatedAt"],
       "merged_at" => node["mergedAt"],
       "conflict" => node["mergeable"] == "CONFLICTING",

@@ -15,8 +15,7 @@ defmodule Koba.Board do
 
     shown =
       for read <- all, selected?(read.name, only) do
-        tickets = Workspace.with_progress(read.name, read.tickets, local)
-        %{read | tickets: with_pulls(tickets, index)}
+        %{read | tickets: Workspace.with_progress(read.name, read.tickets, local, index)}
       end
 
     tickets = Enum.flat_map(shown, & &1.tickets)
@@ -36,13 +35,10 @@ defmodule Koba.Board do
 
   def ticket(repository, number) do
     with {:ok, ticket} <- Koba.Tickets.Store.fetch(repository, number) do
-      [ticket] = repository |> Workspace.with_progress([ticket]) |> with_pulls(Pulls.index())
+      [ticket] = Workspace.with_progress(repository, [ticket])
       {:ok, ticket}
     end
   end
-
-  defp with_pulls(tickets, index),
-    do: Enum.map(tickets, &Map.put(&1, :pulls, Pulls.of(&1, &1.repository, index)))
 
   def selected?(_name, []), do: true
   def selected?(nil, _only), do: false
@@ -59,7 +55,7 @@ defmodule Koba.Board do
   @doc "Nothing shows that somebody started this ticket."
   def idle?(ticket), do: match?(%{number: 1}, ticket.step)
 
-  @doc "Work on this computer that is not in main."
+  @doc "Work on this computer that no stage has."
   def in_work?(ticket), do: Enum.any?(ticket.work, &(&1["commits"] + &1["changes"] > 0))
 
   defp summary(repository) do
