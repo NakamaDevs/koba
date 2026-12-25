@@ -59,6 +59,8 @@ a repository has one stage, its default branch, and works as before.
   longer on dev".
 - Pull requests go back 90 days (K10). For older work, only commits that name the
   ticket count.
+- A pull request can show an earlier stage than the real one, when its work went on
+  from a branch with a different name and a squash merge.
 - Koba does not read steps from a file of another tool. Git and GitHub have what the
   stages need.
 

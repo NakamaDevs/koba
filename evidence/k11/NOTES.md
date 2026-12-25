@@ -14,7 +14,11 @@
 
 ## 0.7.0 with a real flow of integration, development, main, and production tags
 
-- 2,202 merged pull requests were compared with Git. 60 were wrong: a force-update had
+- 2,202 merged pull requests were compared with Git. 61 were wrong: a force-update had
   removed their work from the branch. 22 local branches were "safe to clean" because of
   this, and they were not safe.
 - 0.7.1 corrects this. Git must show each part of the way before a branch is "safe".
+- The same check with 0.7.1: 0 wrong. 1,959 are the same as Git, 195 are further and
+  correct (squash merges), 36 are newer than the clone, and 12 are behind.
+- All 80 items that are "safe to clean" only because of the flow were checked: 0 wrong.
+- Pages there: Tickets 0.27 s, one ticket 0.08 s, Home 0.10 s.

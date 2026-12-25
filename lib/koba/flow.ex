@@ -132,5 +132,5 @@ defmodule Koba.Flow do
 
   def text(%{kind: :production}), do: "in production"
   def text(%{kind: :gone, name: name}), do: "no longer on #{name}"
-  def text(%{name: name}), do: "on #{name}"
+  def text(%{name: name}), do: if(name =~ "*", do: "on a branch #{name}", else: "on #{name}")
 end

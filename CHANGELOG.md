@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-25
+
+### Fixed
+
+- A stage from a pattern reads "on a branch integration/*", not as the name of a branch.
+
 ## [0.7.1] - 2026-12-25
 
 ### Fixed

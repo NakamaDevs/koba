@@ -113,6 +113,12 @@ defmodule Koba.FlowTest do
     assert Flow.slowest([]) == nil
   end
 
+  test "a pattern does not look like the name of a branch" do
+    git = %{"merged" => %{"sha1" => "integration/*"}}
+    [{1, place}] = Flow.places([pull(1, "a", "b", "10")], stages(), git)
+    assert Flow.text(place) == "on a branch integration/*"
+  end
+
   test "K11-AC8 a force-update of the target branch removes the work from it" do
     first = pull(1, "feature/app-7", "integration/app-1", "10")
     dev = pull(2, "integration/app-1", "dev", "11")
