@@ -1,6 +1,8 @@
 # K1: Show the real state of each ticket
 
-Release: `v0.1.0`. State: in progress.
+Issue: #15. Release: `v0.1.0`. State: built. Later specs changed three parts: Koba reads
+more than one repository (K6), it reads Linear (K7), and it also looks at pull requests
+(K10).
 
 ## Goal
 
@@ -16,7 +18,8 @@ One list, "Waiting for you", shows each action that a person must do.
 - Show the result on a local web page.
 
 Not in scope: a write to the tracker, a model call, a coding agent run, and
-sign-in. The page listens on loopback only.
+sign-in. The page listens on loopback only. The README says how to share it on a private
+network (#20).
 
 ## Decisions
 
@@ -24,7 +27,7 @@ sign-in. The page listens on loopback only.
    evidence. A model can improve this in 0.2.
 2. **`unknown` is a valid answer.** Koba does not guess.
 3. **The start date is the date of the evidence**, not the date of the read.
-4. **The first repository is `NakamaDevs/atode`**, read only (owner,
+4. **The first repository was `NakamaDevs/atode`**, read only (owner,
    2026-12-24).
 5. **Tests use synthetic issues.** Real issue text stays out of this
    repository.

@@ -1,6 +1,6 @@
 # K4: Show how near a ticket is to its end
 
-State: built. The owner asked for this on 2026-12-24.
+Issue: #2. Release: `v0.1.0`. State: built. The owner asked for this on 2026-12-24.
 
 ## Goal
 

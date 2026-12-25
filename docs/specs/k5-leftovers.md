@@ -1,12 +1,12 @@
 # K5: Show what finished tickets left on this computer
 
-State: built. The owner asked for this on 2026-12-24.
+Issue: #4. Release: `v0.2.0`. State: built. The owner asked for this on 2026-12-24.
 
 ## Goal
 
 A section at the bottom of the ticket list shows the closed tickets that still
 have worktrees or branches here, and says which ones are safe to clean. Koba
-removes nothing. The clean-up comes later, in its own issue.
+removes nothing. The clean-up comes later (#5).
 
 ## Decisions
 

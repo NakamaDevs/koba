@@ -1,6 +1,7 @@
 # K11: Follow work from an integration branch to production
 
-State: built. The owner asked for this on 2026-12-25 (#13).
+Issue: #13. Releases: `v0.7.0` to `v0.7.2`. State: built. The owner asked for this on
+2026-12-25.
 
 ## Goal
 

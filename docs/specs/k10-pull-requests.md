@@ -1,6 +1,6 @@
 # K10: Each ticket shows its pull requests
 
-State: built. The owner asked for this on 2026-12-24 (#14).
+Issue: #14. Release: `v0.6.0`. State: built. The owner asked for this on 2026-12-24.
 
 ## Goal
 

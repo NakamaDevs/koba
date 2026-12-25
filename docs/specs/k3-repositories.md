@@ -1,11 +1,11 @@
 # K3: Show each repository and the local work
 
-State: built. The owner asked for this on 2026-12-24.
+Issue: #1. Release: `v0.1.0`. State: built. The owner asked for this on 2026-12-24.
 
 ## Goal
 
 Koba shows each repository of the workspace, its activity, and its open issues.
-For each Atode ticket, Koba shows the work that is only on this computer.
+For each ticket, Koba shows the work that is only on this computer.
 
 ## Decisions
 
@@ -23,7 +23,7 @@ For each Atode ticket, Koba shows the work that is only on this computer.
    not count, because a fork would show the work of other people.
 6. **Koba changes nothing on disk.** It does not run `git fetch`. "Not in main"
    compares with the last `origin/main` that somebody fetched.
-7. **Issues are GitHub issues.** Koba does not read Linear yet.
+7. **The counts are GitHub issues.** The Tickets page also has Linear issues (K7).
 8. **Lucide is the icon set**, because shadcn uses it. An icon always has a text.
 9. **Each state has its own color.** This is the one exception to the rule in K2
    about theme variables.

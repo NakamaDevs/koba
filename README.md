@@ -96,8 +96,12 @@ mise run git-hooks:install   # run it before each push
 - [K5: show what finished tickets left on this computer](docs/specs/k5-leftovers.md)
 - [K6: show every repository, not only one](docs/specs/k6-many-repositories.md)
 - [K7: one file describes the workspace](docs/specs/k7-workspace-file.md)
+- [K8: read only the tickets that matter now](docs/specs/k8-active-tickets.md)
+- [K9: read tickets with a token that has no board access](docs/specs/k9-token-without-boards.md)
 - [K10: show the pull requests of each ticket](docs/specs/k10-pull-requests.md)
 - [K11: follow work to production](docs/specs/k11-flow.md)
+- [All specs, with their issues and releases](docs/specs/README.md)
+- [The project board](docs/project-board.md)
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.
 - `lib/koba/tickets/ticket_agent.ex` is one durable Jido agent for each issue.
 

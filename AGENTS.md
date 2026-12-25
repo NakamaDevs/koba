@@ -6,6 +6,8 @@ Koba uses the delivery model of [Atode](https://github.com/NakamaDevs/atode).
   data, or credentials in code, tests, evidence, issues, or commits.
 - Track work in GitHub issues, not Linear. Put `Refs #1` or `Fixes #1` in the
   commit body.
+- Keep the [project board](docs/project-board.md) current: the status, the assignee,
+  the milestone, and the release.
 - Commit and push to `main`. No pull requests, and no CI on each push.
 - `mise run verify` is the gate. The `pre-push` hook runs it. Install the hook
   with `mise run git-hooks:install`.

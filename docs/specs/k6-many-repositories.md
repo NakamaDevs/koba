@@ -1,6 +1,6 @@
 # K6: Show every repository, not only one
 
-State: built. The owner asked for this on 2026-12-24.
+Issue: #6. Release: `v0.3.0`. State: built. The owner asked for this on 2026-12-24.
 
 ## Goal
 
@@ -12,13 +12,15 @@ for a selection.
 
 1. **No list to maintain.** Koba reads the tickets of each repository of the
    configured GitHub owners that has open issues and is not archived.
-2. **Three pages, in this order:** Home, Repositories, Tickets.
+2. **The first three pages, in this order:** Home, Repositories, Tickets. Map came
+   with K7.
 3. **The filter is in the address** (`/tickets?repos=owner/one,owner/two`), so a
    selection can be a bookmark. A saved name for it comes later (issue 9).
 4. **A repository has two targets,** each with an icon: its tickets in Koba, and
    GitHub. The name opens Koba. A right-click on the name shows both.
 5. **A repository that uses Linear says so.** Koba finds this in
-   `.nakama/repository.toml`. It cannot read those tickets yet (issue 7).
+   `.nakama/repository.toml`. Since K7, Koba reads those tickets when `koba.json` names
+   the project.
 6. **A ticket with no board status gets its step from Git.** Its state is still
    "unknown", because a board can have other names (issue 8).
 7. **Koba compares with the default branch of the clone,** `origin/HEAD`, and
@@ -58,7 +60,7 @@ Scenario: K6-AC4 Tell two tickets with the same number apart
 
 ```gherkin
 Scenario: K6-AC5 Say why a repository has no tickets
-  Given a repository uses Linear
+  Given a repository uses Linear, and koba.json does not name its project
   When I open its tickets
-  Then I see that Koba cannot read Linear yet, and the Linear project
+  Then I see that its tickets are in Linear, and the Linear project
 ```

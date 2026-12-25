@@ -1,6 +1,6 @@
 # K2: Use shadcn components for the interface
 
-State: built, not released. The owner asked for this on 2026-12-24.
+Issue: #16. Release: `v0.1.0`. State: built. The owner asked for this on 2026-12-24.
 
 ## Goal
 
@@ -16,7 +16,7 @@ Koba uses shadcn components for almost every part of its interface.
 3. **The theme is the shadcn `neutral` theme.** `assets/css/theme.css` holds
    its variables. Use the variables, not fixed colors.
 4. **daisyUI is removed.** Two component systems must not mix.
-5. **Heroicons stay.** SaladUI uses them.
+5. **Heroicons stay** for SaladUI, which uses them. Koba uses Lucide (K3).
 6. **The stylesheet build is a check.** In 0.1 the Tailwind binary stopped, the
    page had no styles, and no check failed.
 

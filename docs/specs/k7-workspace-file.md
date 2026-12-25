@@ -1,6 +1,6 @@
 # K7: One file describes the workspace
 
-State: built. The owner asked for this on 2026-12-24.
+Issues: #7, #10. Release: `v0.4.0`. State: built. The owner asked for this on 2026-12-24.
 
 ## Goal
 
@@ -114,35 +114,13 @@ Scenario: K7-AC6 No Linear key
   Then its GitHub issues still load, and the page says that the key is missing
 ```
 
-```gherkin
-Scenario: K8-AC1 A workspace with thousands of tickets
-  Given the file has "tickets": "active"
-  When Koba reads Linear
-  Then it reads the current cycle and the started tickets only
-```
+The criteria of [K8](k8-active-tickets.md) and [K9](k9-token-without-boards.md) were here
+before.
 
-```gherkin
-Scenario: K8-AC2 A branch whose project is not in the file
-  Given a branch has the name "fix/app-9-example" and the project of APP-9 is not in the file
-  When Koba reads the repository of this branch
-  Then APP-9 is there, with its local work
-```
+## Proof
 
-```gherkin
-Scenario: K8-AC3 Folders of another workspace
-  Given "skip_folders" has "archive"
-  Then no repository below "archive" is on a page
-```
-
-```gherkin
-Scenario: K9-AC1 A GitHub token without access to project boards
-  Given the token has no "read:project" scope
-  When Koba reads a repository
-  Then the tickets load without a board status, and the log says why
-```
-
-```gherkin
-Scenario: K9-AC2 A completed Linear project with open issues
-  When setup reads the projects of the Linear workspace
-  Then this project is in the result
-```
+| Criterion | Level |
+|---|---|
+| AC1, AC4, AC5, AC6 | Unit and LiveView test, and a run in a real browser |
+| AC2 | Integration with real Git repositories in a temporary folder |
+| AC3 | Unit, and a second setup of a real workspace after corrections by hand |

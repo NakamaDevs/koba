@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Specs for K8 and K9, an index of all specs, and a page about the project board. The
+  older specs now say what later releases changed.
+
 ## [0.7.2] - 2026-12-25
 
 ### Fixed
