@@ -118,6 +118,10 @@ A repository can add to the instructions of an agent with files such as `.koba/s
 part of it with `apps/web/.koba/steps/07.md`. A ticket names its parts in a line
 `Parts: apps/web`. See [the rules](docs/specs/k19-instruction-files.md).
 
+"Plan new work" writes its drafts with the rules of `.koba/spec.md` and `.koba/plan.md`, and of the
+same files in a part. You can correct the parts of a draft before you add it. See
+[the rules](docs/specs/k24-planner-rules.md).
+
 When the default place on the Agents page is Rex, each plan and each report of a review also runs in
 a Rex session of this computer, where you can watch it. See
 [the rules](docs/specs/k20-models-in-rex.md).
@@ -163,6 +167,7 @@ mise run git-hooks:install   # run it before each push
 - [K20: plans and reports in a Rex session](docs/specs/k20-models-in-rex.md)
 - [K21: the question of an agent](docs/specs/k21-questions.md)
 - [K22: detect and correct the configuration of each repository](docs/specs/k22-repository-setup.md)
+- [K24: the planner uses the spec and plan files of a repository](docs/specs/k24-planner-rules.md)
 - [All specs, with their issues and releases](docs/specs/README.md)
 - [The project board](docs/project-board.md)
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.

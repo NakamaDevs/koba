@@ -35,7 +35,8 @@ the ticket. The Steps page shows where each rule comes from.
 
 ## Limits
 
-- `spec.md` and `plan.md` are for agents that read them. The planner does not use them yet (#30).
+- `spec.md` and `plan.md` are for agents that read them, and for the planner since
+  [K24](k24-planner-rules.md).
 - The page does not write a file and makes no commit.
 - Koba ignores a symbolic link, an empty file, another name in `.koba`, and each `.koba` in
   `deps`, `node_modules`, and `.worktrees`.

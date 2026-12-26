@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-26
+
+### Added
+
+- The planner writes its drafts with the rules of `.koba/spec.md` and `.koba/plan.md` of a repository,
+  and of the same files in a part. The Steps page shows these files.
+- A draft shows the parts of the repository that it changes. You can correct them, write the drafts
+  again for them, and the ticket names them in the line `Parts:`.
+
 ## [0.18.2] - 2026-12-26
 
 ### Changed

@@ -17,7 +17,8 @@ a plan. I correct them, and then they are tickets that are ready to start.
    session since [K20](k20-models-in-rex.md).
 3. **An item is a draft in Koba** until I press a button. It has a title, a spec with criteria that a
    test can check, and a plan with small steps. I can change each text, leave an item out, or ask
-   for a change of all drafts in words.
+   for a change of all drafts in words. Since [K24](k24-planner-rules.md), the planner uses the
+   spec and plan files of the repository, and a draft shows its parts.
 4. **A ticket goes to the tracker of the repository**, a Linear project or GitHub issues. When there
    is more than one, I select it. I add an item to Backlog, or directly to Todo, and I can
    move it from Backlog to Todo later.
