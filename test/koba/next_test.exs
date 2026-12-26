@@ -53,6 +53,14 @@ defmodule Koba.NextTest do
              {:fix, 9}
   end
 
+  test "a program gives its step to Claude, and the next step follows" do
+    over = {8, "handed_over", "program"}
+    assert next([over]) == {:claude, 8}
+    assert next([over, {8, "done"}]) == {:start, 9}
+    assert next([over, {8, "failed"}]) == {:start, 8}
+    assert next([over], needed_steps: [8]) == {:wait, :questions}
+  end
+
   test "a Claude step that failed starts one more time" do
     assert next([{7, "failed"}]) == {:start, 7}
     assert {:ask, :failure, 7, _} = next([{7, "failed"}, {7, "failed"}])

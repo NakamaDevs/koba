@@ -17,7 +17,7 @@ defmodule Koba.Work.Attempt do
 
     # "starting", "working", "waits" for another person, "done", "nothing_to_do", "changes_needed",
     # "failed", "returned" when the evidence is not complete, "base" when the branch needs the
-    # newest base, "not_needed", or "stopped"
+    # newest base, "handed_over" when Claude must do the step of a program, "not_needed", or "stopped"
     field :state, :string, default: "starting"
     field :window, :string
     field :block, :string

@@ -4,6 +4,7 @@
 #   perl event.pl step 7 …   the step that the agent works on
 #   perl event.pl ask FILE   questions for the owner, as docs/specs/k21-questions.md says
 #   perl event.pl handoff FILE  the result of a step, as docs/specs/k23-steps-to-the-end.md says
+#   perl event.pl program FILE  the result of program.pl
 #   perl event.pl note|failed TEXT
 use strict;
 use warnings;
@@ -15,6 +16,7 @@ use B ();
 my ($kind, @words) = @ARGV;
 my %line = (at => time);
 my $answer;
+my $wrong = 0;
 
 if ($kind) {
     %line = (%line, event => $kind);
@@ -32,6 +34,10 @@ if ($kind) {
     if ($kind eq 'handoff') {
         $line{handoff} = handoff(@words);
         $line{text} = $line{handoff}{summary};
+    }
+    if ($kind eq 'program') {
+        $line{result} = program(@words);
+        $line{text} = $line{result}{handoff}{summary};
     }
 }
 else {
@@ -92,6 +98,7 @@ if (open(my $koba, '<', dirname($0) . '/koba')) {
     print $socket "POST /hooks/agents/$id HTTP/1.1\r\nHost: 127.0.0.1\r\n"
         . "Content-Length: 0\r\nConnection: close\r\n\r\n" if $socket;
 }
+exit $wrong;
 
 sub utf8 { my $text = shift; utf8::decode($text); return $text }
 
@@ -268,6 +275,26 @@ sub handoff {
     die join('', map { "$_\n" } @errors,
         'Koba got no handoff. Correct the file, and call handoff again.') if @errors;
     return $data;
+}
+
+# A program cannot correct its handoff, so a wrong one makes the step fail.
+sub program {
+    my ($path) = @_;
+    die "Usage: program FILE\n" unless defined $path && @_ == 1;
+    open(my $in, '<:raw', $path) or die "Koba cannot read $path\n";
+    my $result = JSON::PP->new->utf8->decode(do { local $/; <$in> });
+    my $data = $result->{handoff};
+    my @errors = ref $data ne 'HASH' ? 'the file is not an object'
+        : length JSON::PP->new->utf8->encode($data) > 6000 ? 'the file has more than 6,000 bytes'
+        : handoff_errors($data, $result->{step} // 0);
+    if (@errors) {
+        my $text = "The handoff of the program is wrong: $errors[0]";
+        $result->{status} ||= 1;
+        $result->{handoff} = { result => 'failed', summary => $text };
+        print "$text\n";
+        $wrong = 1;
+    }
+    return $result;
 }
 
 sub handoff_errors {

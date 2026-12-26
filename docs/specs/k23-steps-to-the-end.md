@@ -135,6 +135,34 @@ The owner saw these two defects in a real run.
     cannot leave out the version files of a release. The digest also stays the same on a new base.
 33. **The agent saves its handoff with the program that also takes its questions,** `event.pl`, and
     not with a second one. The check of a question is then in one place.
+34. **Claude Code does not change the name of a tab.** It writes a title to the terminal by itself.
+    Koba starts each Claude step with `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`, which turns this off.
+35. **One program runs all others:** `priv/work/program.pl`. It has the programs of Koba for steps 1,
+    6, 8, 9, 13, 14, and 20, with the names `koba:ticket`, `koba:base`, `koba:commit`, `koba:checks`,
+    `koba:main`, `koba:tests`, and `koba:report`. It is in Perl and not in shell, because it writes
+    JSON. A repository can name one of them too. It cannot start `koba:push-main`,
+    `koba:pull-request`, or `koba:release`, because these need `gate.pl`.
+36. **A program gets its files in the environment,** and not as an argument, because
+    `mise run verify FILE` would give the file to the task. `KOBA_INPUT` is the input,
+    `KOBA_HANDOFF` is its own handoff, and `KOBA_REPORT` is a longer text for the owner. The next
+    program starts only after status 0.
+37. **The status of a program decides,** and not its handoff. 0 is done. 10 waits for another person
+    or a check. 12 needs the newest base. 20 gives the step to Claude: the attempt is "handed over",
+    and Claude does this step without a new start of the program. Each other status is a failure,
+    and starts a correction. A program with a wrong handoff also failed.
+38. **Step 6 uses a rebase, or a merge when the server has the branch.** After a rebase, only a force
+    push could update this branch, and Koba never uses one. Changes without a commit stay. After a
+    conflict, the branch is as before, and Claude corrects it.
+39. **Step 8 makes one commit for each round.** The type comes from the name of the branch, and the
+    text from the summary of step 11 or 7. It says `Refs`, because `Fixes` would close the ticket
+    before the release.
+40. **Step 9 runs all checks, also after a failure,** so that one correction gets all failures. Only a
+    failure of `checks:setup` stops it.
+41. **Step 14 looks 6 times for tests before it says that the server has none,** when the commit has a
+    workflow of GitHub. A server needs some time to show them. An error of GitHub is a failure, and
+    not "no tests". When there are none, the checks run in a clone in the folder of the attempt, and
+    Koba removes it after them.
+42. **Two titles are almost the same when they share 4 of 5 words.**
 
 ## Not included
 

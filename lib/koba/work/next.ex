@@ -15,6 +15,7 @@ defmodule Koba.Work.Next do
 
   @type decision ::
           {:start, 1..20}
+          | {:claude, 1..20}
           | {:fix, 1..20}
           | {:ask, atom(), 1..20, String.t()}
           | {:wait, :agent | :questions | :person | :stopped}
@@ -65,6 +66,10 @@ defmodule Koba.Work.Next do
 
         last.state == "returned" ->
           after_return(last, counted)
+
+        # The program found work that only Claude can do.
+        last.state == "handed_over" ->
+          {:claude, last.step}
 
         last.state == "failed" ->
           after_failure(last, counted)
@@ -144,13 +149,13 @@ defmodule Koba.Work.Next do
     end
   end
 
-  defp limit({kind, step}, count) when kind in [:start, :fix] and count >= @attempts,
+  defp limit({kind, step}, count) when kind in [:start, :claude, :fix] and count >= @attempts,
     do: {:ask, :limit, step, "Koba started #{count} attempts for this ticket."}
 
   defp limit(decision, _count), do: decision
 
   # A question stops only the first step that needs its answer.
-  defp questions({kind, step} = decision, needed) when kind in [:start, :fix],
+  defp questions({kind, step} = decision, needed) when kind in [:start, :claude, :fix],
     do: if(Enum.any?(needed, &(&1 <= step)), do: {:wait, :questions}, else: decision)
 
   defp questions(decision, _needed), do: decision
