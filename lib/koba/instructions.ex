@@ -47,6 +47,14 @@ defmodule Koba.Instructions do
   @doc "The children with these names. A name comes from a ticket, so it can be wrong."
   def parts(children, names), do: Enum.filter(children, &(&1.name in names))
 
+  @doc "The files for a spec and for a plan: first of the parent, and then of each child."
+  def rules(%{parent: parent, children: children}) do
+    for part <- List.wrap(parent) ++ children,
+        kind <- [:spec, :plan],
+        file = part[kind],
+        do: %{part: part.name, kind: kind, path: file.path, text: file.text}
+  end
+
   @doc "The path of the file for a step, in the repository or in a part."
   def path(number), do: ".koba/steps/#{number |> to_string() |> String.pad_leading(2, "0")}.md"
 

@@ -44,16 +44,17 @@ defmodule KobaWeb.StepsLive do
   end
 
   defp load(%{assigns: %{repository: ""}} = socket),
-    do: assign(socket, steps: Steps.list(), error: nil, note: nil)
+    do: assign(socket, steps: Steps.list(), rules: nil, error: nil, note: nil)
 
   defp load(%{assigns: %{repository: repository}} = socket) do
     case Instructions.read(repository) do
-      {:ok, %{parent: parent, children: children, note: note}} ->
+      {:ok, %{parent: parent, children: children, note: note} = instructions} ->
         steps = Steps.list(repository, List.wrap(parent) ++ children)
-        assign(socket, steps: steps, error: nil, note: note)
+        rules = if note, do: nil, else: Instructions.rules(instructions)
+        assign(socket, steps: steps, rules: rules, error: nil, note: note)
 
       {:error, message} ->
-        assign(socket, steps: Steps.list(repository), error: message, note: nil)
+        assign(socket, steps: Steps.list(repository), rules: nil, error: message, note: nil)
     end
   end
 
@@ -99,11 +100,34 @@ defmodule KobaWeb.StepsLive do
         role="alert"
         class="rounded-md border border-destructive/50 p-3 text-sm text-destructive"
       >
-        {@error} No agent starts in this repository before this is correct. The files are not on this page now.
+        {@error} No agent and no plan starts in this repository before this is correct. The files are not on this page now.
       </p>
       <p :if={@note} id="steps-note" class="text-sm text-muted-foreground">
         {@note}, so this page cannot show its files.
       </p>
+
+      <.card :if={@rules} id="planner-rules">
+        <.card_header>
+          <.card_title class="text-lg">Rules for a spec and a plan</.card_title>
+          <.card_description>
+            "Plan new work" uses <code>.koba/spec.md</code>
+            and <code>.koba/plan.md</code>
+            of the repository and of its parts. They add to the rules of Koba, and the later text wins.
+          </.card_description>
+        </.card_header>
+        <.card_content class="space-y-4">
+          <p :if={@rules == []} class="text-sm text-muted-foreground">
+            This repository has no such file.
+          </p>
+          <div :for={file <- @rules} data-file={file.path} class="border-l-2 pl-3 text-sm">
+            <code class="text-xs break-all">{file.path}</code>
+            <span :if={file.part != ""} class="text-xs text-muted-foreground">
+              only for {file.part}
+            </span>
+            <p class="break-words whitespace-pre-line text-muted-foreground">{file.text}</p>
+          </div>
+        </.card_content>
+      </.card>
 
       <.card>
         <.card_content class="divide-y p-6">

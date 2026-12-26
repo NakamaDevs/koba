@@ -13,6 +13,7 @@ defmodule KobaWeb.PlanComponents do
   attr :repositories, :list, required: true
   attr :plans, :list, required: true
   attr :targets, :map, required: true
+  attr :parts, :map, required: true, doc: "the names of the parts of each repository"
   attr :texts, :map, required: true
   attr :tickets, :list, required: true
   attr :work, :map, required: true
@@ -82,6 +83,7 @@ defmodule KobaWeb.PlanComponents do
           :for={plan <- @plans}
           plan={plan}
           targets={@targets[plan.repository] || []}
+          parts={@parts[plan.repository] || []}
           many?={length(@repositories) > 1}
           text={@texts[to_string(plan.id)] || ""}
           tickets={@tickets}
@@ -94,6 +96,7 @@ defmodule KobaWeb.PlanComponents do
 
   attr :plan, :map, required: true
   attr :targets, :list, required: true
+  attr :parts, :list, required: true
   attr :many?, :boolean, required: true
   attr :text, :string, required: true
   attr :tickets, :list, required: true
@@ -140,6 +143,7 @@ defmodule KobaWeb.PlanComponents do
         :for={item <- @plan.items}
         item={item}
         targets={@targets}
+        parts={@parts}
         ticket={ticket(item, @plan, @tickets)}
         busy?={@plan.state == "works"}
         work={@work}
@@ -173,12 +177,15 @@ defmodule KobaWeb.PlanComponents do
 
   attr :item, :map, required: true
   attr :targets, :list, required: true
+  attr :parts, :list, required: true
   attr :ticket, :map, required: true
   attr :busy?, :boolean, required: true
   attr :work, :map, required: true
 
   defp item(%{item: %{state: "draft"}} = assigns) do
-    assigns = assign(assigns, :select, @select)
+    # A part that does not exist now is here until the owner removes it.
+    parts = Enum.uniq(assigns.parts ++ assigns.item.parts)
+    assigns = assign(assigns, select: @select, parts: parts)
 
     ~H"""
     <form
@@ -228,6 +235,46 @@ defmodule KobaWeb.PlanComponents do
             </label>
           </div>
         </details>
+        <fieldset :if={@parts != []} data-parts class="space-y-2 text-sm">
+          <legend class="font-medium">Parts of the repository that it changes</legend>
+          <%!-- Without a selected part, the form still has the field. --%>
+          <input type="hidden" name="parts[]" value="" />
+          <div class="flex flex-wrap gap-x-4 gap-y-2">
+            <label :for={part <- @parts} class="flex min-w-0 items-center gap-2">
+              <input
+                type="checkbox"
+                name="parts[]"
+                value={part}
+                checked={part in @item.parts}
+                class="shrink-0"
+              />
+              <span class="min-w-0 break-all">{part}</span>
+            </label>
+          </div>
+        </fieldset>
+        <div
+          :if={@item.parts != @item.written_for}
+          data-other-parts
+          role="status"
+          class="space-y-2 rounded-md border border-amber-500/50 p-3 text-sm"
+        >
+          <p>
+            The text of this draft is for other parts: {written_for(@item)}. You can write the drafts
+            again, or add this draft as it is.
+          </p>
+          <.button
+            type="button"
+            size="sm"
+            variant="outline"
+            phx-click="plan-again"
+            phx-value-id={@item.plan_id}
+          >
+            Write the drafts again
+          </.button>
+          <p class="text-xs text-muted-foreground">
+            The model writes all drafts of this plan again. Each run costs money.
+          </p>
+        </div>
         <p :if={@item.error} data-item-error class="text-sm text-red-700 dark:text-red-400">
           {@item.error}
         </p>
@@ -308,6 +355,9 @@ defmodule KobaWeb.PlanComponents do
     </div>
     """
   end
+
+  defp written_for(%{written_for: []}), do: "none"
+  defp written_for(item), do: Enum.join(item.written_for, ", ")
 
   defp summary(plan) do
     cost =

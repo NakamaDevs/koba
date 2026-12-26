@@ -18,7 +18,7 @@ defmodule KobaWeb.TicketsLive do
       Planner.subscribe()
     end
 
-    {:ok, assign(socket, page_title: "Tickets", texts: %{})}
+    {:ok, assign(socket, page_title: "Tickets", texts: %{}, parts: %{})}
   end
 
   @impl true
@@ -58,14 +58,21 @@ defmodule KobaWeb.TicketsLive do
   def handle_event("plan-revise", %{"record" => id, "text" => text}, socket),
     do: {:noreply, sent(socket, id, Planner.revise(id, text))}
 
+  def handle_event("plan-again", %{"id" => id}, socket) do
+    case Planner.again(id) do
+      {:ok, _plan} -> {:noreply, socket}
+      {:error, message} -> {:noreply, put_flash(socket, :error, message)}
+    end
+  end
+
   # Koba keeps each change at once, so a new read of the page loses no text.
   def handle_event("plan-edit", %{"record" => id} = params, socket) do
-    Planner.edit(Planner.item(id), params)
+    edit(socket, id, params)
     {:noreply, socket}
   end
 
   def handle_event("plan-add", %{"record" => id, "status" => status} = params, socket) do
-    case Planner.edit(Planner.item(id), params) do
+    case edit(socket, id, params) do
       :ok ->
         later(fn -> Planner.create(Planner.item(id), params["target"], status) end)
         {:noreply, socket}
@@ -95,6 +102,12 @@ defmodule KobaWeb.TicketsLive do
     {:noreply, socket}
   end
 
+  defp edit(socket, id, params) do
+    item = Planner.item(id)
+    plan = Enum.find(socket.assigns.plans, &(&1.id == item.plan_id))
+    Planner.edit(item, params, (plan && socket.assigns.parts[plan.repository]) || [])
+  end
+
   # A tracker can be slow. The item shows the result, also when the page is closed.
   defp later(work), do: Task.Supervisor.start_child(Koba.Work.Programs, work)
 
@@ -105,7 +118,14 @@ defmodule KobaWeb.TicketsLive do
 
   defp plans(socket) do
     plans = Planner.plans(socket.assigns.only)
-    assign(socket, plans: plans, targets: KobaWeb.PlanComponents.targets(plans))
+
+    # Each key press comes here, so the page reads the files of a repository only one time.
+    parts =
+      for %{repository: name} <- plans, reduce: socket.assigns.parts do
+        parts -> Map.put_new_lazy(parts, name, fn -> Planner.parts(name) end)
+      end
+
+    assign(socket, plans: plans, parts: parts, targets: KobaWeb.PlanComponents.targets(plans))
   end
 
   defp load(socket) do
@@ -231,6 +251,7 @@ defmodule KobaWeb.TicketsLive do
         repositories={@only}
         plans={@plans}
         targets={@targets}
+        parts={@parts}
         texts={@texts}
         tickets={@board.tickets}
         work={@work}

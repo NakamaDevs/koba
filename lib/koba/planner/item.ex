@@ -8,6 +8,9 @@ defmodule Koba.Planner.Item do
     field :title, :string
     field :spec, :string
     field :plan_text, :string, source: :plan
+    # The parts of the repository that the item changes, and the ones that its text is for.
+    field :parts, {:array, :string}, default: []
+    field :written_for, {:array, :string}, default: []
     # "draft", "writes", "unsure", "backlog", or "todo"
     field :state, :string, default: "draft"
     field :error, :string
