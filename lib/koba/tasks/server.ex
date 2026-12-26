@@ -17,6 +17,9 @@ defmodule Koba.Tasks.Server do
   def start(task), do: call({:start, task})
   def stop(run_id), do: call({:stop, run_id})
 
+  @doc "Runs one step again in a run that ended, for some of its projects."
+  def start_step(task, run, key, item_ids), do: call({:step, task, run.id, key, item_ids})
+
   defp call(message) do
     GenServer.call(__MODULE__, message)
   catch
@@ -30,6 +33,7 @@ defmodule Koba.Tasks.Server do
     state = %{
       active: nil,
       work: options[:work] || (&Review.run/2),
+      step: options[:step] || (&Review.run_step/4),
       tick?: Keyword.get(options, :tick?, true)
     }
 
@@ -38,8 +42,19 @@ defmodule Koba.Tasks.Server do
   end
 
   @impl true
-  def handle_call({:start, _task}, _from, %{active: %{task: other}} = state),
-    do: {:reply, {:error, "#{other["name"]} runs now. One review runs at a time"}, state}
+  def handle_call(message, _from, %{active: %{task: other}} = state)
+      when elem(message, 0) in [:start, :step],
+      do: {:reply, {:error, "#{other["name"]} runs now. One review runs at a time"}, state}
+
+  def handle_call({:step, task, run_id, key, item_ids}, _from, state) do
+    case Tasks.reopen(task["id"], run_id) do
+      nil ->
+        {:reply, {:error, "This run is no longer there"}, state}
+
+      run ->
+        {:reply, :ok, work(run, task, fn -> state.step.(run, task, key, item_ids) end, state)}
+    end
+  end
 
   def handle_call({:start, task}, _from, state) do
     {run, state} = begin(task, "manual", nil, state)
@@ -99,14 +114,12 @@ defmodule Koba.Tasks.Server do
 
   defp begin(task, trigger, slot, state) do
     run = Tasks.open(task["id"], trigger, slot)
-    work = state.work
+    {run, work(run, task, fn -> state.work.(run, task) end, state)}
+  end
 
-    {:ok, pid} =
-      Task.Supervisor.start_child(Koba.Tasks.Runs, fn -> work.(run, task) end,
-        restart: :temporary
-      )
-
+  defp work(run, task, work, state) do
+    {:ok, pid} = Task.Supervisor.start_child(Koba.Tasks.Runs, work, restart: :temporary)
     active = %{task: task, run_id: run.id, pid: pid, ref: Process.monitor(pid)}
-    {run, %{state | active: active}}
+    %{state | active: active}
   end
 end

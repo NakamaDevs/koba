@@ -19,7 +19,9 @@ Koba uses the delivery model of [Atode](https://github.com/NakamaDevs/atode).
   real browser before you report.
 - Koba only reads, and runs the checks of a review in its own copies (K12). A change
   that writes to GitHub, to a repository, or to Discord, or that starts an agent,
-  needs a decision of the owner first.
+  needs a decision of the owner first. A person can publish a report to Discord by hand,
+  after a confirmation in the page (K15). An agent must not press that button without the
+  yes of the owner.
 - Write everything in Simplified Technical English.
 
 The text below comes from Phoenix. The rules above win.

@@ -16,6 +16,7 @@ defmodule Koba.Config do
     "flow" => nil,
     "skip_folders" => [],
     "tasks" => [],
+    "discord" => nil,
     "repositories" => []
   }
 
@@ -41,7 +42,7 @@ defmodule Koba.Config do
   }
 
   # The order in the file.
-  @order ~w(schema_version github_owners linear flow skip_folders tasks repositories
+  @order ~w(schema_version github_owners linear flow skip_folders tasks discord url guild threads repositories
     repository path github_issues linear_projects flow submodules related
     branches production_tag workspace teams tickets statuses id name why)
 
@@ -78,6 +79,7 @@ defmodule Koba.Config do
          :ok <- tickets(linear["tickets"]),
          :ok <- statuses(linear["statuses"]),
          :ok <- tasks(map["tasks"] || []),
+         :ok <- discord(map["discord"]),
          :ok <- entries(entries) do
       {:ok,
        @empty
@@ -113,10 +115,10 @@ defmodule Koba.Config do
     Jason.encode!(ordered(%{config | "repositories" => entries}), pretty: true) <> "\n"
   end
 
-  # No flow and no task is the normal case, so the file does not name them.
+  # No flow, no task, and no Discord is the normal case, so the file does not name them.
   defp ordered(%{} = map) do
     map
-    |> Map.reject(&(&1 in [{"flow", nil}, {"tasks", []}]))
+    |> Map.reject(&(&1 in [{"flow", nil}, {"tasks", []}, {"discord", nil}]))
     |> Enum.map(fn {key, value} -> {key, ordered(value)} end)
     |> Enum.sort_by(fn {key, _} -> {Enum.find_index(@order, &(&1 == key)), key} end)
     |> Jason.OrderedObject.new()
@@ -246,6 +248,28 @@ defmodule Koba.Config do
   end
 
   defp task({_, index}), do: {:error, ~s(tasks: item #{index} needs "id" and "name")}
+
+  defp discord(nil), do: :ok
+
+  defp discord(%{"url" => url, "guild" => guild, "threads" => %{} = threads} = discord) do
+    id? = &(is_binary(&1) and &1 =~ ~r/\A\d{5,25}\z/)
+
+    with :ok <- fields("discord", discord, %{"url" => 1, "guild" => 1, "threads" => 1}) do
+      cond do
+        # The token goes to this address.
+        not (is_binary(url) and url =~ ~r{\Ahttps://[\w.-]+(:\d+)?\z}) ->
+          {:error, "discord.url must be an https address without a path"}
+
+        not Enum.all?([guild | Map.values(threads)], id?) ->
+          {:error, "discord: guild and threads need the numbers of Discord, as text"}
+
+        true ->
+          :ok
+      end
+    end
+  end
+
+  defp discord(_), do: {:error, ~s(discord needs "url", "guild", and "threads")}
 
   defp tickets(value) when value in ["all", "active"], do: :ok
   defp tickets(_), do: {:error, ~s(linear.tickets must be "all" or "active")}

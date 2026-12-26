@@ -8,7 +8,7 @@ defmodule Koba.Tasks do
   import Ecto.Query, only: [from: 2]
 
   alias Koba.{Repo, Workspace}
-  alias Koba.Tasks.{Checks, Item, Run, Schedule, Server, Setting, Span, Trace, Writer}
+  alias Koba.Tasks.{Checks, Item, Publisher, Run, Schedule, Server, Setting, Span, Trace, Writer}
 
   @topic "tasks"
 
@@ -92,11 +92,21 @@ defmodule Koba.Tasks do
   @doc "The code of a step of Koba, as text, or nil when a step has no code yet."
   def code(task, key) do
     case {read?(task), key} do
-      {true, _} -> nil
-      {_, "projects"} -> Koba.Linear.Client.review_queries()
-      {_, "checks"} -> Checks.code()
-      {_, "report"} -> Writer.code(task["model"], task["prompt"])
-      {_, "publish"} -> nil
+      {true, _} ->
+        nil
+
+      {_, "projects"} ->
+        Koba.Linear.Client.review_queries()
+
+      {_, "checks"} ->
+        Checks.code()
+
+      {_, "report"} ->
+        Writer.code(task["model"], task["prompt"])
+
+      {_, "publish"} ->
+        "POST /v1/messages of Oshaberi, after you confirm:\n\n" <>
+          Publisher.text("<task>", "<project>", "<report>")
     end
   end
 
@@ -110,7 +120,7 @@ defmodule Koba.Tasks do
     "projects" => "tasks/review.ex",
     "checks" => "tasks/checks.ex",
     "report" => "tasks/writer.ex",
-    "publish" => "tasks/review.ex"
+    "publish" => "tasks/publisher.ex"
   }
 
   @doc "The file of Koba that does the step."
@@ -217,6 +227,49 @@ defmodule Koba.Tasks do
 
   def stop(run_id), do: Server.stop(run_id)
 
+  @doc "Runs one step by hand, for some projects of a run that ended."
+  def start_step(task, run, key, items) when key in ["checks", "report", "publish"],
+    do: Server.start_step(task, run, key, Enum.map(items, & &1.id))
+
+  @doc "Opens a run that ended. Its first end stays, so that the metrics stay."
+  def reopen(task_id, run_id) do
+    case get_run(task_id, run_id) do
+      %{state: state} = run when state != "running" ->
+        run = run |> Ecto.Changeset.change(state: "running", error: nil) |> Repo.update!()
+        broadcast(task_id)
+        run
+
+      _ ->
+        nil
+    end
+  end
+
+  @doc "Marks a step that a person started, with the state that it had."
+  def by_hand(item, key) do
+    old = item.steps[key] || %{}
+    # The error or the text of before does not belong to the new try.
+    now = DateTime.to_iso8601(DateTime.utc_now(:second))
+    before = old["state"] || "skipped"
+
+    step =
+      Map.merge(old, %{"state" => "waiting", "text" => nil, "by_hand" => now, "before" => before})
+
+    item |> Ecto.Changeset.change(steps: Map.put(item.steps, key, step)) |> Repo.update!()
+  end
+
+  @doc "The projects that the button of a step runs: those that did not do it, or else all."
+  def left(run, key) do
+    items = Enum.filter(run.items, &can_run?(&1, key))
+    left = Enum.reject(items, &(item_state(&1, key, run) in ["done", "problem"]))
+    if left == [] and key != "publish", do: items, else: left
+  end
+
+  @doc "A project can publish a report one time."
+  def can_run?(item, "publish"),
+    do: item.report != nil and get_in(item.steps, ["publish", "state"]) != "done"
+
+  def can_run?(_item, key), do: key in ["checks", "report"]
+
   def paused?(task_id),
     do: Repo.exists?(from s in Setting, where: s.task_id == ^task_id and s.paused)
 
@@ -250,6 +303,15 @@ defmodule Koba.Tasks do
   def slot_done?(task_id, slot),
     do: Repo.exists?(from r in Run, where: r.task_id == ^task_id and r.slot >= ^slot)
 
+  @doc "Closes the open runs of a read. It has one process, so an open run is one that broke."
+  def close_broken(task_id) do
+    for id <-
+          Repo.all(
+            from r in Run, where: r.task_id == ^task_id and r.state == "running", select: r.id
+          ),
+        do: close(id, "interrupted")
+  end
+
   @doc "Opens a run."
   def open(task_id, trigger, slot \\ nil) do
     run =
@@ -282,7 +344,8 @@ defmodule Koba.Tasks do
         state: state,
         error: error,
         steps: close_steps(run.steps, state),
-        finished_at: now
+        finished_at: run.finished_at || now,
+        judged: false
       )
       |> Repo.update!()
 
@@ -294,8 +357,11 @@ defmodule Koba.Tasks do
 
   defp close_steps(steps, state) do
     Map.new(steps, fn
-      {key, %{"state" => "running"} = step} -> {key, mark(step, state)}
-      other -> other
+      {key, %{"state" => open} = step} when open in ["running", "waiting"] ->
+        {key, mark(step, state)}
+
+      other ->
+        other
     end)
   end
 
@@ -337,6 +403,7 @@ defmodule Koba.Tasks do
   error, and an error does not stop the next step.
   """
   def record(task_id, trigger, steps) do
+    close_broken(task_id)
     run = open(task_id, trigger)
     names = Map.new(steps(find(task_id)))
     Trace.attach(run)
@@ -383,7 +450,13 @@ defmodule Koba.Tasks do
       states = Enum.map(items, &item_state(&1, key, run))
 
       Map.merge(
-        %{key: key, name: name, total: length(items), finished: Enum.count(states, &finished?/1)},
+        %{
+          key: key,
+          name: name,
+          total: length(items),
+          finished: Enum.count(states, &finished?/1),
+          by_hand: Enum.count(items, &get_in(&1.steps, [key, "by_hand"]))
+        },
         cond do
           own -> %{state: own["state"], text: own["text"]}
           items == [] -> %{state: if(run, do: empty(run), else: "waiting"), text: nil}

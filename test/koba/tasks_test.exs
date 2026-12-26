@@ -184,7 +184,7 @@ defmodule Koba.TasksTest do
     assert app.report == "Report about App"
     assert app.steps["checks"]["state"] == "problem"
     assert app.steps["publish"]["state"] == "skipped"
-    assert app.steps["publish"]["text"] =~ "Off"
+    assert app.steps["publish"]["text"] =~ "by hand"
     assert quiet.report == nil
     assert quiet.steps["report"]["text"] == "No change"
 

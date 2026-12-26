@@ -3,7 +3,8 @@ defmodule KobaWeb.TaskLive do
   use KobaWeb, :live_view
 
   alias Koba.{Tasks, Workspace}
-  alias Koba.Tasks.{Trace, Watch}
+  alias Koba.Tasks.{Publisher, Trace, Watch}
+  alias KobaWeb.Refresh
 
   @item_steps [{"checks", "Checks"}, {"report", "Report"}, {"publish", "Discord"}]
 
@@ -31,14 +32,15 @@ defmodule KobaWeb.TaskLive do
            page_title: task["name"],
            item_steps: @item_steps,
            limit: @shown,
-           log: nil
+           log: nil,
+           confirm: nil
          )}
     end
   end
 
   @impl true
   def handle_params(params, _uri, socket),
-    do: {:noreply, socket |> assign(selected: params["run"], log: nil) |> load()}
+    do: {:noreply, socket |> assign(selected: params["run"], log: nil, confirm: nil) |> load()}
 
   @impl true
   def handle_event("run", _params, socket) do
@@ -70,23 +72,96 @@ defmodule KobaWeb.TaskLive do
     {:noreply, socket |> assign(log: open) |> read_log()}
   end
 
+  # A message to Discord needs one more answer.
+  def handle_event("step", %{"key" => "publish"} = params, socket) do
+    items = chosen_items(socket, params)
+    {:noreply, assign(socket, confirm: if(items != [], do: Enum.map(items, & &1.id)))}
+  end
+
+  def handle_event("step", %{"key" => key} = params, socket) when key in ["checks", "report"],
+    do: {:noreply, start_step(socket, key, chosen_items(socket, params))}
+
+  def handle_event("cancel", _params, socket), do: {:noreply, assign(socket, confirm: nil)}
+
+  def handle_event("publish", _params, %{assigns: %{confirm: ids}} = socket) when is_list(ids) do
+    {:noreply,
+     socket |> start_step("publish", ready(socket.assigns.run, ids)) |> assign(confirm: nil)}
+  end
+
+  def handle_event("publish", _params, socket), do: {:noreply, socket}
+
   def handle_event("dismiss", %{"id" => id}, socket) do
     Watch.dismiss(id)
     {:noreply, load(socket)}
   end
 
   @impl true
-  def handle_info({:task_changed, _}, socket), do: {:noreply, load(socket)}
+  def handle_info({:task_changed, _}, socket), do: {:noreply, Refresh.soon(socket, &load/1)}
+  def handle_info(:refresh, socket), do: {:noreply, Refresh.due(socket, &load/1)}
 
   def handle_info(:workspace_observed, socket) do
     task = Tasks.find(socket.assigns.task["id"]) || socket.assigns.task
     {:noreply, socket |> assign(task: task) |> load()}
   end
 
+  defp chosen_items(%{assigns: %{run: nil}}, _params), do: []
+
+  defp chosen_items(%{assigns: %{run: run}}, %{"key" => key, "item" => id}),
+    do: Enum.filter(run.items, &(to_string(&1.id) == id and Tasks.can_run?(&1, key)))
+
+  defp chosen_items(%{assigns: %{run: run}}, %{"key" => key}), do: Tasks.left(run, key)
+
+  defp start_step(socket, _key, []), do: put_flash(socket, :error, "There is no project to run")
+
+  defp start_step(%{assigns: %{task: task, run: run}} = socket, key, items) do
+    case Tasks.start_step(task, run, key, items) do
+      :ok -> load(socket)
+      {:error, message} -> put_flash(socket, :error, message)
+    end
+  end
+
+  # The projects that wait for the confirmation, with their threads.
+  defp waiting(run, ids) do
+    config = Workspace.config()
+
+    for item <- run.items, item.id in ids do
+      thread = Publisher.thread(config, item.name)
+      {item, thread && Publisher.link(config, thread)}
+    end
+  end
+
+  defp ready(run, ids), do: for({item, link} when link != nil <- waiting(run, ids), do: item)
+
+  defp step_button?(task, run, key),
+    do:
+      run != nil and run.state != "running" and not Tasks.read?(task) and key != "projects" and
+        Tasks.left(run, key) != []
+
+  # "Run" is for the projects that did not do the step, and "Run again" is for all.
+  defp step_button(run, key) do
+    left = Tasks.left(run, key)
+    again? = Enum.all?(left, &(Tasks.item_state(&1, key, run) in ["done", "problem"]))
+    verb = if key == "publish", do: "Publish", else: if(again?, do: "Run again", else: "Run")
+    "#{verb} for #{plural(length(left), "project")}"
+  end
+
+  defp by_hand(item, key) do
+    case item.steps[key] do
+      %{"by_hand" => at, "before" => before} ->
+        {:ok, at, _} = DateTime.from_iso8601(at)
+        "By hand, #{local_time(at)}. Before: #{before}."
+
+      _ ->
+        nil
+    end
+  end
+
   defp load(%{assigns: %{task: task, selected: selected}} = socket) do
     {runs, count} = Tasks.history(task["id"], max(socket.assigns.limit, @charted))
     paused? = Tasks.paused?(task["id"])
     run = chosen(task, runs, selected)
+    trace = if run, do: Trace.tree(run.id), else: []
+    now = DateTime.utc_now()
 
     assign(socket,
       runs: runs,
@@ -94,10 +169,12 @@ defmodule KobaWeb.TaskLive do
       alerts: Enum.filter(Watch.open_alerts(), &(&1.task_id == task["id"])),
       chart: duration_chart(runs),
       metrics: Tasks.check_metrics(task["id"]),
-      trace: if(run, do: Trace.tree(run.id), else: []),
-      now: DateTime.utc_now(),
+      trace: trace,
+      frames: frames(trace, now),
+      now: now,
       run: run,
       paused?: paused?,
+      publish_problem: Publisher.problem(Workspace.config()),
       next: Tasks.next(task, List.first(runs), paused?),
       steps: Tasks.progress(task, run)
     )
@@ -132,12 +209,31 @@ defmodule KobaWeb.TaskLive do
     %{bars: bars, longest: longest, usual: usual}
   end
 
-  # The place of a span in the time of its run, in percent.
-  defp place(span, trace, now) do
-    starts = for {_, s} <- trace, do: s.started_at
-    first = Enum.min(starts, DateTime)
-    ends = for {_, s} <- trace, do: s.finished_at || now
-    whole = max(DateTime.diff(Enum.max(ends, DateTime), first, :millisecond), 1)
+  # The start and the length of the time that each span is a part of. A step by hand can be
+  # hours after its run, so it has its own time.
+  defp frames(trace, now) do
+    trace
+    |> Enum.chunk_while(
+      [],
+      fn
+        {0, %{kind: "manual"}} = row, rows -> {:cont, rows, [row]}
+        row, rows -> {:cont, [row | rows]}
+      end,
+      &{:cont, &1, []}
+    )
+    |> Enum.reject(&(&1 == []))
+    |> Enum.flat_map(fn rows ->
+      first = rows |> Enum.map(fn {_, s} -> s.started_at end) |> Enum.min(DateTime)
+      last = rows |> Enum.map(fn {_, s} -> s.finished_at || now end) |> Enum.max(DateTime)
+      frame = {first, max(DateTime.diff(last, first, :millisecond), 1)}
+      for {_, span} <- rows, do: {span.id, frame}
+    end)
+    |> Map.new()
+  end
+
+  # The place of a span in its frame, in percent.
+  defp place(span, frames, now) do
+    {first, whole} = Map.fetch!(frames, span.id)
     left = DateTime.diff(span.started_at, first, :millisecond) * 100 / whole
     width = Trace.seconds(span, now) * 100_000 / whole
     "left: #{Float.round(left, 2)}%; width: #{Float.round(max(width, 0.4), 2)}%"
@@ -163,7 +259,16 @@ defmodule KobaWeb.TaskLive do
       end
   end
 
-  defp running?(runs), do: match?([%{state: "running"} | _], runs)
+  defp discord_link(item, "publish") do
+    case item.steps["publish"] do
+      %{"state" => "done", "text" => "https://" <> _ = link} -> link
+      _ -> nil
+    end
+  end
+
+  defp discord_link(_item, _key), do: nil
+
+  defp running?(runs), do: Enum.any?(runs, &(&1.state == "running"))
 
   defp duration(%{finished_at: nil}), do: "not finished"
 
@@ -233,7 +338,7 @@ defmodule KobaWeb.TaskLive do
             /> {if @paused?, do: "Turn on the schedule", else: "Pause the schedule"}
           </.button>
           <.button
-            :if={running?(@runs) and !Tasks.read?(@task) and @run.state == "running"}
+            :if={@run && @run.state == "running" && !Tasks.read?(@task)}
             id="stop"
             variant="destructive"
             phx-click="stop"
@@ -298,9 +403,65 @@ defmodule KobaWeb.TaskLive do
                   </p>
                 </div>
                 <p :if={step.text} class="text-xs break-words text-muted-foreground">{step.text}</p>
+                <p
+                  :if={step.by_hand > 0}
+                  data-by-hand
+                  class="flex items-center gap-1 text-xs text-muted-foreground"
+                >
+                  <.lucide name="lucide-hand" class="size-3.5" />
+                  By hand for {step.by_hand} of {plural(step.total, "project")}
+                </p>
+                <.button
+                  :if={step_button?(@task, @run, step.key)}
+                  id={"run-step-" <> step.key}
+                  variant="outline"
+                  size="sm"
+                  phx-click="step"
+                  phx-value-key={step.key}
+                  disabled={running?(@runs)}
+                >
+                  <.lucide name="lucide-play" class="mr-1.5 size-3.5" /> {step_button(@run, step.key)}
+                </.button>
               </div>
             </li>
           </ol>
+
+          <div :if={@confirm} id="confirm" class="space-y-3 rounded-lg border border-amber-500/60 p-4">
+            <p class="text-sm font-medium">
+              Send {if length(@confirm) == 1, do: "this report", else: "these reports"} to Discord?
+            </p>
+            <.alert :if={@publish_problem} id="publish-problem" variant="destructive">
+              <.lucide name="lucide-circle-alert" />
+              <.alert_title>{@publish_problem}.</.alert_title>
+            </.alert>
+            <ul class="space-y-1 text-sm">
+              <li :for={{item, link} <- waiting(@run, @confirm)} data-confirm={item.name}>
+                {item.name}:
+                <a
+                  :if={link}
+                  href={link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="underline underline-offset-4"
+                >its thread</a>
+                <span :if={!link} class="text-muted-foreground">
+                  no thread in koba.json, so Koba does not send it
+                </span>
+              </li>
+            </ul>
+            <div class="flex gap-2">
+              <.button
+                id="publish"
+                size="sm"
+                phx-click="publish"
+                disabled={@publish_problem != nil or ready(@run, @confirm) == []}
+              >
+                <.lucide name="lucide-send" class="mr-1.5 size-3.5" />
+                Send {plural(length(ready(@run, @confirm)), "message")}
+              </.button>
+              <.button id="cancel" size="sm" variant="outline" phx-click="cancel">Cancel</.button>
+            </div>
+          </div>
         </.card_content>
       </.card>
 
@@ -335,7 +496,7 @@ defmodule KobaWeb.TaskLive do
                       "absolute inset-y-0 rounded",
                       if(span.state == "failed", do: "bg-red-600", else: "bg-blue-500")
                     ]}
-                    style={place(span, @trace, @now)}
+                    style={place(span, @frames, @now)}
                   ></span>
                 </span>
                 <span class="text-right text-xs tabular-nums text-muted-foreground">
@@ -494,8 +655,31 @@ defmodule KobaWeb.TaskLive do
                   <p class="text-xs text-muted-foreground">{name}</p>
                   <.task_state state={Tasks.item_state(item, key, @run)} />
                   <p class="text-xs break-words text-muted-foreground">
-                    {get_in(item.steps, [key, "text"])}
+                    <a
+                      :if={link = discord_link(item, key)}
+                      href={link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="underline underline-offset-4"
+                    >Open the thread</a>
+                    {if !discord_link(item, key), do: get_in(item.steps, [key, "text"])}
                   </p>
+                  <p :if={by_hand(item, key)} data-by-hand class="text-xs text-muted-foreground">
+                    {by_hand(item, key)}
+                  </p>
+                  <button
+                    :if={@run.state != "running" and Tasks.can_run?(item, key)}
+                    type="button"
+                    phx-click="step"
+                    phx-value-key={key}
+                    phx-value-item={item.id}
+                    disabled={running?(@runs)}
+                    aria-label={"#{name}: run for #{item.name}"}
+                    class="mt-1 inline-flex items-center gap-1 text-xs font-medium underline-offset-4 hover:underline disabled:opacity-50"
+                  >
+                    <.lucide name="lucide-play" class="size-3" />
+                    {if key == "publish", do: "Publish", else: "Run"}
+                  </button>
                 </div>
               </div>
               <details

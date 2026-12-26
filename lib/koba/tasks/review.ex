@@ -6,16 +6,14 @@ defmodule Koba.Tasks.Review do
 
   alias Koba.{Config, Tasks, Workspace}
   alias Koba.Linear.Client
-  alias Koba.Tasks.{Checks, Schedule, Trace, Writer}
+  alias Koba.Tasks.{Checks, Publisher, Schedule, Trace, Writer}
 
   @closed ~w(completed canceled duplicate)
   @at_a_time 2
 
   @doc "`parts` replaces the outside world in tests: `:projects`, `:checks`, and `:write`."
   def run(run, task, parts \\ %{}) do
-    parts =
-      Map.merge(%{projects: &projects/2, checks: &Checks.run/4, write: &Writer.write/3}, parts)
-
+    parts = parts(parts)
     Trace.attach(run)
     context = Trace.context()
     config = Workspace.config()
@@ -67,6 +65,113 @@ defmodule Koba.Tasks.Review do
     end
   end
 
+  defp parts(parts) do
+    Map.merge(
+      %{
+        projects: &projects/2,
+        checks: &Checks.run/4,
+        write: &Writer.write/3,
+        publish: &Publisher.publish/4
+      },
+      parts
+    )
+  end
+
+  @names %{"checks" => "Run the checks", "report" => "Write the report"}
+
+  @doc "Runs one step by hand, for some projects of a run that ended."
+  def run_step(run, task, key, item_ids, parts \\ %{}) do
+    parts = parts(parts)
+    Trace.attach(run)
+    config = Workspace.config()
+    since = DateTime.add(run.started_at, -Schedule.days(task["schedule"]), :day)
+
+    items =
+      for item <- run.items,
+          item.id in item_ids,
+          Tasks.can_run?(item, key),
+          do: Tasks.by_hand(item, key)
+
+    Trace.span("manual", "By hand: #{@names[key] || "Publish to Discord"}", fn _ ->
+      context = Trace.context()
+      work = step_work(key, run, since, task, config, parts)
+
+      items
+      |> Task.async_stream(
+        fn item ->
+          Trace.attach(context)
+          Trace.span("project", item.name, fn _ -> {:ok, state: work.(item)} end)
+        end,
+        # One message at a time goes to Discord.
+        max_concurrency: if(key == "publish", do: 1, else: @at_a_time),
+        ordered: false,
+        timeout: :infinity
+      )
+      |> Stream.run()
+
+      {:ok, []}
+    end)
+
+    items = Tasks.get_run(run.task_id, run.id).items
+
+    failed =
+      Enum.count(items, fn i -> Enum.any?(i.steps, &(elem(&1, 1)["state"] == "failed")) end)
+
+    if failed == 0,
+      do: Tasks.close(run.id, "done"),
+      else: Tasks.close(run.id, "failed", "#{failed} of #{length(items)} projects have an error")
+  end
+
+  # Gives a function that does the step for one project, and returns the state of its span.
+  defp step_work("publish", run, _since, task, config, parts) do
+    fn item ->
+      item = Tasks.step(item, "publish", "running")
+
+      case parts.publish.(config, run.id, task["name"], item) do
+        {:ok, link} ->
+          Tasks.step(item, "publish", "done", link)
+          "done"
+
+        {:error, message} ->
+          Tasks.step(item, "publish", "failed", message)
+          "failed"
+      end
+    end
+  end
+
+  defp step_work(key, _run, since, task, config, parts) do
+    found = parts.projects.(since, config)
+
+    fn item ->
+      with {:ok, projects, issues} <- found,
+           %{} = project <- Enum.find(projects, &(&1["url"] == item.url)) do
+        issues = Enum.filter(issues, &(&1["project"]["id"] == project["id"]))
+
+        case key do
+          "checks" ->
+            check(item, project, since, task, config, parts)
+            "done"
+
+          "report" ->
+            {item, result} = write(item, project, issues, item.checks, since, task, parts)
+
+            if result == :ok and Tasks.can_run?(item, "publish"),
+              do: Tasks.step(item, "publish", "skipped", "Publish it by hand")
+
+            if result == :ok, do: "done", else: "failed"
+        end
+      else
+        nil ->
+          Tasks.step(item, key, "failed", "Linear does not have this project any more")
+          "failed"
+
+        {:error, reason} ->
+          Tasks.step(item, key, "failed", Tasks.message(reason))
+          "failed"
+      end
+    end
+  end
+
   defp projects(since, config) do
     options = [key: Client.key(config["linear"]["workspace"])]
 
@@ -104,6 +209,24 @@ defmodule Koba.Tasks.Review do
   # An error in one project does not stop the others.
   defp review(item, project, issues, since, task, config, parts) do
     issues = Enum.filter(issues, &(&1["project"]["id"] == project["id"]))
+    {item, results, state} = check(item, project, since, task, config, parts)
+
+    commits? = Enum.any?(results, &((&1["commits"] || []) != []))
+    quiet? = !commits? and state != "problem" and !Enum.any?(issues, & &1["changed"])
+
+    {item, result} =
+      if task["only_changes"] and quiet? do
+        {Tasks.step(item, "report", "skipped", "No change"), :ok}
+      else
+        write(item, project, issues, results, since, task, parts)
+      end
+
+    text = if item.report, do: "Publish it by hand", else: "There is no report"
+    Tasks.step(item, "publish", "skipped", text)
+    result
+  end
+
+  defp check(item, project, since, task, config, parts) do
     item = Tasks.step(item, "checks", "running")
 
     {item, results} =
@@ -118,20 +241,7 @@ defmodule Koba.Tasks.Review do
 
     {state, text} = summary(results)
     item = Tasks.step(item, "checks", state, text, checks: results)
-
-    commits? = Enum.any?(results, &((&1["commits"] || []) != []))
-    quiet? = !commits? and state != "problem" and !Enum.any?(issues, & &1["changed"])
-
-    {item, result} =
-      if task["only_changes"] and quiet? do
-        {Tasks.step(item, "report", "skipped", "No change"), :ok}
-      else
-        write(item, project, issues, results, since, task, parts)
-      end
-
-    text = if item.report, do: "Off. The report is only here", else: "There is no report"
-    Tasks.step(item, "publish", "skipped", text)
-    result
+    {item, results, state}
   end
 
   defp write(item, project, issues, results, since, task, parts) do

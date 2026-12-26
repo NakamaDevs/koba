@@ -33,7 +33,10 @@ defmodule KobaWeb.TasksLive do
   end
 
   @impl true
-  def handle_info({:task_changed, _}, socket), do: {:noreply, load(socket)}
+  def handle_info({:task_changed, _}, socket),
+    do: {:noreply, KobaWeb.Refresh.soon(socket, &load/1)}
+
+  def handle_info(:refresh, socket), do: {:noreply, KobaWeb.Refresh.due(socket, &load/1)}
   def handle_info(:workspace_observed, socket), do: {:noreply, load(socket)}
 
   defp load(socket) do

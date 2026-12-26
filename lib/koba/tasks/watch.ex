@@ -144,7 +144,9 @@ defmodule Koba.Tasks.Watch do
   defp stuck_runs(awake, now) do
     for run <- Repo.all(from r in Run, where: r.state == "running") do
       name = name(run.task_id)
-      seconds = DateTime.diff(now, later(run.started_at, awake))
+      # A step that runs by hand in an old run has its own start.
+      start = if run.finished_at, do: open_since(run) || now, else: run.started_at
+      seconds = DateTime.diff(now, later(start, awake))
       usual = median(times(run))
       limit = max(3 * (usual || 20 * 60), 10 * 60)
 
@@ -162,6 +164,14 @@ defmodule Koba.Tasks.Watch do
 
       [silent, long]
     end
+  end
+
+  defp open_since(run) do
+    Repo.one(
+      from s in Span,
+        where: s.run_id == ^run.id and is_nil(s.finished_at),
+        select: min(s.started_at)
+    )
   end
 
   defp late_reads(awake, now) do

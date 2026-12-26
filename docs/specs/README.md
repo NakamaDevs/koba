@@ -19,6 +19,7 @@ earlier one then names it.
 | [K12](k12-tasks.md) | See, start, and schedule tasks | [#22](https://github.com/NakamaDevs/koba/issues/22) | `v0.8.0` |
 | [K13](k13-repository-tasks.md) | The checks and tasks of each repository | [#24](https://github.com/NakamaDevs/koba/issues/24) | `v0.9.0` |
 | [K14](k14-telemetry.md) | The history of each run, and warnings | [#25](https://github.com/NakamaDevs/koba/issues/25) | `v0.10.0` |
+| [K15](k15-step-by-hand.md) | Run one step by hand, and publish a report | [#26](https://github.com/NakamaDevs/koba/issues/26) | `v0.11.0` |
 
 ## Not written yet
 

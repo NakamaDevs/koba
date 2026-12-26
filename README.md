@@ -96,6 +96,11 @@ Koba keeps every run with its trace, logs, and metrics in its own database. On m
 shows a notification when a task gets slower, gets worse, or is stuck. See
 [the rules](docs/specs/k14-telemetry.md).
 
+A step that a run skipped can start by hand on the page of the task. "Publish to Discord"
+always starts by hand. It sends a report through Oshaberi after you confirm it, and it needs
+`OSHABERI_API_TOKEN` in `mise.local.toml` and [the threads](docs/specs/k15-step-by-hand.md) in
+`koba.json`.
+
 For Linear, set `LINEAR_API_KEY` in `mise.local.toml`. A key with read access is
 sufficient. `LINEAR_API_KEY_EXAMPLE` is for the workspace `example` only.
 
@@ -126,6 +131,7 @@ mise run git-hooks:install   # run it before each push
 - [K12: see, start, and schedule tasks](docs/specs/k12-tasks.md)
 - [K13: the checks and tasks of each repository](docs/specs/k13-repository-tasks.md)
 - [K14: the history of each run, and warnings](docs/specs/k14-telemetry.md)
+- [K15: run one step by hand](docs/specs/k15-step-by-hand.md)
 - [All specs, with their issues and releases](docs/specs/README.md)
 - [The project board](docs/project-board.md)
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.

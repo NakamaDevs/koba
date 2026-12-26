@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-26
+
+### Added
+
+- Run one step of a review by hand, for one project or for all that skipped it. The workflow
+  and the trace say that the step ran by hand, when, and what its state was before.
+- "Publish to Discord" by hand: Koba shows each thread, waits for a confirmation, and sends
+  the report through Oshaberi. It needs `discord` in `koba.json` and `OSHABERI_API_TOKEN`.
+
+### Changed
+
+- The page of a task reads its data at most two times each second during a run.
+
+### Fixed
+
+- A regular read that broke stayed "running" in the history.
+
 ## [0.10.0] - 2026-12-26
 
 ### Added

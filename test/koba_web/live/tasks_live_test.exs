@@ -9,13 +9,161 @@ defmodule KobaWeb.TasksLiveTest do
     path = Path.join(System.tmp_dir!(), "koba-#{System.unique_integer([:positive])}.json")
     schedule = %{"every" => "week", "on" => "monday", "at" => "10:00"}
     task = %{"id" => "weekly", "name" => "Weekly review", "schedule" => schedule}
-    File.write!(path, Jason.encode!(%{"schema_version" => 1, "tasks" => [task]}))
+
+    discord = %{
+      "url" => "https://oshaberi.example.com",
+      "guild" => "12345",
+      "threads" => %{"One" => "67890"}
+    }
+
+    file = %{"schema_version" => 1, "tasks" => [task], "discord" => discord}
+    File.write!(path, Jason.encode!(file))
     on_exit(fn -> File.rm(path) end)
     :ok = Workspace.read_config(path)
   end
 
   defp server!(work),
     do: start_supervised!({Koba.Tasks.Supervisor, work: work, tick?: false})
+
+  # A server whose step by hand uses these parts, and tells the test when it starts.
+  defp step_server!(parts) do
+    parent = self()
+
+    step = fn run, task, key, ids ->
+      send(parent, {:began, self()})
+      receive do: (:go -> Koba.Tasks.Review.run_step(run, task, key, ids, parts))
+    end
+
+    start_supervised!({Koba.Tasks.Supervisor, step: step, tick?: false})
+  end
+
+  defp go do
+    assert_receive {:began, pid}
+    ref = Process.monitor(pid)
+    send(pid, :go)
+    assert_receive {:DOWN, ^ref, :process, ^pid, :normal}
+  end
+
+  # A run that ended, with the report of One and without the report of Two.
+  defp ended_run do
+    run = Tasks.open("weekly", "manual")
+    run = Tasks.step(run, "projects", "done", "2 projects")
+
+    [one, two] =
+      Tasks.add_items(run, [%{"name" => "One", "url" => "u1"}, %{"name" => "Two", "url" => "u2"}])
+
+    one = Tasks.step(one, "checks", "done")
+    one = Tasks.step(one, "report", "done", nil, report: "Report about One")
+    Tasks.step(one, "publish", "skipped", "Publish it by hand")
+    two = Tasks.step(two, "checks", "done")
+    Tasks.step(two, "report", "skipped", "No change")
+    Tasks.close(run.id, "done")
+    old = DateTime.add(DateTime.utc_now(:second), -7200)
+
+    Repo.update_all(Koba.Tasks.Run,
+      set: [started_at: old, finished_at: DateTime.add(old, 60), judged: true]
+    )
+
+    {Tasks.get_run("weekly", run.id), one, two}
+  end
+
+  test "K15-AC1 AC2 AC6 runs a skipped step by hand, and says so", %{conn: conn} do
+    project = %{"id" => "p2", "name" => "Two", "url" => "u2", "status" => %{"name" => "Started"}}
+    write = fn _, _, _ -> {:ok, "New report"} end
+    step_server!(%{projects: fn _, _ -> {:ok, [project], []} end, write: write})
+    {run, one, two} = ended_run()
+    {:ok, view, _} = live(conn, ~p"/tasks/weekly")
+
+    # The card runs only the project that skipped the step.
+    assert has_element?(view, "#run-step-report", "Run for 1 project")
+    refute has_element?(view, "#run-step-projects")
+    view |> element("#run-step-report") |> render_click()
+    refute has_element?(view, "#run-step-report")
+    assert has_element?(view, "#stop")
+    go()
+
+    assert has_element?(view, "#item-#{two.id} [data-step=report] [data-task-state=done]")
+    assert has_element?(view, "#item-#{two.id} [data-step=report] [data-by-hand]", "skipped")
+    refute has_element?(view, "#item-#{one.id} [data-by-hand]")
+    assert has_element?(view, "#step-report [data-by-hand]", "By hand for 1 of 2 projects")
+    assert has_element?(view, "#trace", "By hand: Write the report")
+    assert has_element?(view, "#item-#{two.id} [data-report]", "New report")
+    assert has_element?(view, "#item-#{two.id} [data-step=publish]", "Publish it by hand")
+
+    after_step = Tasks.get_run("weekly", run.id)
+    assert after_step.state == "done"
+    assert after_step.finished_at == run.finished_at
+  end
+
+  test "K15-AC3 publishes only after the confirmation", %{conn: conn} do
+    System.put_env("OSHABERI_API_TOKEN", "test")
+    on_exit(fn -> System.delete_env("OSHABERI_API_TOKEN") end)
+    parent = self()
+
+    step_server!(%{
+      publish: fn _, _, _, item ->
+        send(parent, {:sent, item.name})
+        {:ok, "https://discord.com/channels/12345/67890"}
+      end
+    })
+
+    {_run, one, two} = ended_run()
+    {:ok, view, _} = live(conn, ~p"/tasks/weekly")
+    render_click(view, "publish", %{})
+    view |> element("#run-step-publish") |> render_click()
+    assert has_element?(view, "#confirm [data-confirm=One] a[href*='67890']")
+    refute has_element?(view, "#confirm [data-confirm=Two]")
+    refute_received {:began, _}
+
+    view |> element("#publish") |> render_click()
+    refute has_element?(view, "#confirm")
+    go()
+    assert_received {:sent, "One"}
+    assert has_element?(view, "#item-#{one.id} [data-step=publish] [data-task-state=done]")
+    assert has_element?(view, "#item-#{one.id} [data-step=publish] a[href*='67890']")
+    assert has_element?(view, "#step-publish [data-by-hand]")
+
+    # A report goes out one time, and a project without a report has nothing to publish.
+    refute has_element?(view, "#run-step-publish")
+
+    for item <- [one, two],
+        do: render_click(view, "step", %{"key" => "publish", "item" => "#{item.id}"})
+
+    refute has_element?(view, "#confirm")
+  end
+
+  test "K15-AC4 says what is missing before a publication", %{conn: conn} do
+    ended_run()
+    {:ok, view, _} = live(conn, ~p"/tasks/weekly")
+    view |> element("#run-step-publish") |> render_click()
+    assert has_element?(view, "#publish-problem", "OSHABERI_API_TOKEN")
+    assert has_element?(view, "#publish[disabled]")
+  end
+
+  test "a page loads at most one time for each pause" do
+    Application.put_env(:koba, :page_pause, 10)
+    on_exit(fn -> Application.put_env(:koba, :page_pause, 0) end)
+    parent = self()
+    load = &(send(parent, :load) && &1)
+
+    socket =
+      Enum.reduce(1..50, %Phoenix.LiveView.Socket{}, fn _, s -> KobaWeb.Refresh.soon(s, load) end)
+
+    assert_received :load
+    refute_received :load
+    assert_receive :refresh
+    socket = KobaWeb.Refresh.due(socket, load)
+    assert_received :load
+    assert_receive :refresh
+    assert KobaWeb.Refresh.due(socket, load).assigns.refresh == nil
+    refute_received :load
+  end
+
+  test "a read that broke does not stay open" do
+    broken = Tasks.open("read-tickets", "schedule")
+    Tasks.record("read-tickets", "schedule", [{"tickets", fn -> :ok end}])
+    assert Tasks.get_run("read-tickets", broken.id).state == "interrupted"
+  end
 
   test "K12-AC1 shows all tasks, with the schedule, the next time, and the last run", %{
     conn: conn
@@ -97,7 +245,7 @@ defmodule KobaWeb.TasksLiveTest do
     assert has_element?(view, "#code-projects pre", "projects(")
     assert has_element?(view, "#code-checks pre", "mise run checks:")
     assert has_element?(view, "#code-report pre", "# System prompt")
-    assert has_element?(view, "#code-publish a", "lib/koba/tasks/review.ex")
+    assert has_element?(view, "#code-publish a", "lib/koba/tasks/publisher.ex")
 
     # A step that did not start waits only while the run is open.
     Tasks.close(run.id, "stopped")
