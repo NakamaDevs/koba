@@ -51,7 +51,22 @@ Put your own settings in
 KOBA_WORKSPACE = "~/Developer/example"   # the folder that holds your repositories
 KOBA_OWNERS = "example-org"              # GitHub accounts, with commas between them
 KOBA_SESSION_PREFIX = "test-"            # Only for a second server: another name for its Rex sessions
+KOBA_TRANSCRIPT_ACCESS = "local"         # Who can open the agent sessions: "local" or "person"
 ```
+
+### Agent sessions
+
+The Sessions page shows the agent sessions in the [Entire](https://entire.io) checkpoints of your local
+clones, with their prompts, responses, tool calls, and subagents. Koba reads only Git data on this computer. It
+does not fetch, it changes nothing in a repository, and it keeps no text except a title of 120 characters.
+
+- By default, the pages and the download open only in a browser on this computer, at `localhost`. With
+  `KOBA_TRANSCRIPT_ACCESS = "person"`, a person that `tailscale serve` names can also open them. Start Koba again
+  after a change.
+- Koba cannot see a raw tunnel, such as SSH port forwarding or `tailscale serve --tcp`. Its requests look like
+  requests from this computer. Do not make such a tunnel to Koba for a person who must not read your sessions.
+- The redaction of Entire can miss secrets, and it does not cover images. Read a downloaded file before you
+  share it.
 
 ### Describe the workspace
 
@@ -170,7 +185,7 @@ mise run git-hooks:install   # run it before each push
 - [K22: detect and correct the configuration of each repository](docs/specs/k22-repository-setup.md)
 - [K24: the planner uses the spec and plan files of a repository](docs/specs/k24-planner-rules.md)
 - [K25: a Plan page in the top menu](docs/specs/k25-plan-page.md)
-- [K26: agent sessions from local checkpoints, in work](docs/specs/k26-sessions.md)
+- [K26: agent sessions from local checkpoints, in review](docs/specs/k26-sessions.md)
 - [All specs, with their issues and releases](docs/specs/README.md)
 - [The project board](docs/project-board.md)
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.

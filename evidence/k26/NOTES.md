@@ -61,3 +61,40 @@ A real browser opened the pages with synthetic data at 375 and 1280 pixels, in l
 |---|---|---|
 | Sessions | [light](sessions-375-light.png), [dark](sessions-375-dark.png) | [light](sessions-1280-light.png), [dark](sessions-1280-dark.png) |
 | Refused | [light](refused-375-light.png), [dark](refused-375-dark.png) | [light](refused-1280-light.png), [dark](refused-1280-dark.png) |
+
+## The page of one session and the download, 2026-12-26
+
+A synthetic session with 60 MB and 49,448 lines, on a computer that also did other work:
+
+| What | Limit | Result |
+|---|---|---|
+| First entries of the session, on the server | 5 s | 0.9 s, and 1.5 s in another run |
+| More entries, the end, or a jump, on the server | 500 ms | 2 to 8 ms |
+| All filters with open tool calls, on the server | 500 ms | 10 ms |
+| A filter, or more entries, in the browser | 500 ms | 51 to 70 ms |
+| Download of the 60 MB | none | 0.3 s |
+| Memory of the open session | none | 60 MB for the text, and 20 MB for the entries |
+
+Koba also read each page of the 50 real sessions of one clone, with all tool calls open. These are only counts:
+
+| What | Result |
+|---|---|
+| Entries, also the checkpoints | 30,205, all without an error |
+| Slowest first read of a session | 1.1 s |
+| Slowest page of 50 entries | 50 ms |
+| Subagents, at most three of each session | 35 opened, and 14 are not in a checkpoint |
+| Slowest answer for a subagent, in a session with many checkpoints | 3.6 s. The page does not wait for it |
+| Refs before and after the read | the same |
+
+A real browser opened a session with 2,418 synthetic entries at 375 and 1280 pixels, in light and dark mode:
+
+- No page is wider than the window. No request went to another server, and there was no error in the console.
+- The entries stay in their order when they come and go, and the browser has at most 150.
+- The first look showed that the place on the screen could jump, and that a quick second click on a filter
+  could take back the first one. Both are corrected (decisions 69 and 71).
+- The keyboard alone opens a session and changes a filter. The full look with the keyboard is for the owner.
+
+| Page | 375 pixels | 1280 pixels |
+|---|---|---|
+| Session | [light](session-375-light.png), [dark](session-375-dark.png) | [light](session-1280-light.png), [dark](session-1280-dark.png) |
+| Open calls | [light](calls-375-light.png), [dark](calls-375-dark.png) | [light](calls-1280-light.png), [dark](calls-1280-dark.png) |

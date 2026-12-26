@@ -1,8 +1,7 @@
 # K26: Agent sessions from local Entire checkpoints
 
-Issue: #37. Release: not yet. State: in work. The reader of the Git data, the reader of the
-transcript, the access check, the index, and the list are built. The page of one session and the download are
-not. The issue has the number K22 in its text. That number belongs to
+Issue: #37. Release: not yet. State: built. The owner must still prove K26-AC27.
+The issue has the number K22 in its text. That number belongs to
 [another spec](k22-repository-setup.md), so each criterion has the number K26 here.
 
 ## Goal
@@ -203,8 +202,7 @@ agent only. The synthetic data covers the first three.
 49. **A refused live connection goes to Home,** because a load of the same page could repeat without end. A
     refused request gets the page with the reason and the status 403.
 50. **The index has four tables:** the repositories, the sessions, the checkpoints of each session, and the
-    commits. A checkpoint with two sessions has two rows. The default filters get their table together with
-    the page that uses them.
+    commits. A checkpoint with two sessions has two rows. The default filters have a fifth table, with one row.
 51. **Koba groups the sessions by repository and session ID.** A session that worked in two repositories is in
     the list two times, because each clone has its own checkpoints.
 52. **The newest checkpoint gives the time, the tokens, and the transcript.** When it has no agent, model, or
@@ -228,7 +226,40 @@ agent only. The synthetic data covers the first three.
 60. **A click selects the full `git fetch` command.** There is no copy button, because that needs a script.
 61. **The notices are closed when there is a session to show.** A commit often names a checkpoint that is not
     here, and the browser check showed that open notices push the list off a small screen.
-62. **A row has no link yet.** The page of one session gives it.
+62. **The title of a row is the link to its session.** The ID in the address is the one of the row in Koba, so
+    the log of the requests has no ID of a session.
+63. **An open session is one process, with the commit of its transcript as a part of its name.** A page keeps its
+    transcript when a new checkpoint comes. It says so, and "Read it" opens the new one. A change below the
+    reader would move the text.
+64. **An unused session gives its place at once.** The limit of two is for sessions that a page shows. A third one
+    gets a message and "Try again".
+65. **The state of this process has its data in a function.** A test showed that the stack trace of an error can
+    print the arguments, and so the full transcript. The print of a function has no value.
+66. **A text on the page has at most 64 KB, also a prompt and a response.** Decision 26 has this limit for a tool
+    only. One long message could otherwise block the browser.
+67. **A closed call shows one line of its input,** such as the command or the file, with at most 120 characters. A
+    list with only the word "Bash" does not help.
+68. **The input shows as a name and a text for each field, and not as JSON.** JSON has no line breaks, so a changed
+    file would be one line.
+69. **The browser has at most 150 entries.** "Show earlier entries" and "Show later entries" add 50, and the same
+    number goes away on the other side. The focus goes to the first new entry, because the browser check
+    showed that the place on the screen can jump by some thousand pixels.
+70. **A change of the filters keeps the first entry of the page.** A jump to a checkpoint also turns on the filter
+    of the checkpoints, because its target would not be there.
+71. **Each checkbox sends only its own change.** The browser check showed that a quick second click could take back
+    the first one, when each click sent all checkboxes.
+72. **"Tool calls" selects all five groups. "Calls that use Entire" adds its calls to the groups that are on.**
+73. **"Expand all tool calls" does not open the subagents.** Each one is a separate read of Git.
+74. **A subagent shows all its entries, 50 at a time, without the filters.** Koba reads it again for each step, and
+    keeps no text of it. An `Agent` call inside a subagent shows only its input and its result.
+75. **The download comes from Git, and not from the open session.** Koba reads all of it before the first byte, so
+    an error gives a message and not a part of a file. It needs the memory for one transcript.
+76. **The file has the name `session-<ID of the row>.jsonl`.** The title of the browser page is only "Session",
+    because a browser can send its history to other devices.
+77. **A ticket that Koba does not have links to the issue on GitHub,** when the clone has a GitHub remote and the
+    ticket is a number. A ticket of another tracker is then a text, because Koba does not know its address.
+78. **An image in the Markdown of a message goes away without a sign.** `KobaWeb.Markdown` does this on each page.
+    "Image, not shown" is for the images of the transcript.
 
 ## Limits
 
@@ -405,6 +436,7 @@ Scenario: K26-AC27 A real browser
 The tests have the identifiers in their names. The reader of the Git data has tests for its part of
 K26-AC1, AC4, AC9 to AC11, and AC21 to AC23. The reader of the transcript has tests for its part of AC3, AC5 to
 AC8, AC12, AC14, and AC16, and the access check for AC19 and AC20. The index and the list have tests for AC1 to
-AC4, AC9, AC11, AC13, AC19, and AC21 to AC25. The page of one session and the download must prove the rest.
+AC4, AC9, AC11, AC13, AC19, and AC21 to AC25. The page of one session has tests for AC5, AC8, AC12 to AC19, AC22, and AC24, and the
+download for AC6, AC19, and AC21. The evidence has the times for AC26.
 
 The owner proves K26-AC27. The evidence has the result in words, and screenshots with synthetic data only.

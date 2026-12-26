@@ -8,7 +8,9 @@
   the model, the tokens, and the branch. Koba reads them every 30 minutes, without the network and without a
   change of the repository.
 - The page says which checkpoints are not on this computer, and shows a `git fetch` command to get them.
-- Koba can read the prompts, the responses, the tool calls, and the subagents of these sessions.
+- The page of one session shows its prompts, responses, tool calls, subagents, and checkpoints. It has filters
+  with counts, "Save as default", a jump to a checkpoint, and links to the tickets of its commits.
+- "Download the transcript" gives the raw file of a session.
 - `KOBA_TRANSCRIPT_ACCESS` says who can open the agent sessions. The default, `local`, permits only this
   computer.
 
