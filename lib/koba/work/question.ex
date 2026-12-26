@@ -9,6 +9,10 @@ defmodule Koba.Work.Question do
 
   schema "work_questions" do
     belongs_to :run, Koba.Work.Run, type: :binary_id
+    # The next three are only for a question of a step (K23).
+    belongs_to :attempt, Koba.Work.Attempt, type: :binary_id
+    field :reason, :string
+    field :needed_step, :integer
     field :repository, :string
     field :number, :string
     field :step, :integer

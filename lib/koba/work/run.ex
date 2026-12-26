@@ -9,6 +9,8 @@ defmodule Koba.Work.Run do
     field :title, :string
     # "headless" or "rex"
     field :place, :string
+    # "single" is one conversation for all steps, and "steps" has an attempt for each step.
+    field :mode, :string, default: "single"
     # The label of the Rex server. Nil is the server of this computer.
     field :server, :string
     field :session, :string
