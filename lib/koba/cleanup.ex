@@ -62,6 +62,23 @@ defmodule Koba.Cleanup do
     }
   end
 
+  @doc "When a ticket was closed, or nil when the last read of the closed ones does not have it."
+  def closed_at(repository, number) do
+    read = Repo.get(Read, @id) || %Read{}
+    name = String.downcase(repository)
+
+    ticket =
+      Enum.find(
+        read.closed["tickets"] || [],
+        &(&1["number"] == number and String.downcase(&1["repository"]) == name)
+      )
+
+    with %{"closed_at" => text} <- ticket,
+         {:ok, time, _offset} <- DateTime.from_iso8601(text),
+         do: time,
+         else: (_ -> nil)
+  end
+
   defp key(item), do: {item["repository"], item["number"]}
 
   @doc "Whether all items are safe to clean. Only a clear answer to each question is safe."

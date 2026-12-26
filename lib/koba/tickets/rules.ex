@@ -4,8 +4,9 @@ defmodule Koba.Tickets.Rules do
 
   A board status that names a wait gives the state. For `In Progress`, the
   text rules decide. They read the newest comment. They read the issue body only when there
-  is no comment, because an old body can contradict later work. When no rule
-  matches, the state is `:unknown`. The rules never guess.
+  is no comment, because an old body can contradict later work. A body is mostly
+  a requirement, so it seldom asks the owner. When no rule matches, the state is
+  `:unknown`. The rules never guess. See `docs/specs/k1-observe.md`.
   """
 
   alias Koba.Tickets.{Finding, Issue}
@@ -51,7 +52,22 @@ defmodule Koba.Tickets.Rules do
   # For example: **Blocked, 2026-12-23. Waits on: the owner, a check.**
   @wait_line ~r/\A\W*[A-Z][\w ]*, \d{4}-\d\d-\d\d\. Waits on: (.+?)\.?\*\*/
 
-  @owner ~r/\b(wait\w*|until|needs?|requires?|left|open)\b.*\bowner\b|\bowner('s)? (steps?|must|has to|confirms?)\b/i
+  # What a comment says when the owner must do something.
+  @owner Regex.compile!(
+           Enum.join(
+             [
+               ~S"\b(wait\w*|until|needs?|requires?)\b.*\bowner\b",
+               ~S"\b(stays?|remains?|is|still) open\b.*\bowner\b",
+               ~S"\b(open|left):.*\bowner\b",
+               ~S"\b(open (\w+ )?|left )for the owner\b",
+               ~S"\bowner('s)? (steps?|must|has to|confirms?)\b"
+             ],
+             "|"
+           ),
+           "i"
+         )
+  # The text of an issue has requirements about the owner, so only this ticket itself can wait.
+  @ticket_waits ~r/^((this|the) (ticket|issue) )?(waits|is waiting|is blocked|(stays|remains|is) open)\b.*\bowner\b/i
   @not_built ~r/\bno code\b|\bnot on main\b|\bnot built\b/i
   @open ~r/^open:/i
 
@@ -59,6 +75,17 @@ defmodule Koba.Tickets.Rules do
   def infer(issue, opts)
 
   def infer(%Issue{board_status: "Todo"}, _opts), do: %Finding{state: :new, rule: "not_started"}
+
+  # An old comment with a wait does not count.
+  def infer(%Issue{board_status: "Done"} = issue, _opts) do
+    %Finding{
+      state: :done,
+      rule: "board_status",
+      quote: "Board status: Done",
+      source_url: issue.url,
+      since: issue.board_status_at || issue.created_at
+    }
+  end
 
   def infer(%Issue{board_status: status} = issue, _opts) when is_map_key(@statuses, status) do
     {state, waiting_for} = @statuses[status]
@@ -102,9 +129,10 @@ defmodule Koba.Tickets.Rules do
   end
 
   defp source(%Issue{comments: []} = issue),
-    do: %{body: issue.body || "", url: issue.url, created_at: issue.created_at}
+    do: %{body: issue.body || "", url: issue.url, created_at: issue.created_at, comment?: false}
 
-  defp source(%Issue{comments: comments}), do: Enum.max_by(comments, & &1.created_at, DateTime)
+  defp source(%Issue{comments: comments}),
+    do: comments |> Enum.max_by(& &1.created_at, DateTime) |> Map.put(:comment?, true)
 
   defp missing_release(sentences, tags, source) do
     found =
@@ -130,7 +158,10 @@ defmodule Koba.Tickets.Rules do
   end
 
   defp owner(sentences, released?, source) do
-    if sentence = Enum.find(sentences, &(&1 =~ @owner)) do
+    # A text that names a release reports work, so it is not only a requirement.
+    words = if source.comment? or released?, do: @owner, else: @ticket_waits
+
+    if sentence = Enum.find(sentences, &(&1 =~ words)) do
       state = if released?, do: :accepting, else: :waiting_answer
       finding(state, "owner_action", sentence, source, waiting_for: :person)
     end

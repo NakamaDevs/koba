@@ -18,8 +18,14 @@ defmodule KobaWeb.HomeLive do
   def handle_info(event, socket) when event in [:observed, :workspace_observed],
     do: {:noreply, load(socket)}
 
-  defp load(socket) do
-    board = Board.report()
+  defp load(socket),
+    do: assign(socket, report: Board.report(), config_error: Workspace.report().config_error)
+
+  @impl true
+  def render(assigns) do
+    # Not with the name of the saved value: LiveView would compare it with that one, and not with the
+    # last one on the page.
+    board = Board.with_agents(assigns.report, assigns.work)
 
     in_work =
       board.tickets
@@ -30,17 +36,14 @@ defmodule KobaWeb.HomeLive do
 
     {busy, quiet} = Enum.split_with(board.repositories, &(&1.active > 0 or &1.in_work > 0))
 
-    assign(socket,
-      board: board,
-      in_work: in_work,
-      busy: Enum.sort_by(busy, &{-&1.waiting, -&1.in_work, -&1.active, -&1.open}),
-      quiet: Enum.filter(quiet, &(&1.open > 0)),
-      config_error: Workspace.report().config_error
-    )
-  end
+    assigns =
+      assign(assigns,
+        board: board,
+        in_work: in_work,
+        busy: Enum.sort_by(busy, &{-&1.waiting, -&1.in_work, -&1.active, -&1.open}),
+        quiet: Enum.filter(quiet, &(&1.open > 0))
+      )
 
-  @impl true
-  def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash} work={@work}>
       <div>

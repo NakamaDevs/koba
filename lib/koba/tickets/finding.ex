@@ -15,6 +15,7 @@ defmodule Koba.Tickets.Finding do
     :accepting,
     :blocked,
     :stale,
+    :done,
     :unknown
   ]
   @waits [:person, :agent, :check, :release, :deploy, :issue, :external]

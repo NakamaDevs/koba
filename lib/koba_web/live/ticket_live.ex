@@ -28,6 +28,9 @@ defmodule KobaWeb.TicketLive do
 
     assigns =
       assign(assigns,
+        # Not a new `ticket`: LiveView would compare it with the saved one, and not with the last
+        # one on the page.
+        finding: Koba.Board.with_agent(assigns.ticket, assigns.work).finding,
         step: Work.step(assigns.work.active, assigns.ticket),
         asking: asking,
         # The callout says it. Without an active agent, the button starts one, so it stays.
@@ -64,7 +67,7 @@ defmodule KobaWeb.TicketLive do
           <h1 class="text-2xl font-semibold tracking-tight">
             {number(@ticket.number)} {@ticket.title}
           </h1>
-          <.state_badge finding={@ticket.finding} />
+          <.state_badge finding={@finding} />
         </div>
         <div class="flex items-center gap-2">
           <.work_button :if={!@decides?} ticket={@ticket} work={@work} />
@@ -144,25 +147,25 @@ defmodule KobaWeb.TicketLive do
         <.card_header>
           <.card_title class="text-lg">Evidence</.card_title>
           <.card_description>
-            Rule: <code>{@ticket.finding.rule}</code>
-            <span :if={@ticket.finding.since}>
-              · Since {Calendar.strftime(@ticket.finding.since, "%Y-%m-%d")}
+            Rule: <code>{@finding.rule}</code>
+            <span :if={@finding.since}>
+              · Since {Calendar.strftime(@finding.since, "%Y-%m-%d")}
             </span>
           </.card_description>
         </.card_header>
         <.card_content class="space-y-4">
-          <p :if={@ticket.finding.missing_releases != []}>
-            Missing releases: {Enum.join(@ticket.finding.missing_releases, ", ")}
+          <p :if={@finding.missing_releases != []}>
+            Missing releases: {Enum.join(@finding.missing_releases, ", ")}
           </p>
-          <blockquote :if={@ticket.finding.quote} class="border-l-2 pl-4 italic">
-            {@ticket.finding.quote}
+          <blockquote :if={@finding.quote} class="border-l-2 pl-4 italic">
+            {@finding.quote}
           </blockquote>
-          <p :if={!@ticket.finding.quote} class="text-sm text-muted-foreground">
+          <p :if={!@finding.quote} class="text-sm text-muted-foreground">
             No text supports a state for this ticket.
           </p>
           <a
-            :if={@ticket.finding.source_url}
-            href={@ticket.finding.source_url}
+            :if={@finding.source_url}
+            href={@finding.source_url}
             class={button_variant(%{variant: "link", size: "sm"}) <> " px-0!"}
           >
             Source

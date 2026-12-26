@@ -39,15 +39,8 @@ defmodule KobaWeb.TicketsLive do
     unknown = Enum.reject(only, &Board.selected?(&1, board.names))
     report = Workspace.report()
 
-    # Tickets that nobody started are the last.
-    tickets =
-      Enum.sort_by(
-        board.tickets,
-        &{Board.idle?(&1), &1.finding.state, &1.repository, Board.order(&1.number)}
-      )
-
     assign(socket,
-      board: board,
+      report: board,
       others:
         if(only == [],
           do: board.names,
@@ -56,8 +49,7 @@ defmodule KobaWeb.TicketsLive do
       unknown: if(only == [], do: [], else: Enum.map(unknown, &{&1, linear(report, &1)})),
       many?: length(board.repositories) > 1,
       done: Cleanup.report(only),
-      count: length(tickets),
-      tickets: if(socket.assigns.all?, do: tickets, else: Enum.take(tickets, @limit)),
+      count: length(board.tickets),
       config_error: report.config_error,
       key_missing?: Trackers.key_missing?(report.config)
     )
@@ -82,8 +74,27 @@ defmodule KobaWeb.TicketsLive do
   defp missing(%{missing_releases: []}), do: nil
   defp missing(%{missing_releases: missing}), do: Enum.join(missing, ", ")
 
+  # Tickets that nobody started are the last, and before them the ones that are done.
+  defp rank(ticket) do
+    group =
+      cond do
+        Board.idle?(ticket) -> 2
+        ticket.finding.state == :done -> 1
+        true -> 0
+      end
+
+    {group, ticket.finding.state, ticket.repository, Board.order(ticket.number)}
+  end
+
   @impl true
   def render(assigns) do
+    # Not with the name of the saved value: LiveView would compare it with that one, and not with the
+    # last one on the page.
+    board = Board.with_agents(assigns.report, assigns.work)
+    tickets = Enum.sort_by(board.tickets, &rank/1)
+    tickets = if assigns.all?, do: tickets, else: Enum.take(tickets, @limit)
+    assigns = assign(assigns, board: board, tickets: tickets)
+
     ~H"""
     <Layouts.app flash={@flash} work={@work}>
       <div>

@@ -70,6 +70,77 @@ defmodule Koba.Tickets.RulesTest do
     assert Rules.infer(issue(body: body), tags: []).state == :unknown
   end
 
+  @features [
+    "A message closes open questions with the words of the owner.",
+    "The page opens the file of the owner, and nothing is left open for later owners.",
+    "The left column has the name of the owner."
+  ]
+
+  test "K1-AC12 a sentence about a feature is not a question" do
+    for text <- @features do
+      assert Rules.infer(issue(body: text), tags: []).state == :unknown
+      assert Rules.infer(issue(comments: [comment(text)]), tags: []).state == :unknown
+    end
+
+    # In the text of an issue, these are requirements.
+    for text <- [
+          "The draft stays until the owner adds it.",
+          "A release needs a yes of the owner.",
+          "When an agent waits for the owner, the page shows it.",
+          "The owner must confirm each removal."
+        ] do
+      assert Rules.infer(issue(body: text), tags: []).state == :unknown
+    end
+  end
+
+  describe "K1-AC13 a real question in a ticket without an agent" do
+    test "a comment asks the owner" do
+      for text <- [
+            "This waits for the owner.",
+            "The owner must decide: CSV or JSON?",
+            "This needs a decision of the owner.",
+            "It requires a yes from the owner.",
+            "Nothing moves until the owner answers.",
+            "The ticket stays open until the owner decides.",
+            "Open: the owner selects the format.",
+            "Open questions for the owner: which format?",
+            "There are two open questions for the owner.",
+            "One decision is left for the owner.",
+            "Left: a decision of the owner."
+          ] do
+        finding = Rules.infer(issue(comments: [comment(text)]), tags: [])
+        assert {text, finding.state, finding.waiting_for} == {text, :waiting_answer, :person}
+        assert finding.quote == text
+      end
+    end
+
+    test "a later comment is the answer" do
+      question = %{comment("The owner must decide.") | created_at: ~U[2026-12-10 00:00:00Z]}
+      comments = [question, comment("Use CSV.")]
+      assert Rules.infer(issue(comments: comments), tags: []).state == :unknown
+    end
+
+    test "the text says that this ticket waits" do
+      for text <- [
+            "This ticket waits for the owner to select a format.",
+            "Waits for the owner.",
+            "This issue stays open until the owner decides."
+          ] do
+        assert {text, Rules.infer(issue(body: text), tags: []).state} == {text, :waiting_answer}
+      end
+    end
+  end
+
+  test "K1-AC10 a ticket that is Done on the board waits for nobody" do
+    comments = [comment("**Blocked, 2026-12-23. Waits on: the owner, a check.**")]
+    at = ~U[2026-12-24 09:00:00Z]
+
+    finding =
+      Rules.infer(issue(board_status: "Done", board_status_at: at, comments: comments), tags: [])
+
+    assert %{state: :done, waiting_for: nil, since: ^at, quote: "Board status: Done"} = finding
+  end
+
   describe "K1-AC5 a ticket that waits for a release" do
     test "names each version that has no tag" do
       body = "Open: the desktop 0.12.0 and mobile 0.8.0 releases."

@@ -75,6 +75,7 @@ defmodule KobaWeb.CoreComponents do
     releasing: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-950 dark:text-fuchsia-300",
     accepting: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300",
     blocked: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
+    done: "bg-green-700 text-white dark:bg-green-800 dark:text-green-50",
     stale: "bg-stone-300 text-stone-900 dark:bg-stone-600 dark:text-stone-50",
     unknown: "border-dashed border-muted-foreground bg-transparent text-muted-foreground"
   }
