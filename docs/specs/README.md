@@ -31,11 +31,12 @@ earlier one then names it.
 | [K24](k24-planner-rules.md) | The planner uses the spec and plan files of a repository | [#30](https://github.com/NakamaDevs/koba/issues/30) | `v0.19.0` |
 | [K25](k25-plan-page.md) | A Plan page in the top menu | [#36](https://github.com/NakamaDevs/koba/issues/36) | `v0.20.0` |
 | [K26](k26-sessions.md) | Agent sessions from local Entire checkpoints | [#37](https://github.com/NakamaDevs/koba/issues/37) | `v0.21.0` |
+| [K27](k27-icon-names.md) | Show the missing warning icons | [#42](https://github.com/NakamaDevs/koba/issues/42) | `v0.22.0` |
 
 ## Not written yet
 
 These issues have the status `Needs spec` on the [board](../project-board.md). The next free
-number is K27.
+number is K28.
 
 | Issue | What the spec must decide |
 |---|---|

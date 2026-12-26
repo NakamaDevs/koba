@@ -453,7 +453,7 @@ defmodule KobaWeb.TaskLive do
         </.card_header>
         <.card_content class="space-y-6">
           <.alert :if={@run && @run.error} id="run-error" variant="destructive">
-            <.lucide name="lucide-circle-alert" />
+            <.lucide name="lucide-circle-exclamation-point" />
             <.alert_title>{@run.error}</.alert_title>
           </.alert>
 
@@ -515,7 +515,7 @@ defmodule KobaWeb.TaskLive do
               Send {if length(@confirm) == 1, do: "this report", else: "these reports"} to Discord?
             </p>
             <.alert :if={@publish_problem} id="publish-problem" variant="destructive">
-              <.lucide name="lucide-circle-alert" />
+              <.lucide name="lucide-circle-exclamation-point" />
               <.alert_title>{@publish_problem}.</.alert_title>
             </.alert>
             <ul class="space-y-1 text-sm">

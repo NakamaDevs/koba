@@ -38,6 +38,9 @@
 - An agent that stopped without a question shows "finished its turn" and not "your turn". The page
   says that nothing is necessary.
 - An agent in Rex can run `gh release list` and `gh release view` without a question in the terminal.
+- The icons of five warnings are visible again: the message of an error, an error in `koba.json`, the error
+  of a run, the error before a report goes out, and "check first". A test finds an icon name that does not
+  exist.
 
 ## [0.21.0] - 2026-12-26
 

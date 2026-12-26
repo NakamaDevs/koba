@@ -81,11 +81,13 @@ defmodule KobaWeb.TicketsLiveTest do
     assert_redirect(view, ~p"/tickets")
   end
 
-  test "K2-AC3 an alert shows that a ticket does not exist", %{conn: conn} do
+  test "K2-AC3 K27-AC1 an alert shows that a ticket does not exist", %{conn: conn} do
     {:ok, view, _html} =
       conn |> live(~p"/tickets/example/repo/999") |> follow_redirect(conn, ~p"/tickets")
 
     assert has_element?(view, "#flash-error [role=alert][data-part=root]", "Ticket not found")
+
+    assert has_element?(view, "#flash-error .lucide-circle-exclamation-point")
 
     # The alert adds left padding to each element after its icon. That padding hid Close.
     refute has_element?(view, "#flash-error [role=alert] > span ~ button")
@@ -175,7 +177,7 @@ defmodule KobaWeb.TicketsLiveTest do
            )
   end
 
-  test "K5-AC1 K5-AC3 K5-AC5 the leftovers are below the open tickets", %{conn: conn} do
+  test "K5-AC1 K5-AC3 K5-AC5 K27-AC1 the leftovers are below the open tickets", %{conn: conn} do
     item = %{
       "repository" => "example/repo",
       "number" => 9,
@@ -214,6 +216,12 @@ defmodule KobaWeb.TicketsLiveTest do
     assert has_element?(view, "#done-example-repo-9", "3.0 GB")
     assert has_element?(view, "#done-example-repo-9", ".worktrees/GH-9-x")
     assert has_element?(view, "#done-example-repo-8 [data-verdict=check]", "check first")
+
+    assert has_element?(
+             view,
+             "#done-example-repo-8 [data-verdict=check] .lucide-triangle-exclamation-point"
+           )
+
     assert has_element?(view, "#done-example-repo-8", "2 changed files")
     assert has_element?(view, "#shared", "Dart packages")
     assert has_element?(view, "#shared", "2.0 GB")

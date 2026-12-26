@@ -154,12 +154,21 @@ defmodule KobaWeb.TasksLiveTest do
     refute has_element?(view, "#confirm")
   end
 
-  test "K15-AC4 says what is missing before a publication", %{conn: conn} do
+  test "K15-AC4 K27-AC1 says what is missing before a publication", %{conn: conn} do
     ended_run()
     {:ok, view, _} = live(conn, ~p"/tasks/weekly")
     view |> element("#run-step-publish") |> render_click()
     assert has_element?(view, "#publish-problem", "OSHABERI_API_TOKEN")
+    assert has_element?(view, "#publish-problem .lucide-circle-exclamation-point")
     assert has_element?(view, "#publish[disabled]")
+  end
+
+  test "K27-AC1 the error of a run has its icon", %{conn: conn} do
+    run = Tasks.open("weekly", "manual")
+    Tasks.close(run.id, "failed", "Linear did not answer")
+    {:ok, view, _} = live(conn, ~p"/tasks/weekly")
+    assert has_element?(view, "#run-error", "Linear did not answer")
+    assert has_element?(view, "#run-error .lucide-circle-exclamation-point")
   end
 
   test "a page loads at most one time for each pause" do

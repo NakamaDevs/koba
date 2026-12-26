@@ -43,7 +43,7 @@ defmodule KobaWeb.CoreComponents do
           <.lucide name="lucide-x" />
         </.button>
         <.lucide
-          name={if @kind == :error, do: "lucide-circle-alert", else: "lucide-info"}
+          name={if @kind == :error, do: "lucide-circle-exclamation-point", else: "lucide-info"}
           class="size-5"
         />
         <.alert_title :if={@title}>{@title}</.alert_title>
@@ -250,7 +250,7 @@ defmodule KobaWeb.CoreComponents do
   def config_notice(assigns) do
     ~H"""
     <.alert :if={@error} id="config-error" variant="destructive">
-      <.lucide name="lucide-circle-alert" />
+      <.lucide name="lucide-circle-exclamation-point" />
       <.alert_title>koba.json has an error</.alert_title>
       <.alert_description>{@error}. Koba uses the last good file.</.alert_description>
     </.alert>

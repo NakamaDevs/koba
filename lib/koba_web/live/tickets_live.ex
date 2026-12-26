@@ -372,7 +372,7 @@ defmodule KobaWeb.TicketsLive do
   defp verdict_text(:in_use), do: "in use"
 
   defp verdict_icon(:safe), do: "lucide-check"
-  defp verdict_icon(:check), do: "lucide-triangle-alert"
+  defp verdict_icon(:check), do: "lucide-triangle-exclamation-point"
   defp verdict_icon(:in_use), do: "lucide-play"
 
   defp verdict_color(:safe),

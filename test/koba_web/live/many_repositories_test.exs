@@ -173,7 +173,7 @@ defmodule KobaWeb.ManyRepositoriesTest do
   """
 
   @tag :tmp_dir
-  test "K7-AC4 K7-AC5 K7-AC6 the map, an error in the file, and a missing key",
+  test "K7-AC4 K7-AC5 K7-AC6 K27-AC1 the map, an error in the file, and a missing key",
        %{conn: conn, tmp_dir: root} do
     path = Path.join(root, "koba.json")
     File.write!(path, @config)
@@ -202,6 +202,7 @@ defmodule KobaWeb.ManyRepositoriesTest do
     for page <- [~p"/", ~p"/map", ~p"/repositories", ~p"/tickets"] do
       {:ok, view, _html} = live(conn, page)
       assert has_element?(view, "#config-error", "not valid JSON")
+      assert has_element?(view, "#config-error .lucide-circle-exclamation-point")
     end
   end
 
