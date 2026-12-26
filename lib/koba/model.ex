@@ -31,7 +31,9 @@ defmodule Koba.Model do
   end
 
   defp headless(command, input, options) do
-    folder = Path.join(System.tmp_dir!(), "koba-model-#{System.unique_integer([:positive])}")
+    # Two servers of Koba can count to the same number.
+    name = "koba-model-#{System.pid()}-#{System.unique_integer([:positive])}"
+    folder = Path.join(System.tmp_dir!(), name)
     private!(folder)
     file = Path.join(folder, "input.txt")
 
