@@ -255,10 +255,9 @@ defmodule KobaWeb.PlanComponents do
         <div
           :if={@item.parts != @item.written_for}
           data-other-parts
-          role="status"
           class="space-y-2 rounded-md border border-amber-500/50 p-3 text-sm"
         >
-          <p>
+          <p role="status">
             The text of this draft is for other parts: {written_for(@item)}. You can write the drafts
             again, or add this draft as it is.
           </p>

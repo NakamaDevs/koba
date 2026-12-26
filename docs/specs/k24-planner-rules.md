@@ -37,6 +37,7 @@ draft becomes a ticket. The files are the ones of [K19](k19-instruction-files.md
    The text at the button says so. Texts that the owner changed go to the model as earlier drafts.
 10. **The line comes only from the selected parts.** When a draft has or had parts, Koba removes
     another `Parts:` line from its text. If not, the ticket could name a part that the owner removed.
+    The names are in alphabetical order, as on the page.
 11. **The page reads the names of the parts one time.** Load the page again to see a new part. A
     part that a draft has and that does not exist now stays, until the owner removes it.
 12. **Without files, the instructions for the model are the same text as before.**
