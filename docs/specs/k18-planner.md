@@ -9,8 +9,8 @@ a plan. I correct them, and then they are tickets that are ready to start.
 
 ## Decisions
 
-1. **The page of the tickets has the prompt** when it shows one repository or more. With more than
-   one, I select the repository.
+1. **The Plan page has the prompt** since [K25](k25-plan-page.md). Before, the page of the tickets had
+   it. With more than one repository, I select one.
 2. **The model only reads.** It gets the clone of the repository, the open tickets, and the
    prompt. It has the tools to read and to search files, and no other tool. It gives 1 to 10
    items, and says which open ticket already covers a part of the idea. The model can run in a Rex
