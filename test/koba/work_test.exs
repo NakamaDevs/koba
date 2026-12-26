@@ -104,6 +104,32 @@ defmodule Koba.WorkTest do
     assert read(root, "claude.args") =~ "--session-id"
   end
 
+  test "K17-AC5 the Rex app of this computer shows the session", %{root: root} do
+    app = fn id, transport ->
+      %{
+        client_id: id,
+        connection_state: "connected",
+        connected_at: "2026-12-26T0#{String.length(id)}:00:00Z",
+        info: %{kind: "app", label: id},
+        principal: %{transport: transport}
+      }
+    end
+
+    clients = fn list ->
+      File.write!(Path.join(root, "clients.json"), Jason.encode!(%{clients: list}))
+    end
+
+    {:ok, run} = Work.start(ticket(), %{"place" => "rex"})
+    run = wait_for(run.id, & &1.session)
+
+    clients.([app.("far", "tailscale"), app.("here", "unix")])
+    assert :ok = Work.Rex.show(run)
+    assert read(root, "rex.log") =~ "-C here do session.select session_id=session:1"
+
+    clients.([])
+    assert {:error, "Open the Rex app first" <> _} = Work.Rex.show(run)
+  end
+
   test "K17-AC2 another server needs a folder" do
     assert {:error, "Set the folder" <> _} =
              Work.start(ticket(), %{"place" => "rex", "server" => "mini"})

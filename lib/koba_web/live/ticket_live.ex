@@ -24,6 +24,8 @@ defmodule KobaWeb.TicketLive do
 
   @impl true
   def render(assigns) do
+    assigns = assign(assigns, :step, Work.step(assigns.work.active, assigns.ticket))
+
     ~H"""
     <Layouts.app flash={@flash} work={@work}>
       <.breadcrumb>
@@ -68,7 +70,7 @@ defmodule KobaWeb.TicketLive do
         <.card_header>
           <.card_title class="text-lg">Agent</.card_title>
           <.card_description>
-            The step here is the word of the agent. The steps below come from Git, the pull requests, and the board.
+            The agent says its own step. Below, Git, the pull requests, and the board also count.
             <.link
               navigate={~p"/steps?#{[repo: @ticket.repository]}"}
               class="underline underline-offset-4"
@@ -94,31 +96,31 @@ defmodule KobaWeb.TicketLive do
         </.card_content>
       </.card>
 
-      <.card :if={@ticket.step}>
+      <.card :if={@step}>
         <.card_header>
           <.card_title class="text-lg">
-            Step {@ticket.step.number} of 20: {@ticket.step.name}
+            Step {@step.number} of 20: {@step.name}
           </.card_title>
           <.card_description>
-            {@ticket.step.reason} Koba does not check the earlier steps one by one.
+            {@step.reason} Koba does not check the earlier steps one by one.
           </.card_description>
         </.card_header>
         <.card_content class="space-y-4">
-          <.progress value={@ticket.step.number * 5} class="h-2" aria-label="Steps" />
+          <.progress value={@step.number * 5} class="h-2" aria-label="Steps" />
           <ol id="steps" class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <li
               :for={{number, name} <- Koba.Tickets.Progress.steps()}
-              aria-current={number == @ticket.step.number && "step"}
+              aria-current={number == @step.number && "step"}
               class={[
                 "flex items-center gap-2",
-                number == @ticket.step.number && "font-semibold",
-                number > @ticket.step.number && "text-muted-foreground"
+                number == @step.number && "font-semibold",
+                number > @step.number && "text-muted-foreground"
               ]}
             >
               <.lucide name={
                 cond do
-                  number < @ticket.step.number -> "lucide-check"
-                  number == @ticket.step.number -> "lucide-circle-dot"
+                  number < @step.number -> "lucide-check"
+                  number == @step.number -> "lucide-circle-dot"
                   true -> "lucide-circle"
                 end
               } />

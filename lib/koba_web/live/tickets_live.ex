@@ -270,7 +270,7 @@ defmodule KobaWeb.TicketsLive do
                   </.link>
                 </.table_cell>
                 <.table_cell><.state_badge finding={ticket.finding} /></.table_cell>
-                <.table_cell><.step step={ticket.step} /></.table_cell>
+                <.table_cell><.step step={Koba.Work.step(@work.active, ticket)} /></.table_cell>
                 <.table_cell>
                   <.wait_label wait={ticket.finding.waiting_for} detail={missing(ticket.finding)} />
                 </.table_cell>

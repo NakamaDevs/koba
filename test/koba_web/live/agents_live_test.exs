@@ -44,7 +44,10 @@ defmodule KobaWeb.AgentsLiveTest do
     assert has_element?(view, "#agent [data-agent-step='7']", "Tests and code")
     assert has_element?(view, "#agent [data-agent-message]", "Which color?")
 
+    # Git and the board still say step 1.
+    assert has_element?(view, "#steps [aria-current=step]", "7. Tests and code")
     {:ok, list, _} = live(conn, ~p"/tickets")
+    assert has_element?(list, "#ticket-example-repo-1 [data-step='7']")
 
     assert has_element?(
              list,

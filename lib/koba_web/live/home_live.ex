@@ -109,7 +109,7 @@ defmodule KobaWeb.HomeLive do
                   </.link>
                 </p>
               </div>
-              <.step step={ticket.step} />
+              <.step step={Koba.Work.step(@work.active, ticket)} />
               <div class="w-40"><.local_work work={ticket.work} /></div>
               <.work_button ticket={ticket} work={@work} />
             </li>

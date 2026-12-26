@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-26
+
+### Fixed
+
+- "Open in the Rex app" works when more than one Rex app is connected. It uses the one of this
+  computer.
+- The step of a ticket follows its agent, on the ticket and in the lists. Before, it stayed at
+  "Backlog" until the next read of Git and the board.
+
 ## [0.14.0] - 2026-12-26
 
 ### Added

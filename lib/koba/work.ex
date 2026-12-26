@@ -33,6 +33,23 @@ defmodule Koba.Work do
 
   def of(active, ticket), do: active[id(ticket.repository, ticket.number)]
 
+  @doc """
+  The step of a ticket. The word of an active agent counts when it is further than what Git and
+  the board show, because Koba reads them only at times.
+  """
+  def step(active, ticket) do
+    run = of(active, ticket)
+    known = (ticket.step && ticket.step.number) || 0
+
+    if run && run.step && run.step > known,
+      do:
+        Koba.Tickets.Progress.step(
+          run.step,
+          "The agent says this. Git and the board do not show it yet."
+        ),
+      else: ticket.step
+  end
+
   @doc "The last agents, the active ones first."
   def last(limit \\ 30) do
     Repo.all(

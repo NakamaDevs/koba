@@ -123,6 +123,7 @@ defmodule Koba.Tickets.Progress do
   defp count(1, word), do: "1 #{word}"
   defp count(number, word), do: "#{number} #{word}s"
 
-  defp step(number, reason),
+  @doc "The step with this number, and why the ticket is there."
+  def step(number, reason),
     do: %{number: number, name: Enum.at(@names, number - 1), reason: reason}
 end

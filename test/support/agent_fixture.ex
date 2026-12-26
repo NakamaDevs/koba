@@ -51,6 +51,7 @@ defmodule Koba.AgentFixture do
     case "$1 $2" in
       "server status") echo "  https: https://here.example.ts.net" ;;
       "hosts check") echo '{"hosts":[{"label":"mini","status":"reachable","endpoint":"https://mini.example.ts.net"},{"label":"old","status":"unreachable","endpoint":"ssh://old"}]}' ;;
+      "client ls") cat "#{root}/clients.json" ;;
       "new "*)
         while [ "$1" != -- ]; do shift; done; shift
         HOME="#{home}" PATH="#{bin}:$PATH" "$@" > /dev/null 2>&1

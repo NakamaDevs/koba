@@ -298,7 +298,9 @@ defmodule KobaWeb.CoreComponents do
             <p class="text-sm">{ticket.finding.quote}</p>
             <p class="text-sm text-muted-foreground">
               Since {Calendar.strftime(ticket.finding.since, "%Y-%m-%d")}
-              <span :if={ticket.step}>· Step {ticket.step.number} of 20: {ticket.step.name}</span>
+              <span :if={step = Koba.Work.step(@work.active, ticket)}>
+                · Step {step.number} of 20: {step.name}
+              </span>
             </p>
             <KobaWeb.WorkComponents.work_button ticket={ticket} work={@work} />
           </li>

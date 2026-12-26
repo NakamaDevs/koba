@@ -23,7 +23,8 @@ forward, also when I am at another computer.
    through Rex. No port is open for it. A line has the name of the tool and its description,
    not the command or the output.
 5. **The agent says its step** with a small program. Koba shows it as the word of the agent. The
-   step from Git, the pull requests, and the board stays apart, because it is evidence.
+   step from Git, the pull requests, and the board is evidence. The page shows the further one of
+   the two, and says when it is only the word of the agent (0.14.1).
 6. **The owner helps.** The page shows the last answer and the question of the agent. The owner
    writes a message, or sends the agent to a step. A headless agent continues the same
    conversation. For a Rex agent, the page also shows its terminal and sends a key.
