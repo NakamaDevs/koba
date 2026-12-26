@@ -1,6 +1,6 @@
 # K24: The planner uses the spec and plan files of a repository
 
-Issue: #30. Release: not released. State: built. The owner accepted the decisions 1 to 5 in the
+Issue: #30. Release: `v0.19.0`. State: built. The owner accepted the decisions 1 to 5 in the
 issue on 2026-12-26.
 
 ## Goal
