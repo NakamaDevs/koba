@@ -1,0 +1,348 @@
+# K26: Agent sessions from local Entire checkpoints
+
+Issue: #37. Release: not yet. State: in work. The reader of the Git data is built. The transcript, the
+index, and the pages are not. The issue has the number K22 in its text. That number belongs to
+[another spec](k22-repository-setup.md), so each criterion has the number K26 here.
+
+## Goal
+
+I open the agent sessions of my repositories in Koba, from the checkpoints in the local clones. Koba
+needs no account and no network for this, and it uploads nothing.
+
+This is phase 1 of 3.
+
+## Answers of the owner
+
+1. **The title is in the local database,** with at most 120 characters. The owner accepted this on
+   2026-12-26. Without it, Koba must read each large transcript again after each start.
+2. **The pages are closed for other devices by default.** The owner accepted this on 2026-12-26.
+
+The owner left the other questions of the issue to the agent. These are the choices:
+
+3. **`person` is sufficient as the second value of the setting.** K17 uses the same rule.
+4. **A response that also has thinking is an intermediate step,** and it is hidden at first. The page
+   shows the number of hidden entries, so nothing disappears without a sign.
+5. **The time limits of the issue stay.** Decision 17 has them. A measurement can change them.
+
+## The format
+
+Koba reads checkpoints that [Entire](https://entire.io) writes. A look at a real clone on 2026-12-26
+gave these facts. It read names of fields, types, and counts only.
+
+| Point | Result |
+|---|---|
+| Ref | `refs/entire/checkpoints/<shard>/<ULID>` names a commit. The shard is the last two characters of the ID |
+| History | The commit of a ref can have a parent that no ref names. Koba reads only the commit of the ref |
+| Files at the top | `metadata.json`, and `tasks/<tool_use_id>/` with `task.json` and `agent-<id>.jsonl` |
+| Files of a session | `0/metadata.json`, `0/full.jsonl`, `0/transcript.jsonl`, `0/content_hash.txt`, and sometimes `0/prompt.txt` |
+| `sessions[]` | Has the paths `metadata`, `transcript`, `compact_transcript`, `content_hash`, and `prompt`. A path starts with `/`, and that is the top of the checkpoint. An absent `prompt` is an empty text |
+| Parts | `full.jsonl`, `full.jsonl.001`, and so on. A part ends at the end of a line, but it can have no newline there |
+| Order | In each session, a newer ULID also has a newer `created_at` and a transcript that is not smaller |
+| Cumulative | The newest transcript starts with the bytes of the older one, in each pair that was read |
+| `checkpoint_transcript_start` | A number of lines of the full transcript. It is absent in most first checkpoints, and also in some later ones |
+| `session_token_usage` | For the full session: it never gets smaller. It is often not the sum of the `usage` fields in the transcript |
+| `token_usage` | For one checkpoint. It can be absent |
+| Subagents | The newest checkpoint has the older subagents in only 1 of 15 sessions |
+| `checkpoint_remote` | In `strategy_options` of `.entire/settings.json`: `{"provider": "github", "repo": "owner/name"}` |
+| Trailer | `Entire-Checkpoint: <ULID>` in a commit. Some of these IDs have no local ref |
+
+The real data had no checkpoint with two sessions, no ID in lower case, no legacy branch, and one
+agent only. The synthetic data covers the first three.
+
+## Decisions
+
+**Access**
+
+1. The session pages and the download open only for a direct request on this computer. All of these must
+   be true: the peer address is loopback, the host is `localhost`, `127.0.0.1`, or `::1`, and there is no
+   header of a proxy (`forwarded`, `x-forwarded-*`, `x-real-ip`, `tailscale-*`).
+2. `may_act` of K17 is not sufficient, because it also accepts a person that Tailscale names. The sessions
+   get their own check.
+3. The setting is `KOBA_TRANSCRIPT_ACCESS` in `mise.local.toml`. `local` is the default. `person` also
+   permits a person that Tailscale names. Another value works as `local`. A change needs a restart, and no
+   page can change it.
+4. A refused request gets a page that says why. It has no title, count, or repository name.
+5. Logs, errors, and the runs on the Tasks page have only counts and kinds of errors. They have no title,
+   text, or session ID that this feature writes. In development, Koba sends its logs to each open browser,
+   so this rule is important.
+
+**Read**
+
+6. Koba reads with `git for-each-ref`, `git cat-file --batch`, `git ls-tree`, `git log`, and `git config`.
+   Each call has `--no-optional-locks`, `-c protocol.allow=never`, and `GIT_NO_LAZY_FETCH=1`. Without these,
+   a partial clone could fetch a missing object from the server.
+7. IDs compare without case. For a session, the checkpoint with the newest ULID gives the transcript. The
+   older ones give only their position and data.
+8. Koba uses one clone for each repository, as on its other pages. It uses a submodule only when there is
+   no clone. Worktrees share the refs of their clone. A repository without a GitHub remote has its folder as
+   its name.
+9. The paths in `sessions[]`, the settings, and the transcript are untrusted. Koba refuses a path with `..`
+   or a control character. It removes one `/` at the start, and refuses an empty part of a path.
+10. Claude Code sessions use `full.jsonl` and its parts, in the order of their numbers. When this file is
+    absent, or the agent is another one, Koba uses `transcript.jsonl` and says that thinking is absent.
+11. An unknown record type or a broken line does not stop the read. The page shows the number of lines that
+    it left out.
+12. When a repository has `.entire/settings.json` or a checkpoint trailer, but no local ref, the page shows a
+    `git fetch` command. The command has no `+`, so it does not force a change of a local ref. A test with
+    Git 2.54 confirmed this. Koba makes it only from a remote name or an `owner/name` that is valid, and
+    never runs it. Koba cannot know without the network if the server has the refs, and the page says so.
+
+**Index and speed**
+
+13. The database keeps the index: IDs, commit SHA, repository, branch, agent, model, times, tokens, changed
+    files, counts, commits, issue numbers, and the title of at most 120 characters. It keeps no other text.
+14. The list comes from the metadata first. Koba then reads the titles in the background, one session at a
+    time. Until then, a row says "Title not read yet".
+15. A result is saved by commit SHA and by the version of the rules. A new SHA or a new version causes a new
+    read.
+16. The raw text of an open session stays in memory only, for at most 2 sessions. It goes away 5 minutes after
+    the last page closes. Koba decodes it line by line, and the page gets at most 50 entries at a time.
+17. The time limits are below. Measure them with synthetic data of this size, and then on the computer of the
+    owner. The evidence has only the numbers.
+
+    | What | Limit |
+    |---|---|
+    | Sessions page from the index | 500 ms |
+    | First index of 1,000 checkpoints, without titles | 10 s, in the background |
+    | Next read without a change | 1 s |
+    | First entries of a session of 60 MB | 5 s, with a sign that it loads |
+    | More entries, a filter, or a jump in an open session | 500 ms |
+
+**Filters and counts**
+
+18. One response is one unique assistant `message.id`, also when it has more than one line.
+19. An intermediate step is a response that has thinking or has no text. It is in the count of the responses.
+    It shows only when both filters are on.
+20. Tool calls are all `tool_use` blocks except subagents. The groups are File edits (`Write`, `Edit`,
+    `NotebookEdit`), Bash, Read, Skills, and Other. The sum of the groups is the count of the tool calls.
+21. Subagents are `Agent` calls. The calls inside a subagent are not in the counts of the session.
+22. "Entire" is a part of the calls above: a Bash call that runs the program `entire`, or a skill with
+    `entire` in its name. This is Koba's own rule.
+23. Prompts and Runtime messages use the first rule that fits. A user record with only tool results is in
+    neither group.
+
+    | Order | Record | Group |
+    |---|---|---|
+    | 1 | `origin.kind` is `human` | Prompt |
+    | 2 | `origin.kind` has another value, also an unknown one | Runtime message |
+    | 3 | `isMeta` or `isCompactSummary` is true | Runtime message |
+    | 4 | the text starts with an injected tag, such as `<command-message>`, `<command-name>`, `<local-command-stdout>`, `<task-notification>`, or `<system-reminder>` | Runtime message |
+    | 5 | all other text | Prompt |
+
+24. Default: prompts, responses, checkpoints, and subagents are on. Runtime messages, intermediate steps, and
+    tool calls are off. "Save as default" keeps the selection in the database, for all sessions.
+
+**Page**
+
+25. `KobaWeb.Markdown` shows the text. It already removes raw HTML, images, and unsafe links. An image shows
+    as "Image, not shown".
+26. A tool call is closed. Its input and result load when I open it. The page shows at most 64 KB of each, and
+    the download has the rest.
+27. The page always says: "Redaction can miss secrets, and it does not cover images. Read the file before you
+    share it."
+28. The download has the parts of `full.jsonl` as one file, or `transcript.jsonl` when Koba uses that file. The
+    bytes stay the same, except for a missing newline between two parts. It includes broken lines and image
+    data.
+
+### Small decisions
+
+29. **Koba looks for a subagent in each checkpoint of the session,** the newest first. The check showed that
+    the newest one seldom has all of them. `tasks/` is at the top of the checkpoint, so the ID of the call
+    says to which session a subagent belongs.
+30. **The position of a checkpoint is its `checkpoint_transcript_start`.** When it is absent, the first
+    checkpoint of a session starts at line 0, and a later one gets its place from `created_at`.
+31. **The tokens come from `session_token_usage` of the newest checkpoint,** and the page says that Entire
+    counted them. The sum of the transcript is often another number, and Koba cannot say which one is right.
+32. **`git ls-tree` runs without the sizes.** In a partial clone, Git needs the object itself to say its size,
+    so the list of the files would fail.
+33. **A checkpoint with a problem stays in the result,** with the kinds of its problems: `missing` (the object
+    is not on this computer), `broken` (not the expected JSON), `path` (a refused path), or `large`. One
+    problem does not hide the other checkpoints or the other session.
+34. **A metadata file has a limit of 8 MB.** The data is untrusted, and Koba keeps this file in memory.
+35. **A checkpoint without a good `created_at` gets the time of its ULID.** The two times were at most some
+    minutes apart.
+36. **Koba accepts only a ULID as an ID.** Another text in a trailer or in the name of a ref is not a
+    checkpoint.
+37. **The fetch command uses the `checkpoint_remote` of the settings,** and without it a remote of the clone,
+    `origin` first. It has the same form as the address of the clone: HTTPS or SSH. An address in the Git
+    configuration can have a password, so Koba never shows it. When `checkpoint_remote` is there but is not
+    valid, there is no command, and Koba does not guess another one.
+38. **The command has `--no-tags`,** because a fetch can otherwise also bring new tags.
+39. **Git gets only the variables of `Koba.Command.kept/0`.** So it gets no key of Koba, and a variable such
+    as `GIT_DIR` or `GIT_ALLOW_PROTOCOL` cannot change the read. Koba drops the error text of Git, because it
+    can have a path or an ID.
+
+## Limits
+
+- Not included, phase 2: search, the session of a commit or a file, usage reports, and sessions as context
+  for an agent. Phase 3: capture without Entire.
+- Not included: "Share", the legacy format, and a view of images.
+- Koba does not fetch, and it changes nothing in a repository. It only shows the command.
+- There is no counted match with entire.com for Prompts, Runtime messages, and "Entire".
+- There is no protection from a raw tunnel, such as SSH or `tailscale serve --tcp`. It adds no header, so a
+  client can look like this computer. The README must say this.
+- Koba does not read `.entire/settings.local.json`.
+
+## Criteria
+
+```gherkin
+Scenario: K26-AC1 Repositories with checkpoints
+  Given one repository with checkpoints and one without a sign of Entire
+  When I open Sessions
+  Then I see the sessions of the first one, and nothing about the second one
+
+Scenario: K26-AC2 The list
+  Given sessions on two days in two repositories
+  When I open Sessions
+  Then they are grouped by day, with the newest first
+  And each row has title, agent, model, time, checkpoints, tokens, and branch
+  When I select one repository
+  Then I see only its sessions
+
+Scenario: K26-AC3 The title
+  Given a transcript with two ai-title records, and one without such a record
+  When Koba has read the titles
+  Then the first session has the last ai-title, and the second one has its first prompt
+
+Scenario: K26-AC4 Two sessions in one checkpoint
+  Given a checkpoint whose metadata names two sessions in two folders
+  When Koba reads it
+  Then the list has both sessions, each with its own transcript
+
+Scenario: K26-AC5 A cumulative transcript
+  Given a session with three checkpoints
+  When I open the session
+  Then each prompt is there one time, and three checkpoints are marked
+
+Scenario: K26-AC6 A split transcript
+  Given a transcript in three parts, and the first part has no newline at its end
+  When I open the session and download it
+  Then no line is lost or joined to another line
+
+Scenario: K26-AC7 A missing prompt file
+  Given a checkpoint without prompt.txt
+  When I open its session
+  Then the title and the prompts come from the transcript, without an error
+
+Scenario: K26-AC8 A subagent
+  Given an Agent call with a file in the tasks folder
+  When I open the subagent
+  Then I see its entries at the position of the call
+  Given an Agent call without such a file
+  Then the page says that its transcript is not in the checkpoint
+
+Scenario: K26-AC9 A trailer without a ref
+  Given a commit that names a checkpoint without a local ref
+  When I open Sessions
+  Then the checkpoint has the text "not on this computer", and there is no error
+
+Scenario: K26-AC10 Letter case and v1
+  Given a trailer whose ID has another letter case than the ref, and a shard with the name v1
+  When Koba reads the repository
+  Then the commit has its checkpoint, and the v1 shard is read as a normal shard
+
+Scenario: K26-AC11 The legacy branch
+  Given a repository with the branch entire/checkpoints/v1, local or remote
+  When I open Sessions
+  Then the page says that this old format is not supported
+
+Scenario: K26-AC12 Unknown and broken data
+  Given a transcript with an unknown record type, an unknown field, and a broken JSON line
+  When I open the session
+  Then all other entries are there, and the page shows the number of lines left out
+  And the log has no text of these lines
+
+Scenario: K26-AC13 Hostile text
+  Given a prompt, a response, a title, a tool result, a branch, and a file name with a script, an event handler, a remote image, and a javascript link
+  When I open the list and the session
+  Then the page has no such element, and the browser sends no request to another server
+
+Scenario: K26-AC14 The counts
+  Given a synthetic transcript with a known number of each kind
+  When I open the session
+  Then each filter shows its number, as the rules in Decisions say
+  And the groups of the tool calls add up to the count of the tool calls
+
+Scenario: K26-AC15 The filters
+  Given a session that I open for the first time
+  Then the default filters are on
+  When I change them, press "Save as default", and open another session
+  Then this session has my selection
+
+Scenario: K26-AC16 Entries and tool calls
+  Given a session with prompts, thinking, responses, and tool calls
+  When I turn all filters on
+  Then the entries are in the order of the transcript, and the tool calls are closed
+  When I open one call
+  Then I see its input and its result
+  When I press "Expand all tool calls"
+  Then the calls are open, also the ones that load later
+
+Scenario: K26-AC17 Jump to a checkpoint
+  Given a long session
+  When I select a checkpoint in "Jump to"
+  Then the page shows its position, with its commit and changed files
+
+Scenario: K26-AC18 Tickets
+  Given a commit of a session with "Refs #7"
+  When I open the session
+  Then it links to ticket 7 in Koba, or in the tracker when Koba does not have it
+
+Scenario: K26-AC19 Another device
+  Given the default setting
+  When a request comes through tailscale serve, also with the name of a person, or from another address, or with another host
+  Then the list, the session, and the download are refused
+  And a live connection with the session cookie of this request is also refused
+
+Scenario: K26-AC20 The setting
+  Given the setting person
+  When a person that Tailscale names opens a session
+  Then the page opens
+  And a device without the name of a person is refused
+
+Scenario: K26-AC21 A read changes nothing
+  Given a repository with branches, tags, remotes, and checkpoint refs
+  When Koba makes the index, opens a session, and downloads it
+  Then all refs and all object files are the same as before
+
+Scenario: K26-AC22 No network
+  Given a partial clone that misses a transcript object
+  When I open the session
+  Then the page says that the object is not on this computer, and Git fetches nothing
+
+Scenario: K26-AC23 Refs only on the server
+  Given a clone with Entire settings and no local checkpoint ref
+  When I open Sessions
+  Then I see a git fetch command to copy, and Koba does not run it
+  Given settings with shell signs in the name of the checkpoint repository
+  Then the page shows no command
+
+Scenario: K26-AC24 The database
+  Given a transcript with a unique word in a response, in thinking, and in a tool result
+  When Koba has made the index and I opened the session
+  Then no table has this word
+
+Scenario: K26-AC25 The cache
+  Given an index that is complete
+  When Koba reads again without a new checkpoint
+  Then it reads no transcript
+  When one session gets a new checkpoint
+  Then Koba reads only the transcript of this session
+
+Scenario: K26-AC26 Speed
+  Given 1,000 synthetic checkpoints and a synthetic session of 60 MB
+  When the times are measured
+  Then each one is in its limit, and the evidence has the numbers
+
+Scenario: K26-AC27 A real browser
+  Given a computer with the network off
+  When the owner opens a real session
+  Then the page works, also at a width of 375 pixels and with the keyboard only
+```
+
+## Proof
+
+The tests have the identifiers in their names. The reader of the Git data has tests for its part of
+K26-AC1, AC4, AC9 to AC11, and AC21 to AC23. The pages must prove the rest of these criteria.
+
+The owner proves K26-AC27. The evidence has the result in words, and screenshots with synthetic data only.
