@@ -25,7 +25,7 @@ defmodule Koba.Config do
     "schedule" => nil,
     "projects" => "started",
     "skip_projects" => [],
-    "checks" => [],
+    "checks" => ["checks"],
     "only_changes" => false,
     "model" => "claude-opus-5-6",
     "prompt" => "Say what changed, what is at risk, and what is next."

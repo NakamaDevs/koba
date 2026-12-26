@@ -81,12 +81,16 @@ Reviews are in `tasks` in `koba.json`. They need the `claude` program with a log
 ```json
 "tasks": [{"id": "daily-review", "name": "Daily review",
            "schedule": {"every": "day", "at": "09:00"},
-           "checks": ["verify:quick"], "only_changes": true}]
+           "only_changes": true}]
 ```
 
 A check is a program from the default branch of your repository, and it runs with your
 user account. The data of the project goes to the model. Nothing goes to Discord yet.
 See [all fields](docs/specs/k12-tasks.md).
+
+Each repository defines its checks as `mise` tasks: `checks` names all steps, and each step
+is a task `checks:<step>`. See [the contract](docs/specs/k13-repository-tasks.md). The page
+"Repository tasks" shows every task of every repository, with its code.
 
 For Linear, set `LINEAR_API_KEY` in `mise.local.toml`. A key with read access is
 sufficient. `LINEAR_API_KEY_EXAMPLE` is for the workspace `example` only.
@@ -116,6 +120,7 @@ mise run git-hooks:install   # run it before each push
 - [K10: show the pull requests of each ticket](docs/specs/k10-pull-requests.md)
 - [K11: follow work to production](docs/specs/k11-flow.md)
 - [K12: see, start, and schedule tasks](docs/specs/k12-tasks.md)
+- [K13: the checks and tasks of each repository](docs/specs/k13-repository-tasks.md)
 - [All specs, with their issues and releases](docs/specs/README.md)
 - [The project board](docs/project-board.md)
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.

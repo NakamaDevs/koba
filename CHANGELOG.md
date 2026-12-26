@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-26
+
+### Added
+
+- A repository defines its checks itself, as `mise` tasks that start with `checks:`. A review
+  runs them one by one, and shows the step that runs now, its code, its output, and its time.
+- A page with every `mise` task of every repository and its code, with a search.
+- The page of a task shows the code of each step of Koba: queries, commands, and the prompt.
+
+### Changed
+
+- `checks` in a task of `koba.json` is now optional. Without it, the repository decides.
+
 ## [0.8.0] - 2026-12-26
 
 ### Added

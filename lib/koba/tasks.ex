@@ -8,7 +8,7 @@ defmodule Koba.Tasks do
   import Ecto.Query, only: [from: 2]
 
   alias Koba.{Repo, Workspace}
-  alias Koba.Tasks.{Item, Run, Schedule, Server, Setting}
+  alias Koba.Tasks.{Checks, Item, Run, Schedule, Server, Setting, Writer}
 
   @topic "tasks"
   @kept 50
@@ -45,6 +45,14 @@ defmodule Koba.Tasks do
       "minutes" => 60,
       "steps" => [{"leftovers", "Read the closed tickets and the disk"}],
       "process" => Koba.Cleanup.Poller
+    },
+    %{
+      "id" => "read-tasks",
+      "name" => "Read the repository tasks",
+      "about" => "Reads the mise tasks of each clone, with their code. It runs none of them.",
+      "minutes" => 60,
+      "steps" => [{"tasks", "Read the default branch of each clone"}],
+      "process" => Koba.Tasks.CatalogPoller
     }
   ]
 
@@ -73,12 +81,41 @@ defmodule Koba.Tasks do
         else: "each active project"
 
     checks =
-      if task["checks"] == [],
-        do: "It runs no checks.",
-        else: "It runs #{Enum.join(task["checks"], ", ")} where a repository has it."
+      case task["checks"] do
+        [] -> "It runs no checks."
+        ["checks"] -> "It runs the checks that each repository defines."
+        names -> "It runs #{Enum.join(names, ", ")} where a repository has it."
+      end
 
     "Reviews #{projects} in Linear. #{checks} #{task["model"]} writes the report."
   end
+
+  @doc "The code of a step of Koba, as text, or nil when a step has no code yet."
+  def code(task, key) do
+    case {read?(task), key} do
+      {true, _} -> nil
+      {_, "projects"} -> Koba.Linear.Client.review_queries()
+      {_, "checks"} -> Checks.code()
+      {_, "report"} -> Writer.code(task["model"], task["prompt"])
+      {_, "publish"} -> nil
+    end
+  end
+
+  @sources %{
+    "tickets" => "observer/poller.ex",
+    "pulls" => "pulls.ex",
+    "file" => "config.ex",
+    "repositories" => "workspace.ex",
+    "leftovers" => "cleanup.ex",
+    "tasks" => "tasks/catalog.ex",
+    "projects" => "tasks/review.ex",
+    "checks" => "tasks/checks.ex",
+    "report" => "tasks/writer.ex",
+    "publish" => "tasks/review.ex"
+  }
+
+  @doc "The file of Koba that does the step."
+  def source(key), do: "lib/koba/" <> Map.fetch!(@sources, key)
 
   def schedule_text(%{"minutes" => 60}), do: "Every hour"
   def schedule_text(%{"minutes" => minutes}), do: "Every #{minutes} minutes"

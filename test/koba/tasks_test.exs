@@ -63,7 +63,16 @@ defmodule Koba.TasksTest do
 
     %{
       projects: fn _since, _config -> {:ok, projects, issues} end,
-      checks: fn repository, checks, _since ->
+      checks: fn repository, checks, _since, progress ->
+        steps = [
+          %{"name" => "one", "state" => "passed"},
+          %{"name" => "two", "state" => "running"}
+        ]
+
+        progress.(%{"repository" => repository, "results" => steps ++ [%{"name" => "three"}]})
+        [item] = Repo.all(from i in Koba.Tasks.Item, where: i.name == "App")
+        send(parent, {:now_at, item.steps["checks"]["text"]})
+
         send(parent, {:checked, repository, checks})
 
         %{
@@ -166,6 +175,8 @@ defmodule Koba.TasksTest do
       )
 
     assert_received {:checked, "Example/app", ["verify"]}
+    # K13-AC4: the step that runs now.
+    assert_received {:now_at, "two (2 of 3)"}
     assert_received {:written, "claude-opus-5-6", _, %{project: "App"}}
     refute_received {:written, _, _, %{project: "Quiet"}}
 

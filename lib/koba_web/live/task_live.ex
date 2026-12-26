@@ -86,16 +86,38 @@ defmodule KobaWeb.TaskLive do
   defp trigger("manual"), do: "by hand"
   defp trigger(_), do: "by its schedule"
 
-  defp failed_checks(item) do
+  # Runs of an older Koba have no code.
+  defp checks(item) do
     for repository <- item.checks,
         result <- repository["results"] || [],
-        result["state"] == "failed",
         do: Map.put(result, "repository", repository["repository"])
   end
 
+  # A step that was open when its run ended has the state of the run.
+  defp check_state(%{"state" => state}, _run) when state not in ["running", "waiting"],
+    do: check_state(state)
+
+  defp check_state(%{"state" => state}, %{state: "running"}), do: state
+  defp check_state(%{"state" => "running"}, run), do: run.state
+  defp check_state(_check, _run), do: "skipped"
+  defp check_state("passed"), do: "done"
+  defp check_state(state), do: state
+
   defp check_errors(item), do: Enum.filter(item.checks, & &1["error"])
 
-  defp more?(item), do: item.report || failed_checks(item) != [] || check_errors(item) != []
+  defp more?(item), do: item.report || checks(item) != [] || check_errors(item) != []
+
+  attr :title, :string, required: true
+  attr :text, :string, required: true
+
+  defp code_block(assigns) do
+    ~H"""
+    <div class="mt-3 space-y-1">
+      <p class="text-xs text-muted-foreground">{@title}</p>
+      <pre class="max-h-72 overflow-auto rounded-lg bg-muted p-3 text-xs" phx-no-format>{@text}</pre>
+    </div>
+    """
+  end
 
   @impl true
   def render(assigns) do
@@ -194,11 +216,42 @@ defmodule KobaWeb.TaskLive do
         </.card_content>
       </.card>
 
+      <.card id="code">
+        <.card_header>
+          <.card_title class="text-lg">What each step does</.card_title>
+          <.card_description>
+            The code of each step. The checks of a project are in its repository: see <.link
+              navigate={~p"/repository-tasks?q=checks"}
+              class="underline underline-offset-4"
+            >all tasks</.link>.
+          </.card_description>
+        </.card_header>
+        <.card_content class="space-y-3">
+          <details
+            :for={{key, name} <- Tasks.steps(@task)}
+            id={"code-" <> key}
+            phx-mounted={JS.ignore_attributes("open")}
+            class="rounded-lg border p-3"
+          >
+            <summary class="cursor-pointer text-sm font-medium">{name}</summary>
+            <.code_block :if={text = Tasks.code(@task, key)} title="Code" text={text} />
+            <p class="mt-3 text-sm">
+              <a
+                href={"https://github.com/NakamaDevs/koba/blob/main/" <> Tasks.source(key)}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="font-mono text-xs underline underline-offset-4"
+              >{Tasks.source(key)}</a>
+            </p>
+          </details>
+        </.card_content>
+      </.card>
+
       <.card :if={@run && @run.items != []} id="projects">
         <.card_header>
           <.card_title class="text-lg">Projects ({length(@run.items)})</.card_title>
           <.card_description>
-            Open a project to read its report and its failed checks.
+            Open a project to read its report, and the code and the output of each check.
           </.card_description>
         </.card_header>
         <.card_content>
@@ -229,7 +282,7 @@ defmodule KobaWeb.TaskLive do
                 phx-mounted={JS.ignore_attributes("open")}
               >
                 <summary class="mt-2 cursor-pointer text-sm font-medium">
-                  {if item.report, do: "Report", else: "Checks"}
+                  {if item.report, do: "Report and checks", else: "Checks"}
                 </summary>
                 <div class="mt-3 space-y-4">
                   <div
@@ -242,15 +295,28 @@ defmodule KobaWeb.TaskLive do
                     <span class="font-medium">{repository["repository"]}:</span>
                     {repository["error"]}
                   </p>
-                  <div :for={check <- failed_checks(item)} class="space-y-1">
-                    <p class="text-sm font-medium">
-                      {check["repository"]}: {check["name"]} failed after {check["seconds"]} s
-                    </p>
-                    <pre
-                      class="max-h-72 overflow-auto rounded-lg border p-3 text-xs"
-                      phx-no-format
-                    >{check["output"]}</pre>
-                  </div>
+                  <details
+                    :for={{check, index} <- Enum.with_index(checks(item))}
+                    id={"check-#{item.id}-#{index}"}
+                    data-check={check["name"]}
+                    open={check["state"] == "failed"}
+                    phx-mounted={JS.ignore_attributes("open")}
+                    class="rounded-lg border p-3"
+                  >
+                    <summary class="flex cursor-pointer flex-wrap items-center gap-x-3 text-sm">
+                      <span class="font-medium">{check["name"]}</span>
+                      <.task_state state={check_state(check, @run)} />
+                      <span class="text-muted-foreground">
+                        {check["repository"]}<span :if={check["seconds"]}>, {check["seconds"]} s</span>
+                      </span>
+                    </summary>
+                    <.code_block :if={check["code"]} title="Code" text={check["code"]} />
+                    <.code_block
+                      :if={check["output"] not in [nil, ""]}
+                      title="Output"
+                      text={check["output"]}
+                    />
+                  </details>
                 </div>
               </details>
             </li>

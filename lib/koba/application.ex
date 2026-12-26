@@ -31,6 +31,7 @@ defmodule Koba.Application do
           Koba.Observer.Poller,
           Koba.Cleanup.Poller,
           Koba.Pulls.Poller,
+          Koba.Tasks.CatalogPoller,
           Koba.Workspace.Poller
         ],
         else: []

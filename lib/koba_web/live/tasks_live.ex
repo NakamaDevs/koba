@@ -122,6 +122,13 @@ defmodule KobaWeb.TasksLive do
           What Koba does at fixed times. Open a task to see its workflow. The times are those
           of the computer that runs Koba.
         </p>
+        <.link
+          id="repository-tasks"
+          navigate={~p"/repository-tasks"}
+          class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
+        >
+          <.lucide name="lucide-code" class="size-4" /> See every task of every repository
+        </.link>
       </div>
 
       <.config_notice error={@config_error} />

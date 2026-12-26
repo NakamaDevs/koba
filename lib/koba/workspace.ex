@@ -150,6 +150,15 @@ defmodule Koba.Workspace do
     end
   end
 
+  @doc "Each repository with a clone here, and the folder of its first clone."
+  def clones do
+    repositories = last_read().local["repositories"]
+
+    for %{"repository" => "" <> name} = item <- repositories, !item["submodule"], reduce: %{} do
+      clones -> Map.put_new(clones, name, clone(name, repositories))
+    end
+  end
+
   @doc "The folder of a repository on this computer, or nil."
   def clone(repository, repositories \\ last_read().local["repositories"]) do
     found =

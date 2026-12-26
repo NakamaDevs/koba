@@ -5,32 +5,104 @@ defmodule Koba.Tasks.Checks do
   """
 
   alias Koba.Command
+  alias Koba.Tasks.Catalog
 
   @timeout 20 * 60
   @kept_output 6_000
 
   @doc """
-  Gives the new commits since a time and the result of each check, with text keys.
+  Gives the new commits since a time and the result of each step, with text keys.
+
+  The name `checks` means the steps that the repository defines (K13). `progress` gets the
+  result each time that a step starts or ends.
 
   Options: `:folder` for the copies, and `:url` for the source.
   """
-  def run(repository, checks, since, options \\ []) do
+  def run(repository, checks, since, progress \\ fn _ -> :ok end, options \\ []) do
     folder = Path.join(options[:folder] || folder(), String.replace(repository, "/", "--"))
     url = options[:url] || "https://github.com/#{repository}.git"
 
     with :ok <- copy(folder, url),
-         {:ok, own} <- own_tasks(folder, checks) do
-      checks = Enum.filter(checks, &(&1 in own))
-      if checks != [], do: packages(folder)
+         {:ok, tasks} <- if(checks == [], do: {:ok, []}, else: Catalog.tasks(folder)) do
+      steps = steps(checks, tasks)
+      result = %{"repository" => repository, "commits" => commits(folder, since), "results" => []}
 
-      %{
-        "repository" => repository,
-        "commits" => commits(folder, since),
-        "results" => Enum.map(checks, &check(folder, &1))
-      }
+      # A repository with its own setup does not need this.
+      if steps != [] and !Enum.any?(steps, &setup?/1), do: packages(folder)
+      each(steps, result, folder, progress)
     else
       {:error, message} -> %{"repository" => repository, "error" => message}
     end
+  end
+
+  @doc "The tasks that a review runs, in order."
+  def steps(checks, tasks) do
+    checks
+    |> Enum.flat_map(fn
+      "checks" -> contract(tasks)
+      name -> [name]
+    end)
+    |> Enum.uniq()
+    |> Enum.flat_map(fn name -> Enum.filter(tasks, &(&1["name"] == name)) end)
+  end
+
+  defp contract(tasks) do
+    names = Enum.map(tasks, & &1["name"])
+    all = Enum.find(tasks, &(&1["name"] == "checks"))
+    text = if all, do: Enum.join([all["code"] | all["depends"]], "\n"), else: ""
+    own = for [name] <- Regex.scan(~r/checks:[\w:.-]+/, text), name in names, do: name
+
+    if own == [],
+      do: Enum.take(Enum.filter(~w(checks verify:quick verify), &(&1 in names)), 1),
+      else: own
+  end
+
+  defp each(steps, result, folder, progress) do
+    waiting =
+      for step <- steps,
+          do: %{"name" => step["name"], "code" => step["code"], "state" => "waiting"}
+
+    steps
+    |> Enum.with_index()
+    |> Enum.reduce(%{result | "results" => waiting}, fn {step, index}, result ->
+      if failed_setup?(result) do
+        put(result, index, %{"state" => "skipped"})
+      else
+        result = put(result, index, %{"state" => "running"})
+        progress.(result)
+        put(result, index, check(folder, step["name"]))
+      end
+    end)
+  end
+
+  defp put(result, index, changes),
+    do:
+      Map.update!(
+        result,
+        "results",
+        &List.update_at(&1, index, fn step -> Map.merge(step, changes) end)
+      )
+
+  defp setup?(step), do: step["name"] == "checks:setup"
+
+  defp failed_setup?(result),
+    do: Enum.any?(result["results"], &(setup?(&1) and &1["state"] == "failed"))
+
+  @doc "What Koba does for this step, as text for the page."
+  def code do
+    """
+    # In #{String.replace_prefix(folder(), System.user_home!(), "~")}/<owner>--<repository>
+    git fetch --depth 200 https://github.com/<owner>/<repository>.git HEAD
+    git checkout --force -B main refs/remotes/origin/main
+    git clean -d --force
+
+    # For each step that "checks" of the repository names, one by one, #{div(@timeout, 60)} minutes at most:
+    mise run checks:<step>
+
+    # Without "checks", the first of these that the repository has:
+    mise run verify:quick
+    mise run verify
+    """
   end
 
   def folder, do: Path.join(to_string(:filename.basedir(:user_cache, "koba")), "checks")
@@ -50,6 +122,8 @@ defmodule Koba.Tasks.Checks do
     |> String.replace(~r{(://[^/\s:]+:)[^@\s]+@}, "\\1[removed]@")
     |> String.trim()
   end
+
+  def short(output), do: output |> clean() |> String.slice(0, 300)
 
   # The settings of the owner can change an https address to ssh, which asks for a key.
   @git_env [
@@ -82,7 +156,7 @@ defmodule Koba.Tasks.Checks do
           {:cont, :ok}
 
         {output, _} ->
-          {:halt, {:error, "The copy failed: " <> String.slice(clean(output), 0, 300)}}
+          {:halt, {:error, "The copy failed: " <> short(output)}}
       end
     end)
   end
@@ -103,40 +177,6 @@ defmodule Koba.Tasks.Checks do
       _ -> []
     end
   end
-
-  defp own_tasks(_folder, []), do: {:ok, []}
-
-  # A task of a folder above, or of the user, is not a task of the repository. The list goes
-  # to a file, because a warning of mise can be in the output.
-  defp own_tasks(folder, _checks) do
-    file = Path.join(System.tmp_dir!(), "koba-tasks-#{System.unique_integer([:positive])}.json")
-    script = ~s(mise tasks ls --json > "$1")
-
-    try do
-      with {_, 0} <- mise(folder, ["sh", "-c", script, "sh", file], 120),
-           {:ok, text} <- File.read(file),
-           {:ok, tasks} <- Jason.decode(text) do
-        root = real(folder) <> "/"
-
-        {:ok,
-         for(%{"name" => name, "source" => source} <- tasks, inside?(source, root), do: name)}
-      else
-        {output, _} when is_binary(output) ->
-          {:error, "mise failed: " <> String.slice(clean(output), 0, 300)}
-
-        _ ->
-          {:error, "mise gave no list of tasks"}
-      end
-    after
-      File.rm(file)
-    end
-  end
-
-  defp inside?(source, root), do: String.starts_with?(real(source), root)
-
-  # On macOS, /var is a link to /private/var.
-  defp real("/private/var/" <> rest), do: "/var/" <> rest
-  defp real(path), do: path
 
   # A new copy has no packages, and most checks expect them. An error here is not the
   # result: the check then says what is missing.
@@ -162,7 +202,6 @@ defmodule Koba.Tasks.Checks do
     {output, status} = mise(folder, ["mise", "run", name], @timeout)
 
     %{
-      "name" => name,
       "state" => if(status == 0, do: "passed", else: "failed"),
       "status" => status,
       "seconds" => System.monotonic_time(:second) - started,
@@ -170,7 +209,8 @@ defmodule Koba.Tasks.Checks do
     }
   end
 
-  defp mise(folder, command, timeout, directory \\ nil) do
+  @doc false
+  def mise(folder, command, timeout, directory \\ nil) do
     Command.run(command,
       cd: directory || folder,
       timeout: timeout,

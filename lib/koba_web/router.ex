@@ -22,6 +22,7 @@ defmodule KobaWeb.Router do
     live "/map", MapLive
     live "/tasks", TasksLive
     live "/tasks/:id", TaskLive
+    live "/repository-tasks", RepositoryTasksLive
     live "/tickets", TicketsLive
     live "/tickets/:owner/:name/:number", TicketLive
   end

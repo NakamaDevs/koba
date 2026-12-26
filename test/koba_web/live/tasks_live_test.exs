@@ -68,7 +68,14 @@ defmodule KobaWeb.TasksLiveTest do
     [one, two] = Tasks.add_items(run, [%{"name" => "One"}, %{"name" => "Two"}])
     Tasks.step(one, "checks", "running")
 
-    check = %{"name" => "verify", "state" => "failed", "seconds" => 3, "output" => "<b>no</b>"}
+    check = %{
+      "name" => "verify",
+      "state" => "failed",
+      "seconds" => 3,
+      "output" => "<b>no</b>",
+      "code" => "mix test"
+    }
+
     checks = [%{"repository" => "Example/two", "results" => [check]}]
     two = Tasks.step(two, "checks", "problem", "1 of 1 failed", checks: checks)
     two = Tasks.step(two, "report", "done", nil, report: "Report about Two")
@@ -84,6 +91,13 @@ defmodule KobaWeb.TasksLiveTest do
     assert has_element?(view, "#item-#{two.id} [data-report]", "Report about Two")
     assert has_element?(view, "#item-#{two.id} pre", "<b>no</b>")
     refute has_element?(view, "#item-#{two.id} pre b")
+    assert has_element?(view, "#item-#{two.id} [data-check=verify][open] pre", "mix test")
+
+    # K13-AC5: the code of Koba's own steps.
+    assert has_element?(view, "#code-projects pre", "projects(")
+    assert has_element?(view, "#code-checks pre", "mise run checks:")
+    assert has_element?(view, "#code-report pre", "# System prompt")
+    assert has_element?(view, "#code-publish a", "lib/koba/tasks/review.ex")
 
     # A step that did not start waits only while the run is open.
     Tasks.close(run.id, "stopped")

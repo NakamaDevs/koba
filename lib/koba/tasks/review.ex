@@ -14,7 +14,7 @@ defmodule Koba.Tasks.Review do
   @doc "`parts` replaces the outside world in tests: `:projects`, `:checks`, and `:write`."
   def run(run, task, parts \\ %{}) do
     parts =
-      Map.merge(%{projects: &projects/2, checks: &Checks.run/3, write: &Writer.write/3}, parts)
+      Map.merge(%{projects: &projects/2, checks: &Checks.run/4, write: &Writer.write/3}, parts)
 
     config = Workspace.config()
     since = DateTime.add(run.started_at, -Schedule.days(task["schedule"]), :day)
@@ -76,11 +76,27 @@ defmodule Koba.Tasks.Review do
     |> Enum.sort_by(&String.downcase(&1["name"]))
   end
 
+  # For example "checks:test (2 of 3)".
+  defp now_at(%{"results" => results}) do
+    index = Enum.find_index(results, &(&1["state"] == "running"))
+    "#{Enum.at(results, index)["name"]} (#{index + 1} of #{length(results)})"
+  end
+
   # An error in one project does not stop the others.
   defp review(item, project, issues, since, task, config, parts) do
     issues = Enum.filter(issues, &(&1["project"]["id"] == project["id"]))
     item = Tasks.step(item, "checks", "running")
-    results = Enum.map(repositories(config, project), &parts.checks.(&1, task["checks"], since))
+
+    {item, results} =
+      Enum.reduce(repositories(config, project), {item, []}, fn repository, {item, done} ->
+        progress = fn result ->
+          Tasks.step(item, "checks", "running", now_at(result), checks: done ++ [result])
+        end
+
+        result = parts.checks.(repository, task["checks"], since, progress)
+        {item, done ++ [result]}
+      end)
+
     {state, text} = summary(results)
     item = Tasks.step(item, "checks", state, text, checks: results)
 

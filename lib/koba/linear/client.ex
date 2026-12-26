@@ -156,6 +156,10 @@ defmodule Koba.Linear.Client do
     end
   end
 
+  @doc "The queries of a review, for the page."
+  def review_queries,
+    do: "POST https://api.linear.app/graphql\n\n#{@projects_query}\n#{@activity_query}"
+
   @doc "All projects, each with its status."
   def projects(options), do: pages(@projects_query, %{}, "projects", options)
 

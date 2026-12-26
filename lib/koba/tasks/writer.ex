@@ -43,6 +43,25 @@ defmodule Koba.Tasks.Writer do
       ["--system-prompt", @system]
   end
 
+  @doc "The command and the full prompt, for the page."
+  def code(model, request) do
+    [system | command] = model |> command() |> Enum.reverse()
+    words = Enum.map(Enum.reverse(command), &if(&1 == "", do: ~s(""), else: &1))
+
+    """
+    #{Enum.join(words, " ")} "<system prompt>" < input
+
+    # System prompt
+    #{system}
+    # Input
+    #{request}
+
+    <data>
+    The project, its tickets, its new commits, and the results of its checks, as JSON.
+    </data>
+    """
+  end
+
   @doc false
   def answer({output, status}) do
     json = output |> String.split("\n") |> Enum.find("", &String.starts_with?(&1, "{"))

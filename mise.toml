@@ -46,3 +46,34 @@ run = "MIX_ENV=test MIX_TEST_PARTITION=2 mix test --warnings-as-errors --partiti
 [tasks.verify]
 description = "Run every local check"
 depends = ["security:secrets", "verify:static", "verify:assets", "verify:test:1", "verify:test:2"]
+
+# The checks that a review of Koba runs, one by one. See docs/specs/k13-repository-tasks.md.
+[tasks.checks]
+description = "Run every check of this repository, one by one"
+run = [
+  "mise run checks:setup",
+  "mise run checks:secrets",
+  "mise run checks:static",
+  "mise run checks:assets",
+  "mise run checks:test",
+]
+
+[tasks."checks:setup"]
+description = "Get the packages and the tools for the assets"
+run = "mix deps.get && mix assets.setup"
+
+[tasks."checks:secrets"]
+description = "Look for secrets in the Git history"
+run = "mise run security:secrets"
+
+[tasks."checks:static"]
+description = "Check the format, and compile without warnings"
+run = "mise run verify:static"
+
+[tasks."checks:assets"]
+description = "Build the stylesheet and the script"
+run = "mise run verify:assets"
+
+[tasks."checks:test"]
+description = "Run the tests with the local PostgreSQL"
+run = "mise run db:start && MIX_ENV=test mix test --warnings-as-errors"

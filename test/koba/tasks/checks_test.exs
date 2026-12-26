@@ -32,7 +32,7 @@ defmodule Koba.Tasks.ChecksTest do
     since = DateTime.add(DateTime.utc_now(), -1, :day)
 
     result =
-      Checks.run("Example/app", ~w(verify:quick verify not-there), since, context.options)
+      Checks.run("Example/app", ~w(verify:quick verify not-there), since, & &1, context.options)
 
     assert [%{"name" => "verify:quick", "state" => "passed"}, failed] = result["results"]
     assert %{"name" => "verify", "state" => "failed", "status" => 4} = failed
@@ -47,7 +47,7 @@ defmodule Koba.Tasks.ChecksTest do
     tasks!(context.source, "[tasks.verify]\nrun = \"test ! -e made.txt\"\n")
 
     assert %{"results" => [%{"state" => "passed"}]} =
-             Checks.run("Example/app", ["verify"], since, context.options)
+             Checks.run("Example/app", ["verify"], since, & &1, context.options)
   end
 
   test "K12-AC5 gets the packages of the copy before a check", context do
@@ -64,14 +64,60 @@ defmodule Koba.Tasks.ChecksTest do
     tasks!(context.source, "[tasks.verify]\nrun = \"cat got.txt\"\n")
 
     assert %{"results" => [%{"state" => "passed"}]} =
-             Checks.run("Example/app", ["verify"], DateTime.utc_now(), context.options)
+             Checks.run("Example/app", ["verify"], DateTime.utc_now(), & &1, context.options)
+  end
+
+  @contract """
+  [tasks.checks]
+  run = ["mise run checks:setup", "mise run checks:one", "mise run checks:two"]
+
+  [tasks."checks:setup"]
+  run = "SETUP"
+
+  [tasks."checks:one"]
+  run = "echo first; exit 3"
+
+  [tasks."checks:two"]
+  run = "echo second"
+  """
+
+  test "K13-AC1 runs each step that the repository defines", context do
+    tasks!(context.source, String.replace(@contract, "SETUP", "true"))
+    parent = self()
+    progress = &send(parent, {:progress, Enum.map(&1["results"], fn step -> step["state"] end)})
+
+    assert %{"results" => [setup, one, two]} =
+             Checks.run("Example/app", ["checks"], DateTime.utc_now(), progress, context.options)
+
+    assert %{"name" => "checks:setup", "state" => "passed"} = setup
+    assert %{"state" => "failed", "code" => "echo first; exit 3", "output" => output} = one
+    assert output =~ "first"
+    assert %{"name" => "checks:two", "state" => "passed", "seconds" => _} = two
+    assert_received {:progress, ["passed", "failed", "running"]}
+  end
+
+  test "K13-AC2 a failed setup skips the other steps", context do
+    tasks!(context.source, String.replace(@contract, "SETUP", "false"))
+
+    assert %{"results" => results} =
+             Checks.run("Example/app", ["checks"], DateTime.utc_now(), & &1, context.options)
+
+    assert ~w(failed skipped skipped) == Enum.map(results, & &1["state"])
+  end
+
+  test "a repository without the contract uses verify:quick, then verify" do
+    task = &%{"name" => &1, "code" => "", "depends" => []}
+    names = fn tasks -> ["checks"] |> Checks.steps(tasks) |> Enum.map(& &1["name"]) end
+    assert names.([task.("verify"), task.("verify:quick")]) == ["verify:quick"]
+    assert names.([task.("verify"), task.("test")]) == ["verify"]
+    assert names.([task.("test")]) == []
   end
 
   test "a repository that Koba cannot get is an error", context do
     options = Keyword.put(context.options, :url, "/no/such/repository")
 
     assert %{"error" => "The copy failed" <> _} =
-             Checks.run("Example/app", ["verify"], DateTime.utc_now(), options)
+             Checks.run("Example/app", ["verify"], DateTime.utc_now(), & &1, options)
   end
 
   test "removes colors and keys from the output" do
