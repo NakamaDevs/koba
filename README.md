@@ -106,6 +106,10 @@ A repository can add to the instructions of an agent with files such as `.koba/s
 part of it with `apps/web/.koba/steps/07.md`. A ticket names its parts in a line
 `Parts: apps/web`. See [the rules](docs/specs/k19-instruction-files.md).
 
+When the default place on the Agents page is Rex, each plan and each report of a review also runs in
+a Rex session of this computer, where you can watch it. See
+[the rules](docs/specs/k20-models-in-rex.md).
+
 For Linear, set `LINEAR_API_KEY` in `mise.local.toml`. A key with read access is
 sufficient. `LINEAR_API_KEY_EXAMPLE` is for the workspace `example` only.
 
@@ -141,6 +145,7 @@ mise run git-hooks:install   # run it before each push
 - [K17: start work on a ticket](docs/specs/k17-agents.md)
 - [K18: plan backlog items](docs/specs/k18-planner.md)
 - [K19: instructions in the files of a repository](docs/specs/k19-instruction-files.md)
+- [K20: plans and reports in a Rex session](docs/specs/k20-models-in-rex.md)
 - [All specs, with their issues and releases](docs/specs/README.md)
 - [The project board](docs/project-board.md)
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.

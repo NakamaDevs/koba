@@ -33,6 +33,7 @@ each one, starts it by hand, and sees the step that it is at.
    are data, and the prompt says so. Koba removes text that looks like a key from the output.
    Only `claude` is possible now: `codex exec` keeps its connectors, such as mail, so a text
    in a ticket could make it send something.
+   Since [K20](k20-models-in-rex.md), the model can run in a Rex session.
 9. **With `only_changes`, a project with no change and no failed check gets no report.**
 10. **The times are those of the computer.** A time that passed while Koba was off runs one
     time when Koba is back. A new or changed schedule starts with its next time.

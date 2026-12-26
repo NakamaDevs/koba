@@ -13,7 +13,8 @@ a plan. I correct them, and then they are tickets that are ready to start.
    one, I select the repository.
 2. **The model only reads.** It gets the clone of the repository, the open tickets, and the
    prompt. It has the tools to read and to search files, and no other tool. It gives 1 to 10
-   items, and says which open ticket already covers a part of the idea.
+   items, and says which open ticket already covers a part of the idea. The model can run in a Rex
+   session since [K20](k20-models-in-rex.md).
 3. **An item is a draft in Koba** until I press a button. It has a title, a spec with criteria that a
    test can check, and a plan with small steps. I can change each text, leave an item out, or ask
    for a change of all drafts in words.
