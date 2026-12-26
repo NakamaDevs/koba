@@ -87,6 +87,78 @@ defmodule Koba.Sessions do
   @doc "The time of the last good read of a clone, also of one without Entire, or nil."
   def read_at, do: Repo.aggregate(Repository, :max, :read_at)
 
+  # One session
+
+  @doc "The session with this ID of its row, also from the text of a URL, or nil."
+  def get(id) when is_binary(id) do
+    case Integer.parse(id) do
+      {id, ""} -> get(id)
+      _ -> nil
+    end
+  end
+
+  def get(id) when id in 1..9_223_372_036_854_775_807, do: Repo.get(Session, id)
+  def get(_id), do: nil
+
+  @doc "The folder of the clone of a session, or nil."
+  def folder(session) do
+    Enum.find_value(Workspace.folders(), fn {name, folder} ->
+      if name == session.repository, do: folder
+    end)
+  end
+
+  @doc "The format and the objects of the newest transcript, as `Transcript.source/2`."
+  def source(session, folder, options \\ [])
+  def source(_session, nil, _options), do: {:error, :missing}
+
+  def source(session, folder, options) do
+    source =
+      Repo.one(
+        from c in SavedCheckpoint,
+          where: c.session_id == ^session.id and c.sha == ^session.sha,
+          limit: 1,
+          select: map(c, [:agent, :transcript, :compact])
+      )
+
+    with %{} <- source,
+         {:ok, files} <- Git.files(folder, session.sha, options) do
+      Transcript.source(source, files)
+    else
+      nil -> {:error, :missing}
+      error -> error
+    end
+  end
+
+  @doc """
+  The checkpoints of a session, the oldest first, each with the `commits` that name it. A commit
+  has its `sha` and its `tickets`.
+  """
+  def checkpoints(session) do
+    fields = [:checkpoint, :sha, :time, :start, :files]
+
+    checkpoints =
+      Repo.all(
+        from c in SavedCheckpoint, where: c.session_id == ^session.id, select: map(c, ^fields)
+      )
+      |> Enum.sort_by(& &1.checkpoint)
+
+    ids = Enum.map(checkpoints, & &1.checkpoint)
+
+    commits =
+      Repo.all(
+        from c in Commit,
+          where: c.repository == ^session.repository,
+          where: fragment("? && ?", c.checkpoints, ^ids),
+          order_by: [c.time, c.sha],
+          select: map(c, [:sha, :tickets, :checkpoints])
+      )
+
+    for checkpoint <- checkpoints do
+      named = Enum.filter(commits, &(checkpoint.checkpoint in &1.checkpoints))
+      Map.put(checkpoint, :commits, Enum.map(named, &Map.take(&1, [:sha, :tickets])))
+    end
+  end
+
   # The read
 
   @doc "The steps of a read, for `Koba.Tasks.record/3`."
@@ -481,30 +553,16 @@ defmodule Koba.Sessions do
   end
 
   defp transcript(session, folder) do
-    source =
-      Repo.one(
-        from c in SavedCheckpoint,
-          where: c.session_id == ^session.id and c.sha == ^session.sha,
-          limit: 1,
-          select: map(c, [:agent, :transcript, :compact])
-      )
-
-    with %{} <- source,
-         {:ok, files} <- Git.files(folder, session.sha, @git),
-         {:ok, {format, objects}} <- Transcript.source(source, files),
-         {:ok, {:ok, state}} <-
-           Git.objects(
+    with {:ok, {format, objects}} <- source(session, folder, @git),
+         {:ok, state} <-
+           Transcript.read(
              folder,
-             &Transcript.pieces(&1, objects, Transcript.new(format), fn piece, state ->
-               Transcript.feed(state, piece)
-             end),
+             objects,
+             Transcript.new(format),
+             &Transcript.feed(&2, &1),
              @git
            ) do
       {:ok, state |> Transcript.finish() |> Map.take([:title, :counts])}
-    else
-      nil -> {:error, :missing}
-      {:ok, {:error, kind}} -> {:error, kind}
-      {:error, kind} -> {:error, kind}
     end
   end
 

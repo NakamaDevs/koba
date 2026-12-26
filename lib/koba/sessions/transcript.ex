@@ -88,6 +88,12 @@ defmodule Koba.Sessions.Transcript do
     end
   end
 
+  @doc "Reads the parts in this clone, as `pieces/4`. `options` are those of `Git.objects/3`."
+  def read(directory, objects, result, fun, options \\ []) do
+    with {:ok, read} <- Git.objects(directory, &pieces(&1, objects, result, fun), options),
+         do: read
+  end
+
   @doc """
   Reads the parts as one text. `fun` gets each piece and the result so far, as in `Git.read/4`.
   A part can end without a newline, and then this adds one before the next part.
