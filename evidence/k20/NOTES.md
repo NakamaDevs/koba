@@ -21,5 +21,9 @@ The server had its own port, its own database, and a repository that is not real
 - The tests use programs with the names `claude` and `rex`. They prove the time limit, a stop, a
   session that the owner closes, the end of Koba, and the clean-up at the next start.
 
-Not tested with the real programs: a report of a review, a stop, a session that the owner closes, and
+- **A real report, before the release.** The report step by hand for one project opened a session with
+  the name of the project, showed the text of the model, and closed. Koba had the report, and sent
+  nothing to Discord.
+
+Not tested with the real programs: a stop, a session that the owner closes, and
 a restart of Koba during a run.
