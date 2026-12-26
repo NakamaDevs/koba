@@ -7,6 +7,8 @@ defmodule Koba.Sessions.Session do
   """
   use Ecto.Schema
 
+  # An error of a page prints its state in the log, and the state has this struct.
+  @derive {Inspect, except: [:title, :session]}
   schema "agent_sessions" do
     field :repository, :string
     field :session, :string

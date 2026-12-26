@@ -260,6 +260,9 @@ agent only. The synthetic data covers the first three.
     ticket is a number. A ticket of another tracker is then a text, because Koba does not know its address.
 78. **An image in the Markdown of a message goes away without a sign.** `KobaWeb.Markdown` does this on each page.
     "Image, not shown" is for the images of the transcript.
+79. **The print of a session hides its title and the ID of the agent.** An error of a page puts its state in the
+    log. The last message of the page is also there, and it can be the answer of a subagent. Koba cannot change
+    that part, so an error at this moment is a limit.
 
 ## Limits
 

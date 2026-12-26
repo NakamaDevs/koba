@@ -266,6 +266,13 @@ defmodule Koba.Sessions.ReaderTest do
     refute log =~ "unique-word"
   end
 
+  test "K26-AC12 the print of a session has no title and no ID of the agent" do
+    text = inspect(%Koba.Sessions.Session{id: 7, title: "unique-word", session: "secret-id"})
+    assert text =~ "id: 7"
+    refute text =~ "unique-word"
+    refute text =~ "secret-id"
+  end
+
   test "the default filters are in the database, and an unknown name is not" do
     assert Filters.default() == ~w(prompts responses checkpoints subagents)
     Filters.save(["bash", "prompts", "<script>"])
