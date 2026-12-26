@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-26
+
 ### Added
 
 - When the default place is Rex, each plan and each report of a review runs in a Rex session of this
