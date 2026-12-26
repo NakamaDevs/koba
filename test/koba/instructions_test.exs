@@ -44,6 +44,7 @@ defmodule Koba.InstructionsTest do
       ".koba/notes.md" => "x",
       ".koba/steps/7.md" => "x",
       ".koba/steps/00.md" => "x",
+      ".koba/steps/+7.md" => "x",
       ".koba/steps/21.md" => "x",
       ".koba/steps/old/07.md" => "x",
       ".koba/steps/08.md" => "",
@@ -55,6 +56,12 @@ defmodule Koba.InstructionsTest do
     })
 
     assert read() == {:ok, %{parent: nil, children: [], note: nil}}
+  end
+
+  test "colors in the settings of Git change nothing", %{root: root} do
+    instructions!(root, %{".koba/steps/07.md" => "Test first"})
+    GitFixture.git!(Path.join(root, "workspace/repo"), ~w(config color.ui always))
+    assert {:ok, %{parent: %{steps: %{7 => %{text: "Test first"}}}}} = read()
   end
 
   test "K19-AC9 a long file is an error with its path and the limit", %{root: root} do

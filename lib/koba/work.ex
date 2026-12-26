@@ -242,16 +242,18 @@ defmodule Koba.Work do
   end
 
   defp texts(step, base, files) do
-    own = "   - #{Steps.source(step.from)}: #{base}"
+    own = "   - #{Steps.source(step.from)}: #{indent(base)}"
 
     files =
       for file <- files do
         part = if file.part != "", do: ", only for the part `#{file.part}`"
-        "   - `#{file.path}`#{part}: #{String.replace(file.text, "\n", "\n     ")}"
+        "   - `#{file.path}`#{part}: #{indent(file.text)}"
       end
 
     Enum.join([own | files], "\n")
   end
+
+  defp indent(text), do: String.replace(text, "\n", "\n     ")
 
   @order "Each text of a step adds to the text before it, and the later text wins in a conflict. " <>
            "A text for a part applies only to the changes in this part."

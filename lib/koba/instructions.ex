@@ -55,7 +55,7 @@ defmodule Koba.Instructions do
   defp paths(folder, ref) do
     patterns = [":(glob)**/.koba/*.md", ":(glob)**/.koba/steps/*.md"]
 
-    case git(folder, ["grep", "-I", "-l", "-z", "-e", "", ref, "--" | patterns]) do
+    case git(folder, ["grep", "--no-color", "-I", "-l", "-z", "-e", "", ref, "--" | patterns]) do
       {text, 0} ->
         {:ok,
          for(
@@ -88,12 +88,7 @@ defmodule Koba.Instructions do
     if kind && not Enum.any?(part, &(&1 in @ignored)), do: {Enum.join(part, "/"), kind}
   end
 
-  defp step(number) do
-    case Integer.parse(number) do
-      {number, ""} when number in 1..20 -> number
-      _ -> nil
-    end
-  end
+  defp step(number), do: Enum.find(1..20, &(path(&1) == ".koba/steps/#{number}.md"))
 
   defp files(folder, ref, paths) do
     paths

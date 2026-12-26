@@ -301,12 +301,17 @@ defmodule Koba.WorkTest do
   end
 
   test "K19-AC7 a text of the database comes before the file, and stays", %{root: root} do
-    :ok = Steps.save("example/repo", 7, "Test in the evening", false)
+    :ok = Steps.save("example/repo", 7, "Test in the evening\nand at noon", false)
     instructions!(root, %{".koba/steps/07.md" => "Test first"})
     {_run, prompt} = prompt(root, ticket())
-    assert in_order?(prompt, ["Test in the evening", ".koba/steps/07.md", "Test first"])
 
-    assert %{instructions: "Test in the evening", from: :repository} =
+    assert in_order?(prompt, [
+             "Test in the evening\n     and at noon",
+             ".koba/steps/07.md",
+             "Test first"
+           ])
+
+    assert %{instructions: "Test in the evening" <> _, from: :repository} =
              Steps.get("example/repo", 7)
   end
 
