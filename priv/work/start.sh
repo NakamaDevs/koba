@@ -66,7 +66,12 @@ pwd > "$run/worktree"
 
 # Headless nobody can answer, so a rule refuses. In a terminal it asks.
 [ "$place" = headless ] && rule=deny || rule=ask
-rules='"Bash(gh pr merge:*)","Bash(gh release:*)","Bash(git push --force:*)","Bash(git push -f:*)"'
+rules='"Bash(gh pr merge:*)","Bash(git push --force:*)","Bash(git push -f:*)"'
+# `list` and `view` only read. After an option, a rule cannot see the action.
+rules=$rules',"Bash(gh release -*)"'
+for action in create new edit delete delete-asset upload; do
+  rules=$rules',"Bash(gh release '$action':*)"'
+done
 [ "$may_push" = true ] || rules=$rules',"Bash(git push:*)","Bash(gh pr create:*)"'
 hook="[{\"hooks\":[{\"type\":\"command\",\"command\":\"perl '$run/event.pl'\"}]}]"
 hooks=

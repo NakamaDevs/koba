@@ -478,6 +478,23 @@ defmodule Koba.WorkTest do
     assert "Bash(gh pr merge:*)" in settings.(run)["permissions"]["deny"]
   end
 
+  test "K23-AC27 a command that only reads a release has no rule", %{root: root} do
+    for {place, number, kind} <- [{"headless", 7, "deny"}, {"rex", 8, "ask"}] do
+      {:ok, run} = Work.start(ticket(%{number: number}), %{"place" => place})
+      look_for(run.id, &(&1.state == "waits"))
+      settings = root |> read("home/.koba/runs/#{run.id}/settings.json") |> Jason.decode!()
+      rules = settings["permissions"][kind]
+
+      for action <- ~w(create new edit delete delete-asset upload),
+          do: assert("Bash(gh release #{action}:*)" in rules)
+
+      # The action after an option is not visible to a rule.
+      assert "Bash(gh release -*)" in rules
+      refute "Bash(gh release:*)" in rules
+      refute Enum.any?(rules, &(&1 =~ ~r/release (list|view)/))
+    end
+  end
+
   test "a second server of Koba gives its sessions another name", %{root: root} do
     Application.put_env(:koba, :session_prefix, "test-")
     on_exit(fn -> Application.delete_env(:koba, :session_prefix) end)

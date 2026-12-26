@@ -197,7 +197,7 @@ defmodule KobaWeb.QuestionsLiveTest do
     assert has_element?(view, "#agent [data-agent-message]", "Which color?")
   end
 
-  test "K21-AC13 each state has its icon, name, and sentence", %{conn: conn, root: root} do
+  test "K21-AC13 K23-AC28 each state has its icon, name, and sentence", %{conn: conn, root: root} do
     run = asked(root, [])
     {:ok, view, _} = live(conn, @page)
 
@@ -206,7 +206,7 @@ defmodule KobaWeb.QuestionsLiveTest do
           {"working", 7, "works", "loader-circle", "works", "The agent works.", nil},
           {"asks", 7, "decision", "circle-question-mark", "your decision", "Your decision", nil},
           {"waits", 15, "test", "flask-conical", "your test", "Do the test", "Test for you"},
-          {"waits", 7, "message", "message-circle", "your turn", "Read the message.",
+          {"waits", 7, "message", "message-circle", "finished its turn", "Nothing is necessary.",
            "Message of the agent"},
           {"waits", 20, "done", "circle-check", "done", "Read its report.",
            "Report of the agent"},
@@ -223,6 +223,7 @@ defmodule KobaWeb.QuestionsLiveTest do
       if phase != "decision",
         do: assert(has_element?(view, "#{state} [data-phase=#{phase}]", name))
 
+      refute has_element?(view, "[data-phase]", "your turn")
       assert has_element?(view, "#{state} .lucide-#{icon}")
       assert has_element?(view, state, sentence)
       if title, do: assert(has_element?(view, "#agent-message-title", title))

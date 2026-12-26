@@ -40,7 +40,7 @@ defmodule KobaWeb.AgentsLiveTest do
     wait_for(run.id, &(&1.state == "waits"))
 
     {:ok, view, _} = live(conn, to)
-    assert has_element?(view, "#agent [data-work-state=waits]", "your turn")
+    assert has_element?(view, "#agent [data-work-state=waits]", "finished its turn")
     assert has_element?(view, "#agent [data-agent-step='7']", "Tests and code")
     assert has_element?(view, "#agent [data-agent-message]", "Which color?")
 

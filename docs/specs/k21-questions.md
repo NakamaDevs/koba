@@ -80,7 +80,7 @@ After the answer, in the Agent card:
    | Works | starting or working | The agent works. You have nothing to do. |
    | Decision | an open question, or a question of the terminal | Your decision is needed. |
    | Test | it waits at step 15, without a question | Do the test, and write the result. |
-   | Message | it waits at another step, without a question | Read the message. Write to the agent when you want it to continue. |
+   | Finished its turn ([K23](k23-steps-to-the-end.md)) | it waits at another step, without a question | The agent stopped and asked you nothing. Nothing is necessary. |
    | Done | it waits at step 20, without a question | The agent is done. Read its report. |
    | Failed | the program ended with an error | The agent stopped with an error. Send a message to try again. |
    | Stopped | I stopped it | You stopped the agent. Send a message to continue. |

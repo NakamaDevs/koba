@@ -14,7 +14,8 @@ defmodule KobaWeb.WorkComponents do
   @amber "text-amber-700 dark:text-amber-400"
   @stone "text-stone-700 dark:text-stone-300"
 
-  # What the state means for the owner. See decision 8 of `docs/specs/k21-questions.md`.
+  # What the state means for the owner. See decision 8 of `docs/specs/k21-questions.md`, and
+  # decision 29 of `docs/specs/k23-steps-to-the-end.md`.
   @phases %{
     works:
       {"works", "lucide-loader-circle motion-safe:animate-spin", @blue,
@@ -23,8 +24,8 @@ defmodule KobaWeb.WorkComponents do
       {"your decision", "lucide-circle-question-mark", @amber, "Your decision is needed."},
     test: {"your test", "lucide-flask-conical", @amber, "Do the test, and write the result."},
     message:
-      {"your turn", "lucide-message-circle", @amber,
-       "Read the message. Write to the agent when you want it to continue."},
+      {"finished its turn", "lucide-message-circle", @stone,
+       "The agent stopped and asked you nothing. Nothing is necessary."},
     done:
       {"done", "lucide-circle-check", "text-emerald-700 dark:text-emerald-400",
        "The agent is done. Read its report."},

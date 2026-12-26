@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- An agent that stopped without a question shows "finished its turn" and not "your turn". The page
+  says that nothing is necessary.
+- An agent in Rex can run `gh release list` and `gh release view` without a question in the terminal.
+
 ## [0.21.0] - 2026-12-26
 
 ### Added
