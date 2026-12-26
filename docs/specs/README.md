@@ -26,17 +26,17 @@ earlier one then names it.
 | [K19](k19-instruction-files.md) | Instructions in the files of a repository | [#29](https://github.com/NakamaDevs/koba/issues/29) | `v0.15.1` |
 | [K20](k20-models-in-rex.md) | Plans and reports in a Rex session | [#31](https://github.com/NakamaDevs/koba/issues/31) | `v0.16.0` |
 | [K21](k21-questions.md) | The question of an agent as a clear decision | [#32](https://github.com/NakamaDevs/koba/issues/32) | `v0.17.0` |
+| [K22](k22-repository-setup.md) | Detect and correct the configuration of each repository 
 
 ## Not written yet
 
 These issues have the status `Needs spec` on the [board](../project-board.md). The next free
-number is K22.
+number is K23.
 
 | Issue | What the spec must decide |
 |---|---|
 | [#3](https://github.com/NakamaDevs/koba/issues/3) | May Koba write to the tracker. [#11](https://github.com/NakamaDevs/koba/issues/11) has the part about agents |
 | [#5](https://github.com/NakamaDevs/koba/issues/5) | How the owner confirms each removal, and what Koba lists before it |
-| [#8](https://github.com/NakamaDevs/koba/issues/8) | What the setup detects next, and how a proposed correction is accepted |
 | [#9](https://github.com/NakamaDevs/koba/issues/9) | Where a saved group of repositories is kept |
 | [#11](https://github.com/NakamaDevs/koba/issues/11) | Which repositories allow an agent, what it may do without a question, and the limit |
 | [#12](https://github.com/NakamaDevs/koba/issues/12) | Which events start a triage, and with which read access |
