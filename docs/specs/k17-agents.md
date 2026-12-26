@@ -40,7 +40,9 @@ forward, also when I am at another computer.
    The files of a repository add to this text: see [K19](k19-instruction-files.md).
 8. **An agent does not push, merge, or release without a yes.** Headless, these commands are
    refused. In Rex, the terminal asks. "May push" in the form permits a push and a pull request.
-   A merge, a release, and a deployment always need the owner.
+   A merge, a release, and a deployment always need the owner. For a run with steps,
+   [K23](k23-steps-to-the-end.md) changes this: the evidence gives the permission, and only a
+   program of Koba acts.
 9. **Only the owner trusts a repository.** Claude Code asks this before it works in a repository
    for the first time in a terminal. Koba shows the question with a button for yes. It never
    answers by itself, because the files of a repository can run code.

@@ -30,7 +30,9 @@ the ticket. The Steps page shows where each rule comes from.
    The text of a ticket is data, so Koba uses only names of parts that have a `.koba` folder.
    When it names none of them, the agent gets the list of the parts, and the order to read the
    files of each part that it changes.
-7. **A bad file starts nothing.** A file of more than 4,000 bytes gives an error with its path.
+7. **A program.** The first line of a step file can name a program for the step, for example
+   `Program: mise run verify`. See [K23](k23-steps-to-the-end.md).
+8. **A bad file starts nothing.** A file of more than 4,000 bytes gives an error with its path.
    Koba does not cut it, because the end of a rule can be important.
 
 ## Limits

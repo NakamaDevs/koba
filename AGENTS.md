@@ -28,6 +28,9 @@ Koba uses the delivery model of [Atode](https://github.com/NakamaDevs/atode).
   first. Koba never answers a question of Claude Code about trust or permission by itself. A person can publish a report to Discord by hand,
   after a confirmation in the page (K15). An agent must not press that button without the
   yes of the owner.
+- In a run with steps (K23), a program of Koba checks the evidence, and then it pushes, merges,
+  releases, or deploys without a question. Only this program acts. An agent never does these
+  actions in place of it.
 - Write everything in Simplified Technical English.
 
 The text below comes from Phoenix. The rules above win.
