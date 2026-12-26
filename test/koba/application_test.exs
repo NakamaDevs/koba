@@ -8,9 +8,11 @@ defmodule Koba.ApplicationTest do
     assert position.(Koba.Repo) < position.(Koba.Jido)
     assert position.(Koba.Jido) < position.(KobaWeb.Endpoint)
 
-    assert Enum.take(ids, -7) == [
+    assert Enum.take(ids, -9) == [
              Koba.Tasks.Supervisor,
              Koba.Tasks.Watcher,
+             Koba.Work.Programs,
+             Koba.Work.Server,
              Koba.Observer.Poller,
              Koba.Cleanup.Poller,
              Koba.Pulls.Poller,

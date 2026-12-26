@@ -391,7 +391,7 @@ defmodule KobaWeb.TaskLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash}>
+    <Layouts.app flash={@flash} work={@work}>
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="max-w-2xl space-y-1">
           <.link

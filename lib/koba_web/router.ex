@@ -8,6 +8,7 @@ defmodule KobaWeb.Router do
     plug :put_root_layout, html: {KobaWeb.Layouts, :root}
     plug :protect_from_forgery
     plug :put_secure_browser_headers
+    plug KobaWeb.Access
   end
 
   pipeline :api do
@@ -17,14 +18,18 @@ defmodule KobaWeb.Router do
   scope "/", KobaWeb do
     pipe_through :browser
 
-    live "/", HomeLive
-    live "/repositories", RepositoriesLive
-    live "/map", MapLive
-    live "/tasks", TasksLive
-    live "/tasks/:id", TaskLive
-    live "/repository-tasks", RepositoryTasksLive
-    live "/tickets", TicketsLive
-    live "/tickets/:owner/:name/:number", TicketLive
+    live_session :default, on_mount: KobaWeb.WorkHook do
+      live "/", HomeLive
+      live "/repositories", RepositoriesLive
+      live "/map", MapLive
+      live "/tasks", TasksLive
+      live "/tasks/:id", TaskLive
+      live "/repository-tasks", RepositoryTasksLive
+      live "/tickets", TicketsLive
+      live "/tickets/:owner/:name/:number", TicketLive
+      live "/agents", AgentsLive
+      live "/steps", StepsLive
+    end
   end
 
   # Other scopes may use custom stacks.

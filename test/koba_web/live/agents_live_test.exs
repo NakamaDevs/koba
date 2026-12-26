@@ -1,0 +1,151 @@
+defmodule KobaWeb.AgentsLiveTest do
+  use KobaWeb.ConnCase, async: false
+
+  import Koba.AgentFixture
+  import Phoenix.LiveViewTest
+
+  alias Koba.{Observer, Work}
+  alias Koba.Tickets.Issue
+
+  setup %{conn: conn} do
+    start_supervised!(Koba.Jido)
+    root = agents!()
+
+    issue = %Issue{
+      number: 1,
+      title: "Synthetic",
+      url: "https://example.test/issues/1",
+      created_at: ~U[2026-12-14 08:00:00Z],
+      board_status: "Todo",
+      comments: []
+    }
+
+    :ok = Observer.observe("example/repo", fn _ -> {:ok, %{issues: [issue], tags: []}} end)
+    %{conn: %{conn | host: "localhost"}, root: root}
+  end
+
+  test "K17-AC1 K17-AC3 K17-AC4 start from a list, and help on the ticket", %{
+    conn: conn,
+    root: root
+  } do
+    {:ok, view, _} = live(conn, ~p"/tickets?repos=example/repo")
+    view |> element("#ticket-example-repo-1 button", "Start") |> render_click()
+    assert has_element?(view, "#start-work", "Synthetic")
+
+    {:error, {:live_redirect, %{to: to}}} =
+      view |> form("#start-work-form", start: %{place: "headless", step: "3"}) |> render_submit()
+
+    assert to == "/tickets/example/repo/1"
+    [run] = Work.runs("example/repo", 1)
+    wait_for(run.id, &(&1.state == "waits"))
+
+    {:ok, view, _} = live(conn, to)
+    assert has_element?(view, "#agent [data-work-state=waits]", "your turn")
+    assert has_element?(view, "#agent [data-agent-step='7']", "Tests and code")
+    assert has_element?(view, "#agent [data-agent-message]", "Which color?")
+
+    {:ok, list, _} = live(conn, ~p"/tickets")
+
+    assert has_element?(
+             list,
+             "#ticket-example-repo-1 [data-column=agent] [data-work-state=waits]"
+           )
+
+    refute has_element?(list, "#ticket-example-repo-1 button", "Start")
+
+    view |> form("#say-#{run.id}", text: "Blue", step: "8") |> render_submit()
+    wait_for(run.id, &(&1.cost == 0.5))
+    assert read(root, "claude.prompt") =~ "Go to step 8"
+
+    view |> element("#agent button", "Stop the agent") |> render_click()
+    assert has_element?(view, "#agent [data-work-state=stopped]")
+  end
+
+  test "K17-AC2 K17-AC5 the default place, and the terminal", %{conn: conn, root: root} do
+    {:ok, view, _} = live(conn, ~p"/agents")
+    _ = :sys.get_state(view.pid)
+    wait_until(fn -> has_element?(view, "[data-server=mini]") end)
+
+    view
+    |> form("#places-form",
+      setting: %{place: "rex", server: "mini", folders: %{"mini" => root <> "/workspace"}}
+    )
+    |> render_submit()
+
+    assert %{place: "rex", server: "mini"} = Work.setting()
+
+    {:ok, view, _} = live(conn, ~p"/tickets/example/repo/1")
+    view |> element("button", "Start") |> render_click()
+    assert has_element?(view, "#start-work-form input[value=rex][checked]")
+    assert has_element?(view, "#start-work-form option[value=mini][selected]")
+    view |> form("#start-work-form") |> render_submit()
+
+    [run] = Work.runs("example/repo", 1)
+    wait_for(run.id, & &1.session)
+    {:ok, view, _} = live(conn, ~p"/tickets/example/repo/1")
+    view |> element("#agent button", "Show the terminal") |> render_click()
+    wait_until(fn -> has_element?(view, "[data-screen]", "1. Yes") end)
+    view |> element("#agent button[phx-value-key='1']") |> render_click()
+    assert read(root, "rex.log") =~ "-S mini send-key -s session:1 -b block:1 1\n"
+  end
+
+  test "K17-AC9 only the owner says that a repository has trust", %{conn: conn, root: root} do
+    File.write!(Path.join(root, "silent"), "")
+    File.write!(Path.join(root, "trust"), "")
+    {:ok, ticket} = Koba.Board.ticket("example/repo", 1)
+    {:ok, run} = Work.start(ticket, %{"place" => "rex"})
+    wait_for(run.id, & &1.session)
+    look_for(run.id, &(&1.state == "asks"))
+
+    # The question is on the page without a click, and Koba sent no key.
+    {:ok, view, _} = live(conn, ~p"/tickets/example/repo/1")
+    wait_until(fn -> has_element?(view, "#agent button", "Yes, I trust this repository") end)
+    refute read(root, "rex.log") =~ "send-key"
+
+    view |> element("#agent button", "Yes, I trust this repository") |> render_click()
+    assert read(root, "rex.log") =~ "block:1 down"
+    assert read(root, "rex.log") =~ "block:1 enter"
+  end
+
+  test "K17-AC6 the owner changes a step", %{conn: conn} do
+    {:ok, view, _} = live(conn, ~p"/steps?repo=example/repo")
+    view |> form("#step-example-repo-7 form", text: "Test first") |> render_submit()
+    assert has_element?(view, "#step-example-repo-7", "yours, for this repository")
+    assert Work.Steps.get("example/repo", 7).instructions == "Test first"
+    view |> element("#step-example-repo-7 button", "Remove my text") |> render_click()
+    assert has_element?(view, "#step-example-repo-7", "text of Koba")
+  end
+
+  test "K17-AC7 a device without a person starts nothing", %{conn: conn} do
+    device = fn conn, headers ->
+      conn = %{conn | host: "mac.example.ts.net"}
+      Enum.reduce(headers, conn, fn {name, value}, conn -> put_req_header(conn, name, value) end)
+    end
+
+    forwarded = {"x-forwarded-for", "100.64.0.9"}
+
+    {:ok, view, _} = conn |> device.([forwarded]) |> live(~p"/tickets/example/repo/1")
+    refute has_element?(view, "button", "Start")
+    render_click(view, "work-open", %{"repository" => "example/repo", "number" => "1"})
+    refute has_element?(view, "#start-work")
+
+    {:ok, view, _} =
+      conn
+      |> device.([forwarded, {"tailscale-user-login", "owner@example.test"}])
+      |> live(~p"/tickets/example/repo/1")
+
+    assert has_element?(view, "button", "Start")
+
+    # A foreign name for the address of this computer.
+    {:ok, view, _} = live(%{conn | host: "evil.example"}, ~p"/tickets/example/repo/1")
+    refute has_element?(view, "button", "Start")
+  end
+
+  defp wait_until(check, left \\ 100) do
+    cond do
+      check.() -> :ok
+      left == 0 -> flunk("It did not occur")
+      true -> receive(do: (:never -> :ok), after: (20 -> wait_until(check, left - 1)))
+    end
+  end
+end

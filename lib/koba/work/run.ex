@@ -1,0 +1,33 @@
+defmodule Koba.Work.Run do
+  @moduledoc "The work of one agent on one ticket. Its ID is also the ID of the conversation."
+  use Ecto.Schema
+
+  @primary_key {:id, :binary_id, autogenerate: false}
+  schema "work_runs" do
+    field :repository, :string
+    field :number, :string
+    field :title, :string
+    # "headless" or "rex"
+    field :place, :string
+    # The label of the Rex server. Nil is the server of this computer.
+    field :server, :string
+    field :session, :string
+    field :block, :string
+    field :clone, :string
+    field :folder, :string
+    field :branch, :string
+    # The first message, to start again when the program ended before it read it.
+    field :prompt, :string, default: ""
+    field :may_push, :boolean, default: false
+    field :state, :string, default: "starting"
+    field :step, :integer
+    field :step_text, :string
+    field :message, :string
+    field :events, {:array, :map}, default: []
+    field :seen, :integer, default: 0
+    field :cost, :float, default: 0.0
+    field :started_at, :utc_datetime
+    field :changed_at, :utc_datetime
+    field :finished_at, :utc_datetime
+  end
+end

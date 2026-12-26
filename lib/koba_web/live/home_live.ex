@@ -42,7 +42,7 @@ defmodule KobaWeb.HomeLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash}>
+    <Layouts.app flash={@flash} work={@work}>
       <div>
         <h1 class="text-2xl font-semibold tracking-tight">Home</h1>
         <p id="last-good-read" class="text-sm text-muted-foreground">
@@ -83,7 +83,7 @@ defmodule KobaWeb.HomeLive do
         </.link>
       </p>
 
-      <.waiting_card tickets={@board.waiting} />
+      <.waiting_card tickets={@board.waiting} work={@work} />
 
       <.card :if={@in_work != []} id="in-work">
         <.card_header>
@@ -111,6 +111,7 @@ defmodule KobaWeb.HomeLive do
               </div>
               <.step step={ticket.step} />
               <div class="w-40"><.local_work work={ticket.work} /></div>
+              <.work_button ticket={ticket} work={@work} />
             </li>
           </ul>
         </.card_content>

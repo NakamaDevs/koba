@@ -1,0 +1,192 @@
+defmodule KobaWeb.WorkHook do
+  @moduledoc """
+  The agents on each page: `@work` has the active ones and the open form, and this module
+  handles the events with `work-` in their name.
+  """
+  use KobaWeb, :verified_routes
+
+  import Phoenix.Component, only: [assign: 2, assign: 3]
+  import Phoenix.LiveView
+
+  alias Koba.{Board, Work}
+
+  def on_mount(:default, _params, session, socket) do
+    if connected?(socket), do: Work.subscribe()
+
+    work = %{
+      allowed?: session["may_act"] == true,
+      active: Work.active(),
+      start: nil,
+      servers: nil,
+      screens: %{}
+    }
+
+    {:cont,
+     socket
+     |> assign(work: work)
+     |> attach_hook(:work_events, :handle_event, &event/3)
+     |> attach_hook(:work_info, :handle_info, &info/2)}
+  end
+
+  @doc "Reads the servers without a wait of the page."
+  def load_servers(socket) do
+    page = self()
+
+    Task.Supervisor.start_child(Koba.Work.Programs, fn ->
+      send(page, {:work_servers, Work.servers()})
+    end)
+
+    socket
+  end
+
+  defp info(:work_changed, socket) do
+    socket = put(socket, active: Work.active())
+
+    socket =
+      if ticket = socket.assigns[:ticket],
+        do:
+          socket
+          |> assign(:runs, Work.runs(ticket.repository, ticket.number))
+          |> show_question(),
+        else: socket
+
+    {:halt,
+     if(socket.assigns[:last_runs], do: assign(socket, :last_runs, Work.last()), else: socket)}
+  end
+
+  defp info({:work_servers, servers}, socket), do: {:halt, put(socket, servers: servers)}
+
+  defp info({:work_screen, id, screen}, socket),
+    do: {:halt, put(socket, screens: Map.put(socket.assigns.work.screens, id, screen))}
+
+  defp info(_message, socket), do: {:cont, socket}
+
+  defp event("work-" <> _, _params, %{assigns: %{work: %{allowed?: false}}} = socket),
+    do:
+      {:halt,
+       put_flash(
+         socket,
+         :error,
+         "Koba does not know you, so it starts nothing. Open it on this computer, or sign in to Tailscale as a person."
+       )}
+
+  defp event("work-open", %{"repository" => repository, "number" => number}, socket) do
+    number = if number =~ ~r/\A\d+\z/, do: String.to_integer(number), else: number
+
+    case Board.ticket(repository, number) do
+      {:ok, ticket} ->
+        setting = Work.setting()
+
+        form = %{
+          "place" => setting.place,
+          "server" => setting.server || "",
+          "step" => to_string((ticket.step && ticket.step.number) || 1),
+          "kind" => "feat",
+          "text" => "",
+          "may_push" => "false"
+        }
+
+        {:halt, socket |> put(start: %{ticket: ticket, form: form, error: nil}) |> load_servers()}
+
+      _ ->
+        {:halt, put_flash(socket, :error, "Ticket not found")}
+    end
+  end
+
+  defp event("work-change", %{"start" => form}, %{assigns: %{work: %{start: %{}}}} = socket) do
+    start = socket.assigns.work.start
+    {:halt, put(socket, start: %{start | form: Map.merge(start.form, form), error: nil})}
+  end
+
+  defp event("work-close", _params, socket), do: {:halt, put(socket, start: nil)}
+
+  defp event("work-start", %{"start" => form}, %{assigns: %{work: %{start: %{}}}} = socket) do
+    start = socket.assigns.work.start
+
+    case Work.start(start.ticket, form) do
+      {:ok, run} ->
+        {:halt,
+         socket
+         |> put(start: nil)
+         |> put_flash(:info, "The agent starts in #{run.folder}")
+         |> push_navigate(to: "/tickets/#{run.repository}/#{run.number}")}
+
+      {:error, message} ->
+        form = Map.merge(start.form, form)
+        {:halt, put(socket, start: %{start | form: form, error: message})}
+    end
+  end
+
+  defp event("work-say", %{"run" => id} = params, socket),
+    do: done(socket, Work.say(Work.get(id), params["step"], params["text"]), "Sent to the agent")
+
+  # Only what a question in a terminal needs.
+  defp event("work-key", %{"id" => id, "key" => key}, socket)
+       when key in ~w(1 2 3 4 up down enter escape) do
+    run = Work.get(id)
+    result = Work.key(run, key)
+    if result == :ok, do: screen(run, 700)
+    {:halt, error(socket, result)}
+  end
+
+  defp event("work-trust", %{"id" => id}, socket) do
+    socket = put(socket, screens: Map.delete(socket.assigns.work.screens, id))
+    done(socket, Work.trust(Work.get(id)), "The agent starts")
+  end
+
+  defp event("work-screen", %{"id" => id}, socket) do
+    screen(Work.get(id), 0)
+    {:halt, socket}
+  end
+
+  defp event("work-hide", %{"id" => id}, socket),
+    do: {:halt, put(socket, screens: Map.delete(socket.assigns.work.screens, id))}
+
+  defp event("work-show", %{"id" => id}, socket),
+    do: done(socket, Work.Rex.show(Work.get(id)), "The Rex app shows the session")
+
+  defp event("work-stop", %{"id" => id}, socket),
+    do: done(socket, Work.stop(Work.get(id)), "The agent stopped. Its worktree is still there.")
+
+  defp event("work-push", %{"id" => id, "allow" => allow}, socket) do
+    :ok = Work.allow_push(Work.get(id), allow == "true")
+    {:halt, socket}
+  end
+
+  defp event(_name, _params, socket), do: {:cont, socket}
+
+  @doc "Shows the terminal when it has a question."
+  def show_question(socket) do
+    with [%{place: "rex", state: "asks"} = run | _] <- socket.assigns.runs,
+         true <- connected?(socket) and socket.assigns.work.allowed?,
+         false <- is_map_key(socket.assigns.work.screens, run.id),
+         do: screen(run, 0)
+
+    socket
+  end
+
+  defp screen(run, wait) do
+    page = self()
+
+    Task.Supervisor.start_child(Koba.Work.Programs, fn ->
+      Process.sleep(wait)
+
+      text =
+        case Work.Rex.screen(run) do
+          {:ok, text} -> text
+          {:error, message} -> message
+        end
+
+      send(page, {:work_screen, run.id, text})
+    end)
+  end
+
+  defp done(socket, :ok, text), do: {:halt, put_flash(socket, :info, text)}
+  defp done(socket, error, _text), do: {:halt, error(socket, error)}
+
+  defp error(socket, {:error, message}), do: put_flash(socket, :error, message)
+  defp error(socket, _), do: socket
+
+  defp put(socket, changes),
+    do: assign(socket, :work, Map.merge(socket.assigns.work, Map.new(changes)))
+end

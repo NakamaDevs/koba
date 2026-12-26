@@ -29,6 +29,8 @@ defmodule Koba.Application do
         do: [
           Koba.Tasks.Supervisor,
           Koba.Tasks.Watcher,
+          {Task.Supervisor, name: Koba.Work.Programs},
+          Koba.Work.Server,
           Koba.Observer.Poller,
           Koba.Cleanup.Poller,
           Koba.Pulls.Poller,

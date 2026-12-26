@@ -39,3 +39,6 @@ config :koba, start_jido: false
 
 # A page in a test shows each change at once.
 config :koba, :page_pause, 0
+
+# A new agent that says nothing asks something at once.
+config :koba, :work_quiet, 0

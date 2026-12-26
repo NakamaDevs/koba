@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-26
+
+### Added
+
+- Start an agent for a ticket: from the ticket, from each list of tickets, and from Home. It works
+  in the worktree of the ticket, headless or in a new session on a Rex server.
+- The ticket shows the state of the agent, its step, and its last answer. You can write to it, send
+  it to a step, see its terminal, send a key, or stop it.
+- The Agents page has the last agents, the Rex servers that Koba finds, and the default place. It
+  can start the Rex server of this computer on the tailnet.
+- The Steps page changes what an agent does in each of the 20 steps, for all repositories or for
+  one. A step can be skipped.
+
+### Security
+
+- Without a yes, an agent cannot push. A merge and a release always need the owner.
+- Koba starts an agent only for this computer, or for a person that Tailscale names.
+
 ## [0.12.1] - 2026-12-26
 
 ### Changed

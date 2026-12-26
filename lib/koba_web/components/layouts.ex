@@ -31,6 +31,8 @@ defmodule KobaWeb.Layouts do
     default: nil,
     doc: "the current [scope](https://phoenix.hexdocs.pm/scopes.html)"
 
+  attr :work, :map, default: nil, doc: "the agents, from `KobaWeb.WorkHook`"
+
   slot :inner_block, required: true
 
   def app(assigns) do
@@ -45,6 +47,7 @@ defmodule KobaWeb.Layouts do
                 {"Home", ~p"/"},
                 {"Repositories", ~p"/repositories"},
                 {"Tickets", ~p"/tickets"},
+                {"Agents", ~p"/agents"},
                 {"Map", ~p"/map"},
                 {"Tasks", ~p"/tasks"}
               ]
@@ -63,6 +66,7 @@ defmodule KobaWeb.Layouts do
       {render_slot(@inner_block)}
     </main>
 
+    <.work_dialog :if={@work} work={@work} />
     <.flash_group flash={@flash} />
     """
   end

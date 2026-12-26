@@ -63,7 +63,8 @@ defmodule Koba.Tasks.Lanes do
       "checks" => max(2, div(System.schedulers_online(), 3)),
       "network" => 6,
       "model" => 4,
-      "discord" => 2
+      "discord" => 2,
+      "agents" => 3
     }
   end
 

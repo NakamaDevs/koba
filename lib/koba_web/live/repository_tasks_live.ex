@@ -41,7 +41,7 @@ defmodule KobaWeb.RepositoryTasksLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash}>
+    <Layouts.app flash={@flash} work={@work}>
       <div class="space-y-1">
         <.link
           navigate={~p"/tasks"}

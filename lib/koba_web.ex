@@ -83,6 +83,7 @@ defmodule KobaWeb do
       use SaladUI
       # Flash messages and the ticket badge
       import KobaWeb.CoreComponents
+      import KobaWeb.WorkComponents
 
       # Common modules used in templates
       alias Phoenix.LiveView.JS

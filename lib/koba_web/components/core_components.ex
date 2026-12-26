@@ -273,6 +273,7 @@ defmodule KobaWeb.CoreComponents do
   @doc "The tickets that wait for the owner, the oldest first."
   attr :tickets, :list, required: true
   attr :repository?, :boolean, default: true
+  attr :work, :map, required: true
 
   def waiting_card(assigns) do
     ~H"""
@@ -299,6 +300,7 @@ defmodule KobaWeb.CoreComponents do
               Since {Calendar.strftime(ticket.finding.since, "%Y-%m-%d")}
               <span :if={ticket.step}>· Step {ticket.step.number} of 20: {ticket.step.name}</span>
             </p>
+            <KobaWeb.WorkComponents.work_button ticket={ticket} work={@work} />
           </li>
         </ul>
       </.card_content>

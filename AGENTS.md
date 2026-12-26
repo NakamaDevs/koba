@@ -17,9 +17,10 @@ Koba uses the delivery model of [Atode](https://github.com/NakamaDevs/atode).
   as soon as it works.
 - Use a SaladUI (shadcn) component before you write one. Look at the page in a
   real browser before you report.
-- Koba only reads, and runs the checks of a review in its own copies (K12). A change
-  that writes to GitHub, to a repository, or to Discord, or that starts an agent,
-  needs a decision of the owner first. A person can publish a report to Discord by hand,
+- Koba reads, runs the checks of a review in its own copies (K12), and starts an agent
+  in the worktree of a ticket when the owner presses the button (K17). Another change
+  that writes to GitHub, to a repository, or to Discord needs a decision of the owner
+  first. Koba never answers a question of Claude Code about trust or permission by itself. A person can publish a report to Discord by hand,
   after a confirmation in the page (K15). An agent must not press that button without the
   yes of the owner.
 - Write everything in Simplified Technical English.

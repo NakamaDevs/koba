@@ -64,7 +64,7 @@ defmodule KobaWeb.ManyRepositoriesTest do
     menu =
       view |> element("header nav") |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
 
-    assert menu =~ ~r/Home\s+Repositories\s+Tickets\s+Map/
+    assert menu =~ ~r/Home\s+Repositories\s+Tickets\s+Agents\s+Map/
   end
 
   test "K6-AC2 the filter shows only the selected repositories", %{conn: conn} do

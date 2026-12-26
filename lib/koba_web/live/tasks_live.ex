@@ -137,7 +137,7 @@ defmodule KobaWeb.TasksLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash}>
+    <Layouts.app flash={@flash} work={@work}>
       <div>
         <h1 class="text-2xl font-semibold tracking-tight">Tasks</h1>
         <p class="text-sm text-muted-foreground">

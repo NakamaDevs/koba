@@ -81,7 +81,7 @@ defmodule KobaWeb.TicketsLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash}>
+    <Layouts.app flash={@flash} work={@work}>
       <div>
         <h1 class="text-2xl font-semibold tracking-tight">
           {if @only == [], do: "All tickets", else: Enum.join(@only, ", ")}
@@ -147,7 +147,7 @@ defmodule KobaWeb.TicketsLive do
         </.alert_description>
       </.alert>
 
-      <.waiting_card tickets={@board.waiting} repository?={@many?} />
+      <.waiting_card tickets={@board.waiting} repository?={@many?} work={@work} />
 
       <.card>
         <.card_header>
@@ -163,6 +163,7 @@ defmodule KobaWeb.TicketsLive do
                 <.table_head class="text-center whitespace-nowrap">Waits for</.table_head>
                 <.table_head class="whitespace-nowrap">Pull requests</.table_head>
                 <.table_head class="whitespace-nowrap">Not merged</.table_head>
+                <.table_head>Agent</.table_head>
               </.table_row>
             </.table_header>
             <.table_body>
@@ -189,6 +190,9 @@ defmodule KobaWeb.TicketsLive do
                 </.table_cell>
                 <.table_cell data-column="local">
                   <.local_work work={ticket.work} />
+                </.table_cell>
+                <.table_cell data-column="agent">
+                  <.work_button ticket={ticket} work={@work} />
                 </.table_cell>
               </.table_row>
             </.table_body>

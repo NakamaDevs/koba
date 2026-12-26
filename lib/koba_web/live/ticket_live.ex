@@ -1,7 +1,7 @@
 defmodule KobaWeb.TicketLive do
   use KobaWeb, :live_view
 
-  alias Koba.Flow
+  alias Koba.{Flow, Work}
 
   @impl true
   def mount(%{"owner" => owner, "name" => name, "number" => number}, _session, socket) do
@@ -9,7 +9,13 @@ defmodule KobaWeb.TicketLive do
     number = if number =~ ~r/\A\d+\z/, do: String.to_integer(number), else: number
 
     with {:ok, ticket} <- Koba.Board.ticket("#{owner}/#{name}", number) do
-      {:ok, assign(socket, ticket: ticket, page_title: "#{name} #{number(number)}")}
+      {:ok,
+       assign(socket,
+         ticket: ticket,
+         runs: Work.runs(ticket.repository, ticket.number),
+         page_title: "#{name} #{number(number)}"
+       )
+       |> KobaWeb.WorkHook.show_question()}
     else
       _ ->
         {:ok, socket |> put_flash(:error, "Ticket not found") |> push_navigate(to: ~p"/tickets")}
@@ -19,7 +25,7 @@ defmodule KobaWeb.TicketLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash}>
+    <Layouts.app flash={@flash} work={@work}>
       <.breadcrumb>
         <.breadcrumb_list>
           <.breadcrumb_item>
@@ -50,10 +56,43 @@ defmodule KobaWeb.TicketLive do
           </h1>
           <.state_badge finding={@ticket.finding} />
         </div>
-        <a href={@ticket.url} class={button_variant(%{variant: "outline", size: "sm"})}>
-          Open the issue <.lucide name="lucide-external-link" class="ml-2" />
-        </a>
+        <div class="flex items-center gap-2">
+          <.work_button ticket={@ticket} work={@work} />
+          <a href={@ticket.url} class={button_variant(%{variant: "outline", size: "sm"})}>
+            Open the issue <.lucide name="lucide-external-link" class="ml-2" />
+          </a>
+        </div>
       </div>
+
+      <.card :if={@runs != []} id="agent">
+        <.card_header>
+          <.card_title class="text-lg">Agent</.card_title>
+          <.card_description>
+            The step here is the word of the agent. The steps below come from Git, the pull requests, and the board.
+            <.link
+              navigate={~p"/steps?#{[repo: @ticket.repository]}"}
+              class="underline underline-offset-4"
+            >
+              Change the instructions
+            </.link>
+          </.card_description>
+        </.card_header>
+        <.card_content class="space-y-6">
+          <.work_run run={hd(@runs)} work={@work} />
+          <details :if={tl(@runs) != []} id="earlier-agents">
+            <summary class="cursor-pointer text-sm">Earlier agents ({length(@runs) - 1})</summary>
+            <ul class="mt-2 divide-y text-sm">
+              <li :for={run <- tl(@runs)} class="space-y-1 py-2">
+                <p class="flex flex-wrap gap-3">
+                  <.work_state run={run} />
+                  <span class="text-muted-foreground">{local_time(run.started_at)}</span>
+                </p>
+                <p class="line-clamp-3">{run.message}</p>
+              </li>
+            </ul>
+          </details>
+        </.card_content>
+      </.card>
 
       <.card :if={@ticket.step}>
         <.card_header>

@@ -1,0 +1,154 @@
+defmodule Koba.Work.Rex do
+  @moduledoc """
+  The Rex servers that this computer knows, and the sessions of the agents.
+
+  A server is the label from `rex hosts`. Nil is the server of this computer.
+  """
+
+  alias Koba.Command
+
+  @doc "The server of this computer, and then the other ones, with their state."
+  def servers do
+    [local(), hosts()]
+    |> Enum.map(&Task.async/1)
+    |> Task.await_many(60_000)
+    |> List.flatten()
+  end
+
+  defp local do
+    fn ->
+      case run(["server", "status", "--autostart=false"], nil) do
+        {:ok, text} ->
+          [
+            %{
+              label: nil,
+              reachable?: true,
+              address: match(text, ~r{^\s*https: (https://\S+)}m),
+              detail: nil
+            }
+          ]
+
+        {:error, message} ->
+          [%{label: nil, reachable?: false, address: nil, detail: message}]
+      end
+    end
+  end
+
+  defp hosts do
+    fn ->
+      with {:ok, text} <- run(["hosts", "check", "--json"], nil),
+           {:ok, %{"hosts" => hosts}} <- decode(text) do
+        for host <- hosts do
+          %{
+            label: host["label"],
+            reachable?: host["status"] == "reachable",
+            address: host["endpoint"],
+            detail: host["status"]
+          }
+        end
+      else
+        _ -> []
+      end
+    end
+  end
+
+  @doc "Starts the server of this computer, and puts it on the tailnet. The text can have a sign-in link."
+  def start_server do
+    with {:ok, _} <- run(["server", "start"], nil), do: run(["server", "tailscale", "on"], nil)
+  end
+
+  @doc "Starts a program in a new session, in the environment of the owner's shell."
+  def new(server, label, command) do
+    with {:ok, text} <- run(["new", label, "--interactive", "--json", "--" | command], server),
+         {:ok,
+          %{"session_id" => session, "initial_windows" => [%{"block_ids" => [block | _]} | _]}} <-
+           decode(text) do
+      {:ok, session, block}
+    else
+      {:error, %Jason.DecodeError{}} -> {:error, "Rex gave an answer that Koba does not know"}
+      {:ok, _} -> {:error, "Rex gave an answer that Koba does not know"}
+      error -> error
+    end
+  end
+
+  def send_text(run, text) do
+    with {:ok, _} <- run(["send", "-s", run.session, "-b", run.block, "--", text], run.server) do
+      # A terminal program needs a moment to take a long text, before the key that sends it.
+      Process.sleep(300)
+      send_key(run, "enter")
+    end
+  end
+
+  def send_key(run, key),
+    do: ok(run(["send-key", "-s", run.session, "-b", run.block, key], run.server))
+
+  @doc "The last lines of the terminal."
+  def screen(run) do
+    with {:ok, text} <-
+           run(["capture", "-s", run.session, "-b", run.block, "--trim"], run.server) do
+      {:ok, text |> String.split("\n") |> Enum.take(-45) |> Enum.join("\n")}
+    end
+  end
+
+  @doc "`:yes`, `:no`, or `:unknown` when the server does not answer."
+  def alive?(run) do
+    case run(["block", "call", "-s", run.session, "-b", run.block, "process"], run.server) do
+      {:ok, text} ->
+        case decode(text) do
+          {:ok, %{"last_exit" => nil}} -> :yes
+          {:ok, %{"last_exit" => _}} -> :no
+          _ -> :unknown
+        end
+
+      {:error, message} ->
+        if message =~ "not found", do: :no, else: :unknown
+    end
+  end
+
+  @doc "Closes the terminal of the agent, and its session when the owner has nothing else in it."
+  def close(run) do
+    result = ok(run(["block", "close", "-s", run.session, run.block], run.server))
+
+    with {:ok, text} <- run(["block", "ls", "-s", run.session, "--json"], run.server),
+         {:ok, %{"blocks" => []}} <- decode(text),
+         do: run(["kill", run.session], run.server)
+
+    result
+  end
+
+  @doc "Shows the session in the Rex app of this computer."
+  def show(run), do: ok(run(["do", "session.select", "session_id=#{run.session}"], run.server))
+
+  @doc "The text of a file below the home folder of the server."
+  def read(server, path) do
+    folder = Path.join(System.tmp_dir!(), "koba-rex-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(folder)
+
+    try do
+      with {:ok, _} <- run(["cp", ":" <> path, folder <> "/file"], server),
+           do: File.read(folder <> "/file")
+    after
+      File.rm_rf!(folder)
+    end
+  end
+
+  defp run(arguments, server) do
+    program = Application.get_env(:koba, :rex, "rex")
+    server = if server, do: ["-S", server], else: []
+
+    case Command.run([program | server] ++ arguments, timeout: 30) do
+      {text, 0} -> {:ok, text}
+      {text, _} -> {:error, text |> String.trim() |> String.slice(0, 500)}
+    end
+  end
+
+  defp decode(text) do
+    # A warning can be before the JSON.
+    text |> String.replace(~r/\A[^{]*/, "") |> Jason.decode()
+  end
+
+  defp ok({:ok, _}), do: :ok
+  defp ok(error), do: error
+
+  defp match(text, pattern), do: with([_, found] <- Regex.run(pattern, text), do: found)
+end
