@@ -22,7 +22,9 @@ that a person started it. It does not say "skipped" any more.
    there is not published, and never goes to another channel.
 6. **No report goes out twice.** The key of a message comes from the run, the project, and the
    text. A step is "done" only when Oshaberi says `delivered`. When it is not sure, Koba says so.
-7. **The token is `OSHABERI_API_TOKEN` in `mise.local.toml`.** The page says when it is missing.
+7. **The token is `OSHABERI_API_TOKEN` in `mise.local.toml`.** It can be a reference to
+   1Password. Koba reads it one time at the start, and without an approval it starts without
+   the token. The page says when it is missing.
 
 ```json
 "discord": {"url": "https://oshaberi.example.com", "guild": "123",

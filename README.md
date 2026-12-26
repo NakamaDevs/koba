@@ -98,7 +98,8 @@ shows a notification when a task gets slower, gets worse, or is stuck. See
 
 A step that a run skipped can start by hand on the page of the task. "Publish to Discord"
 always starts by hand. It sends a report through Oshaberi after you confirm it, and it needs
-`OSHABERI_API_TOKEN` in `mise.local.toml` and [the threads](docs/specs/k15-step-by-hand.md) in
+`OSHABERI_API_TOKEN` in `mise.local.toml` (a reference such as `op://vault/item/field` is best:
+Koba then asks 1Password at each start, and no file has the token) and [the threads](docs/specs/k15-step-by-hand.md) in
 `koba.json`.
 
 For Linear, set `LINEAR_API_KEY` in `mise.local.toml`. A key with read access is

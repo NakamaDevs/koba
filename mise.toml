@@ -14,7 +14,7 @@ run = "docker compose up -d --wait"
 [tasks.server]
 description = "Start Koba on http://127.0.0.1:4150"
 depends = ["db:start"]
-run = "mix ecto.create --quiet && mix ecto.migrate --quiet && mix phx.server"
+run = "sh scripts/server.sh"
 
 [tasks."verify:static"]
 run = "mix format --check-formatted && MIX_ENV=test mix compile --warnings-as-errors"

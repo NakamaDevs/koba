@@ -12,9 +12,14 @@ defmodule Koba.Tasks.Publisher do
   @doc "What is missing before Koba can publish, or nil."
   def problem(config) do
     cond do
-      config["discord"] == nil -> "Add discord to koba.json first"
-      token() == nil -> "Set OSHABERI_API_TOKEN in mise.local.toml, and start Koba again"
-      true -> nil
+      config["discord"] == nil ->
+        "Add discord to koba.json first"
+
+      token() == nil ->
+        "Koba has no OSHABERI_API_TOKEN. Start Koba again, and approve the request of 1Password"
+
+      true ->
+        nil
     end
   end
 
@@ -119,6 +124,8 @@ defmodule Koba.Tasks.Publisher do
   defp token do
     case System.get_env("OSHABERI_API_TOKEN") do
       "" -> nil
+      # Only `scripts/server.sh` reads a reference.
+      "op://" <> _ -> nil
       token -> token
     end
   end

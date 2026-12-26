@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-26
+
+### Added
+
+- `OSHABERI_API_TOKEN` can be a reference to 1Password. Koba reads the token at each start.
+
 ## [0.11.0] - 2026-12-26
 
 ### Added
