@@ -2,7 +2,7 @@
 
 Issue: #15. Release: `v0.1.0`. State: built. Later specs changed three parts: Koba reads
 more than one repository (K6), it reads Linear (K7), and it also looks at pull requests
-(K10).
+(K10). Issue #38 corrected the rules for a state: decisions 8 to 14, and AC9 to AC14.
 
 ## Goal
 
@@ -37,6 +37,57 @@ network (#20).
    a status for each kind of wait, and a wait comment starts with
    `**Blocked, <date>. Waits on: <who or what>.**`. Koba uses both. The text
    rules apply only to `In Progress`. An unknown status gives `unknown`.
+
+The next decisions are of the agent that corrected #38. Each one is easy to change.
+
+8. **The first of these sources gives the state:**
+
+   | Source | State |
+   |---|---|
+   | The issue is closed, or its board status is `Done` | `done`, and it waits for nobody |
+   | An open question of its agent (K21) | `waiting answer`, for a person |
+   | Its active agent | from the table in decision 9 |
+   | The board status, and then the text | as decision 7 says |
+
+   A closed issue wins over an open question, because the work is complete. The callout with the
+   question stays on the page.
+9. **For an active agent, the step on the page gives the state.** Koba reads this step and the state
+   of the agent, not its message.
+
+   | Step | State |
+   |---|---|
+   | 1 to 5 | `clarifying` |
+   | 6 to 9 | `building` |
+   | 10 to 14 | `verifying` |
+   | 15, 19, and 20 | `accepting` |
+   | 16 to 18 | `releasing` |
+
+   While the agent works, the ticket waits for the agent. When it stopped without a question, the
+   ticket waits for a person, because the page says "your turn". An agent that stopped at step 20
+   gives `done`.
+10. **The pages use the agent at once.** The saved state has only the board and the text. Each page
+    adds the agent when it shows the ticket, so it does not wait for the next read of GitHub. Home
+    and "Waiting for you" use the same state as the badge.
+11. **The text of an issue is a requirement, not a question.** Only a comment can ask the owner, with
+    one exception: a sentence of the text that starts with the wait of this ticket, such as "This
+    ticket waits for the owner".
+12. **The words "open" and "left" need a form that says a wait:** "stays open until the owner",
+    "Open: the owner", "open questions for the owner", or "left for the owner". The forms "waits
+    for", "until", "needs", "requires", and "the owner must" stay as before.
+13. **The list of closed issues from K5 says that an issue is closed.** Koba reads only open issues,
+    so the saved state of a closed one stays old. An issue that is in the last read of the open ones
+    is open, also when the list of closed ones is older. A closed ticket is at step 20.
+14. **A ticket with the state `done` is after the other started tickets in the list.**
+
+## Limits
+
+- Koba reads the open and the closed issues every 30 minutes. In this time, a closed issue can have its
+  old state.
+- The list of closed issues has no reason, so an issue that was closed as "not planned" is also
+  `done`. It has only repositories with an open issue, and for Linear only tickets that left work on
+  this computer.
+- A text rule can be wrong. A comment such as "The export needs the name of the owner" still looks
+  like a wait.
 
 ## Criteria
 
@@ -106,6 +157,52 @@ Scenario: K1-AC8 Use the board status and the wait line
   And the start date is the date when the board status changed
 ```
 
+```gherkin
+Scenario: K1-AC9 The agent decides the state
+  Given a ticket with an active agent, and a text or a board status that waits for the owner
+  When the agent works
+  Then the badge has the state of its step, and "Waiting for you" does not have the ticket
+  When the agent has an open question
+  Then the badge is "waiting answer", without a new read of GitHub
+```
+
+```gherkin
+Scenario: K1-AC10 The work is released
+  Given an issue that is closed, or that is "Done" on the board
+  When the last step of its agent is 11
+  Then the ticket shows "done" and step 20
+```
+
+```gherkin
+Scenario: K1-AC11 An issue that is open again
+  Given an issue in the list of closed issues
+  When the last read of the open issues has it
+  Then the ticket does not show "done"
+```
+
+```gherkin
+Scenario: K1-AC12 A sentence about a feature
+  Given a ticket without an agent
+  And its text or a comment has "a message closes open questions with the words of the owner"
+  Then the state is not "waiting answer"
+```
+
+```gherkin
+Scenario: K1-AC13 A real question in a ticket without an agent
+  Given a comment that asks the owner for a decision, and no later comment
+  Then the state is "waiting answer"
+  When a later comment has the answer
+  Then the state is not "waiting answer"
+```
+
+```gherkin
+Scenario: K1-AC14 An agent that stopped
+  Given an active agent that stopped without a question
+  Then the badge is not "waiting answer", and the ticket waits for a person
+  When it stopped at step 20
+  Then the badge is "done", and the ticket waits for nobody
+```
+
 ## Proof
 
 | Criterion | Level |
@@ -114,3 +211,6 @@ Scenario: K1-AC8 Use the board status and the wait line
 | AC3 | Unit: the client has one public function, and a stub server receives only the read query |
 | AC4 | Integration with PostgreSQL, and a real restart of the service |
 | AC6, AC7 | LiveView test |
+| AC9, AC10, AC14 | Unit, a LiveView test, and a look in a real browser (`evidence/k1/NOTES.md`) |
+| AC11 | LiveView test |
+| AC12, AC13 | Unit |

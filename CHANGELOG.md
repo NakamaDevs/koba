@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A ticket shows "waiting answer" only for a real open question. The state of an active agent decides
+  the badge, "Waiting for you", and Home. Without an agent, a requirement in the text of an issue is
+  not a question now.
+- A closed issue, and an issue that is "Done" on the board, shows "done", also when the last step of its
+  agent was an earlier one.
+
 ## [0.20.0] - 2026-12-26
 
 ### Added

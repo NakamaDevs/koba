@@ -30,7 +30,7 @@ published and reported: that is the only "done".
 | 17 | Deploy | `Awaiting deploy`, `Deploy hold` |
 | 18 | Store approval | `Approval process` |
 | 19 | Acceptance on the real system | `In QA`, or merged work in a production tag (K11) |
-| 20 | Published and reported | `Done` |
+| 20 | Published and reported | `Done`, or a closed issue (K1, decision 13) |
 
 ## Decisions
 
