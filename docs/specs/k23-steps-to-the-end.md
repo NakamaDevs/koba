@@ -128,6 +128,13 @@ The owner saw these two defects in a real run.
 30. **A release has all commits on main, also those of other tickets.** Koba releases them without a
     question when the checks passed on exactly this commit. The proof lists the other commits. This
     was the open question of the issue, and Koba uses its recommendation.
+31. **A command counts as evidence only when it is a `mise` task of the repository.** A model writes
+    this command, and the program that checks it has more rights than the model. So it runs without
+    a shell, and a task with deploy, release, publish, push, or merge in its name never runs.
+32. **The review has one digest for each file.** The patch ID of Git is for the whole change, so it
+    cannot leave out the version files of a release. The digest also stays the same on a new base.
+33. **The agent saves its handoff with the program that also takes its questions,** `event.pl`, and
+    not with a second one. The check of a question is then in one place.
 
 ## Not included
 
