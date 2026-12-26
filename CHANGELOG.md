@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Koba can read the agent sessions in local Entire checkpoints, without the network and without a change
+  of the repository. No page shows them yet.
+
 ## [0.20.1] - 2026-12-26
 
 ### Fixed
