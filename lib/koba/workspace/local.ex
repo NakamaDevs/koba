@@ -226,10 +226,15 @@ defmodule Koba.Workspace.Local do
   def named(directory, stages, teams) do
     for stage <- stages,
         text = git(directory, ["log", revision(stage), "--format=subject: %s%n%b"]),
-        number <- named_github(text) ++ named_linear(text, teams),
+        number <- numbers(text, teams),
         into: %{},
         do: {number, stage["name"]}
   end
+
+  @doc "The tickets that the message of one commit names, with the same rules."
+  def tickets(message, teams), do: numbers("subject: " <> message, teams)
+
+  defp numbers(text, teams), do: named_github(text) ++ named_linear(text, teams)
 
   @doc """
   What Git says about the merged pull requests of the last 100 days:

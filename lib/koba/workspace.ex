@@ -159,6 +159,19 @@ defmodule Koba.Workspace do
     end
   end
 
+  @doc """
+  One folder for each repository, as `{name, folder}`. A submodule is there only when the
+  repository has no clone. Without a GitHub remote, the name is the path.
+  """
+  def folders do
+    root = Application.fetch_env!(:koba, :workspace)
+
+    last_read().local["repositories"]
+    |> Enum.sort_by(&(&1["submodule"] == true))
+    |> Enum.uniq_by(&(key(&1) || {:path, &1["path"]}))
+    |> Enum.map(&{&1["repository"] || &1["path"], Path.join(root, &1["path"])})
+  end
+
   @doc "The default branch: from the file, or as the clone knows it."
   def default_branch(repository, directory, config \\ config()),
     do: Config.default_branch(config, repository) || Local.default(directory)

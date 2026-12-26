@@ -43,6 +43,13 @@ defmodule Koba.Workspace.LocalTest do
     assert Local.stages(app, @flow) == @flow
   end
 
+  test "K26-AC18 gives the tickets that one message names" do
+    message = "feat: x (APP-3)\n\nRefs #7, and Fixes app-9. See APP-4 and #8."
+    assert Local.tickets(message, ["APP"]) == ["7", "APP-3", "APP-9"]
+    assert Local.tickets(message, []) == ["7"]
+    assert Local.tickets("", ["APP"]) == []
+  end
+
   test "K11-AC2 gives the farthest stage of a ticket and of a merge commit", %{tmp_dir: root} do
     %{app: app, squash: squash, head: head} = squashed!(root)
     at = fn -> Local.stages(app, @flow) end

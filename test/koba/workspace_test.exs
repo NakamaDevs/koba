@@ -117,6 +117,34 @@ defmodule Koba.WorkspaceTest do
     assert Workspace.sources() == ["Example/cloud", "Example/quiet"]
   end
 
+  test "K26 gives one folder for each repository, and a submodule only without a clone" do
+    Workspace.observe(
+      fn ->
+        %{
+          repositories: [
+            %{local("a/part", "a", "Example/part", 0) | "submodule" => true},
+            %{local("a/only", "a", "Example/only", 0) | "submodule" => true},
+            local("part", ".", "example/Part", 0),
+            local("part-2", ".", "Example/part", 0),
+            local("no-remote", ".", nil, 0),
+            local("no-remote-2", ".", nil, 0)
+          ],
+          tickets: %{}
+        }
+      end,
+      fn -> {:ok, []} end
+    )
+
+    root = Application.fetch_env!(:koba, :workspace)
+
+    assert Enum.sort(Workspace.folders()) == [
+             {"Example/only", Path.join(root, "a/only")},
+             {"example/Part", Path.join(root, "part")},
+             {"no-remote", Path.join(root, "no-remote")},
+             {"no-remote-2", Path.join(root, "no-remote-2")}
+           ]
+  end
+
   @tag :tmp_dir
   test "K8-AC2 a branch with a Linear number makes its repository a source", %{tmp_dir: root} do
     path = Path.join(root, "koba.json")
