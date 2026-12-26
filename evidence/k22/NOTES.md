@@ -34,3 +34,10 @@ NakamaDevs/koba: this is what I found.
   statuses        Stale = Manual testing (you, not saved yet)
                   The same name in Koba: Todo, Needs spec, In Progress, ...
 ```
+
+## Before the release of 0.18.0
+
+A dry run on the computer of the owner, after the rebase on 0.17.0, for two real repositories: Koba,
+and one that has its tickets in Linear. For the second one, the command showed Linear as the tracker,
+the correct project, and the real states of its team. The state `Backlog` got the meaning `Todo` from
+its type in Linear. `koba.json` had the same checksum before and after.

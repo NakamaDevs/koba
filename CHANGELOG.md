@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-26
+
 ### Added
 
 - `mix koba.setup --repository owner/name` shows what Koba found for one repository, with the source

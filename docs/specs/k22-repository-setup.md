@@ -1,6 +1,6 @@
 # K22: Detect and correct the configuration of each repository
 
-Issue: #8. Release: not released. State: built, not released. The owner accepted the decisions 1 to 5
+Issue: #8. Release: `v0.18.0`. State: built. The owner accepted the decisions 1 to 5
 on 2026-12-26, and also that an agent proposes a correction and only the owner accepts it.
 
 ## Goal

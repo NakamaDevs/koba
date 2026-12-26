@@ -47,5 +47,9 @@ The browser check and the real turns were before two last changes: the review co
 when another page was first, an old error that goes away, and a shorter line of an answer) and the
 rebase on 0.16.1. After them, only the automated checks ran again.
 
+**Before the release of 0.17.0**, on the server of the owner with the final code: a real agent in Rex
+asked a test question. The callout came 4.5 seconds after the message. One click closed it in 0.8
+seconds, the agent repeated the answer, and the line of the answer stayed on the page.
+
 Not tested with the real programs: a Rex server that does not answer, a restart of Koba, and an agent
 on another computer. The tests prove these with programs that have the names `claude` and `rex`.
