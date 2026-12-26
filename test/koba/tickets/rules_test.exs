@@ -131,6 +131,12 @@ defmodule Koba.Tickets.RulesTest do
     end
   end
 
+  test "K1-AC1 a text that names a release still says that the owner has a check" do
+    body = "Mobile 0.7.1 is released. The phone needs a check of the owner."
+    finding = Rules.infer(issue(body: body), tags: ["mobile-v0.7.1"])
+    assert {finding.state, finding.waiting_for} == {:accepting, :person}
+  end
+
   test "K1-AC10 a ticket that is Done on the board waits for nobody" do
     comments = [comment("**Blocked, 2026-12-23. Waits on: the owner, a check.**")]
     at = ~U[2026-12-24 09:00:00Z]

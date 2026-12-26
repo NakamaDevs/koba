@@ -70,7 +70,8 @@ The next decisions are of the agent that corrected #38. Each one is easy to chan
     and "Waiting for you" use the same state as the badge.
 11. **The text of an issue is a requirement, not a question.** Only a comment can ask the owner, with
     one exception: a sentence of the text that starts with the wait of this ticket, such as "This
-    ticket waits for the owner".
+    ticket waits for the owner". A text that names a released version reports work, so there all the
+    forms of a comment count, and the state is `accepting`, as before.
 12. **The words "open" and "left" need a form that says a wait:** "stays open until the owner",
     "Open: the owner", "open questions for the owner", or "left for the owner". The forms "waits
     for", "until", "needs", "requires", and "the owner must" stay as before.
