@@ -30,6 +30,7 @@ forward, also when I am at another computer.
 6. **The owner helps.** The page shows the last answer and the question of the agent. The owner
    writes a message, or sends the agent to a step. A headless agent continues the same
    conversation. For a Rex agent, the page also shows its terminal and sends a key.
+   A decision has its own callout with answers: see [K21](k21-questions.md).
 7. **Each step has instructions that the owner can change**, for all repositories or for one. A
    step can be skipped. The names and the numbers stay, because the evidence uses them.
    The files of a repository add to this text: see [K19](k19-instruction-files.md).

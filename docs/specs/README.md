@@ -25,11 +25,12 @@ earlier one then names it.
 | [K18](k18-planner.md) | Plan backlog items from a prompt | [#28](https://github.com/NakamaDevs/koba/issues/28) | `v0.14.0` |
 | [K19](k19-instruction-files.md) | Instructions in the files of a repository | [#29](https://github.com/NakamaDevs/koba/issues/29) | `v0.15.1` |
 | [K20](k20-models-in-rex.md) | Plans and reports in a Rex session | [#31](https://github.com/NakamaDevs/koba/issues/31) | `v0.16.0` |
+| [K21](k21-questions.md) | The question of an agent as a clear decision | [#32](https://github.com/NakamaDevs/koba/issues/32) | `v0.17.0` |
 
 ## Not written yet
 
 These issues have the status `Needs spec` on the [board](../project-board.md). The next free
-number is K21.
+number is K22.
 
 | Issue | What the spec must decide |
 |---|---|
