@@ -2,7 +2,8 @@ defmodule Koba.Setup do
   @moduledoc """
   Finds the trackers and the relations of each repository for `koba.json`.
 
-  A value that the owner wrote does not change. See `mix koba.setup`.
+  A value that the owner wrote does not change. See `mix koba.setup`, and
+  `Koba.Setup.Draft` for one repository.
   """
 
   alias Koba.Config

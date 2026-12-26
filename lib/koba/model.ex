@@ -30,7 +30,8 @@ defmodule Koba.Model do
       else: headless(command, input, options)
   end
 
-  defp headless(command, input, options) do
+  @doc "The same without Rex and without the database, for a command of the terminal."
+  def headless(command, input, options) do
     # Two servers of Koba can count to the same number.
     name = "koba-model-#{System.pid()}-#{System.unique_integer([:positive])}"
     folder = Path.join(System.tmp_dir!(), name)

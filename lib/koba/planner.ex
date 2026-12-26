@@ -269,25 +269,27 @@ defmodule Koba.Planner do
     |> answer()
   end
 
-  def command do
+  @doc "The command of a model that can only read files, with the form of its answer."
+  def command(schema \\ @schema, system \\ @system) do
     ["claude", "--print", "--model", "claude-opus-5-6", "--tools", "Read,Glob,Grep"] ++
       ~w(--safe-mode --strict-mcp-config --no-session-persistence --output-format json) ++
       ~w(--permission-prompts none --disallowed-tools) ++
       [Enum.map_join(@private, ",", &"Read(#{&1})"), "--json-schema"] ++
-      [Jason.encode!(@schema), "--system-prompt", @system]
+      [Jason.encode!(schema), "--system-prompt", system]
   end
 
   @doc false
-  def answer({:error, _message} = error), do: error
+  def answer(result, field \\ "items")
+  def answer({:error, _message} = error, _field), do: error
 
-  def answer({_output, 124}),
+  def answer({_output, 124}, _field),
     do: {:error, "The model gave no answer in #{@minutes} minutes"}
 
-  def answer({output, _status}) do
+  def answer({output, _status}, field) do
     line = output |> String.split("\n") |> Enum.find("", &String.starts_with?(&1, "{"))
 
     case Jason.decode(line) do
-      {:ok, %{"structured_output" => %{"items" => _} = answer} = all} ->
+      {:ok, %{"structured_output" => %{^field => _} = answer} = all} ->
         {:ok, answer, all["total_cost_usd"] || 0.0}
 
       {:ok, %{"result" => text}} when is_binary(text) and text != "" ->

@@ -8,7 +8,6 @@ defmodule Koba.Cleanup do
   alias Koba.Cleanup.{Disk, Read}
   alias Koba.{Board, Flow, Pulls, Repo, Trackers, Workspace}
 
-
   @topic "cleanup"
   @id 1
 

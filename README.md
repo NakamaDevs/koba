@@ -66,6 +66,17 @@ setup keeps your values, and Koba reads a change in a few seconds. Commit it in 
 root repository of the workspace, not in Koba. `KOBA_CONFIG` can name another path.
 See [the format](docs/specs/k7-workspace-file.md).
 
+To look at one repository, and to correct it:
+
+```sh
+mise exec -- mix koba.setup --repository owner/name
+```
+
+It shows the tracker, the project, the default branch, the branch names, the worktree folder, and
+the statuses, each with its source. Answer `yes`, `no`, `change default_branch dev`,
+`path docs/delivery.toml`, or `ask` with plain words for an agent. Only `yes` writes the file.
+See [the rules](docs/specs/k22-repository-setup.md).
+
 When work goes through more branches than main, name them in order in `koba.json`.
 Koba then shows how far each ticket is, also after a squash merge:
 

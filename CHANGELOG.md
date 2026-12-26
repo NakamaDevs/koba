@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- `mix koba.setup --repository owner/name` shows what Koba found for one repository, with the source
+  of each value: the tracker, the project, the default branch, the branch names, the worktree folder,
+  and the statuses. You correct a value by hand, add a file, or ask an agent in plain words. Only
+  `yes` writes `koba.json`.
+- A repository can have its own `default_branch`, `branch_names`, `worktrees`, and `statuses` in
+  `koba.json`. New worktrees of agents and the tickets use them. An older Koba refuses a file with
+  these fields, so update Koba first.
+
 ## [0.17.0] - 2026-12-26
 
 ### Added

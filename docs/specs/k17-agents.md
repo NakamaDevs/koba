@@ -11,7 +11,9 @@ forward, also when I am at another computer.
 
 1. **An agent works in the worktree of the ticket.** Koba uses the worktree that exists, or makes
    `.worktrees/<number>-<title>` with a branch from the default branch of the server. It never
-   works in the main checkout. A ticket has one active agent.
+   works in the main checkout. A ticket has one active agent. `koba.json` can say the folder, the
+   form of the branch name, and the first commit of a new worktree: see
+   [K22](k22-repository-setup.md).
 2. **Two places.** "Headless" is a program of Koba on this computer, 3 at the same time, and more
    wait. "Rex" is a new session on a Rex server, which the owner can open and take over.
 3. **Koba finds the Rex servers** in the list of `rex hosts`, and says which ones answer. The owner

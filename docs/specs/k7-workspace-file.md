@@ -66,6 +66,8 @@ versioned file in the root repository of the workspace holds this.
 12. **`flow` is optional,** for the workspace or for one repository (K11).
 13. **The Map shows only repositories with a relation:** a submodule, a relation
     from the file, or a shared Linear project.
+14. **A repository can have its own default branch, branch names, worktree folder, and statuses,**
+    and a command shows and corrects them (K22).
 
 `since` for a Linear issue is the date when its work started, or its creation
 date. Linear does not give the date of the last status change in the same read.
