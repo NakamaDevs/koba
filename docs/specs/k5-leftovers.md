@@ -19,7 +19,7 @@ removes nothing. The clean-up comes later (#5).
 4. **Shared caches have their own card.** More than one worktree uses them, so
    they do not belong to a ticket. The list is in `config/config.exs`.
 5. **Work with no ticket number in its name** has its own row.
-6. **Koba measures one time each hour**, because it reads the size of each file.
+6. **Koba measures every 30 minutes**, and not more often, because it reads the size of each file.
 
 ## Limits
 

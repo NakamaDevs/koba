@@ -1,9 +1,7 @@
 defmodule Koba.Cleanup.Poller do
-  @moduledoc "Reads the leftovers after the first read of the workspace and then every hour."
+  @moduledoc "Reads the leftovers after the first read of the workspace and then every 30 minutes."
   use GenServer
   require Logger
-
-  @interval :timer.hours(1)
 
   def start_link(_options), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
@@ -37,7 +35,7 @@ defmodule Koba.Cleanup.Poller do
 
   defp read do
     observe("schedule")
-    Process.send_after(self(), :read, @interval)
+    Process.send_after(self(), :read, Koba.Tasks.read_interval())
     {:noreply, :reads}
   end
 end

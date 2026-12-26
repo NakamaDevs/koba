@@ -1,8 +1,6 @@
 defmodule Koba.Pulls.Poller do
-  @moduledoc "Reads the pull requests after the first read of the workspace, then every five minutes."
+  @moduledoc "Reads the pull requests after the first read of the workspace, then every 30 minutes."
   use GenServer
-
-  @interval :timer.minutes(5)
 
   def start_link(_options), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
@@ -36,7 +34,7 @@ defmodule Koba.Pulls.Poller do
 
   defp read do
     observe("schedule")
-    Process.send_after(self(), :read, @interval)
+    Process.send_after(self(), :read, Koba.Tasks.read_interval())
     {:noreply, :reads}
   end
 end

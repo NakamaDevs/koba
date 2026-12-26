@@ -198,7 +198,10 @@ defmodule KobaWeb.TasksLiveTest do
     assert has_element?(view, "#task-weekly [data-column=next]", "Mon ")
     assert has_element?(view, "#task-weekly [data-column=last]", "No run yet")
     assert has_element?(view, "#reads #task-read-tickets [data-task-state=done]")
-    assert has_element?(view, "#task-read-leftovers", "Every hour")
+
+    for id <- ~w(read-tickets read-pulls read-workspace read-leftovers read-tasks) do
+      assert has_element?(view, "#task-#{id}", "Every 30 minutes")
+    end
   end
 
   test "K12-AC2 starts a task by hand, and shows the run without a reload", %{conn: conn} do

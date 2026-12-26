@@ -1,14 +1,12 @@
 defmodule Koba.Observer.Poller do
   @moduledoc """
-  Reads the tickets of each repository at the start and then every five minutes.
+  Reads the tickets of each repository at the start and then every 30 minutes.
   A repository that the workspace finds later gets its first read at once.
   """
   use GenServer
   require Logger
 
   alias Koba.{Observer, Trackers, Workspace}
-
-  @interval :timer.minutes(5)
 
   def start_link(_options), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
@@ -51,7 +49,7 @@ defmodule Koba.Observer.Poller do
 
   defp read(state) do
     observe_all("schedule")
-    Process.send_after(self(), :read, @interval)
+    Process.send_after(self(), :read, Koba.Tasks.read_interval())
     {:noreply, state}
   end
 

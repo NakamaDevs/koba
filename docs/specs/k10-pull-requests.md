@@ -18,7 +18,7 @@ each one with its state, so nobody must look for it on GitHub.
    draft is stuck when it has a conflict, a failed check, a request for changes, or
    no update for 14 days. The page says why. A draft shows the same reasons, but it
    is not stuck, because its work continues.
-4. **Koba reads the open pull requests every five minutes, and the merged ones of the
+4. **Koba reads the open pull requests every 30 minutes, and the merged ones of the
    last 90 days.** After the first read, it reads only what is new.
 5. **A linked pull request that Koba did not find has the text "closed or older".** The
    tracker has only its address.

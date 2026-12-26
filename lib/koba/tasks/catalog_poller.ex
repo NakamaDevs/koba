@@ -1,8 +1,6 @@
 defmodule Koba.Tasks.CatalogPoller do
-  @moduledoc "Reads the tasks of the repositories after the first read of the workspace, then every hour."
+  @moduledoc "Reads the tasks of the repositories after the first read of the workspace, then every 30 minutes."
   use GenServer
-
-  @interval :timer.hours(1)
 
   def start_link(_options), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
@@ -22,7 +20,7 @@ defmodule Koba.Tasks.CatalogPoller do
 
   def handle_info(_read, _state) do
     observe("schedule")
-    Process.send_after(self(), :read, @interval)
+    Process.send_after(self(), :read, Koba.Tasks.read_interval())
     {:noreply, :reads}
   end
 

@@ -12,12 +12,15 @@ defmodule Koba.Tasks do
 
   @topic "tasks"
 
+  # One interval for all the reads, so that they do not load the computer or GitHub.
+  @read_minutes 30
+
   @reads [
     %{
       "id" => "read-tickets",
       "name" => "Read the tickets",
       "about" => "Reads the open tickets of GitHub and Linear.",
-      "minutes" => 5,
+      "minutes" => @read_minutes,
       "steps" => [{"tickets", "Read each repository"}],
       "process" => Koba.Observer.Poller
     },
@@ -25,7 +28,7 @@ defmodule Koba.Tasks do
       "id" => "read-pulls",
       "name" => "Read the pull requests",
       "about" => "Reads the open pull requests, and the merged ones that are new.",
-      "minutes" => 5,
+      "minutes" => @read_minutes,
       "steps" => [{"pulls", "Read each repository"}],
       "process" => Koba.Pulls.Poller
     },
@@ -33,7 +36,7 @@ defmodule Koba.Tasks do
       "id" => "read-workspace",
       "name" => "Read the workspace",
       "about" => "Reads koba.json, the counts of GitHub, and the clones on this computer.",
-      "minutes" => 10,
+      "minutes" => @read_minutes,
       "steps" => [{"file", "Read koba.json"}, {"repositories", "Read GitHub and the clones"}],
       "process" => Koba.Workspace.Poller
     },
@@ -41,7 +44,7 @@ defmodule Koba.Tasks do
       "id" => "read-leftovers",
       "name" => "Read the leftovers",
       "about" => "Finds what closed tickets left on this computer. It removes nothing.",
-      "minutes" => 60,
+      "minutes" => @read_minutes,
       "steps" => [{"leftovers", "Read the closed tickets and the disk"}],
       "process" => Koba.Cleanup.Poller
     },
@@ -49,7 +52,7 @@ defmodule Koba.Tasks do
       "id" => "read-tasks",
       "name" => "Read the repository tasks",
       "about" => "Reads the mise tasks of each clone, with their code. It runs none of them.",
-      "minutes" => 60,
+      "minutes" => @read_minutes,
       "steps" => [{"tasks", "Read the default branch of each clone"}],
       "process" => Koba.Tasks.CatalogPoller
     }
@@ -132,7 +135,9 @@ defmodule Koba.Tasks do
   @doc "The file of Koba that does the step."
   def source(key), do: "lib/koba/" <> Map.fetch!(@sources, key)
 
-  def schedule_text(%{"minutes" => 60}), do: "Every hour"
+  @doc "The time between two regular reads, in milliseconds."
+  def read_interval, do: :timer.minutes(@read_minutes)
+
   def schedule_text(%{"minutes" => minutes}), do: "Every #{minutes} minutes"
   def schedule_text(task), do: Schedule.text(task["schedule"])
 

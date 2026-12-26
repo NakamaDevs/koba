@@ -1,12 +1,11 @@
 defmodule Koba.Workspace.Poller do
   @moduledoc """
-  Reads the workspace at the start and then every ten minutes. A change of
+  Reads the workspace at the start and then every 30 minutes. A change of
   `koba.json` starts a read at once.
   """
   use GenServer
   require Logger
 
-  @interval :timer.minutes(10)
   @file_interval :timer.seconds(5)
 
   def start_link(_options), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
@@ -14,7 +13,7 @@ defmodule Koba.Workspace.Poller do
   @impl true
   def init(nil) do
     Process.send_after(self(), :file, @file_interval)
-    Process.send_after(self(), :read, @interval)
+    Process.send_after(self(), :read, Koba.Tasks.read_interval())
     {:ok, nil, {:continue, :read}}
   end
 
@@ -23,7 +22,7 @@ defmodule Koba.Workspace.Poller do
 
   @impl true
   def handle_info(:read, _changed_at) do
-    Process.send_after(self(), :read, @interval)
+    Process.send_after(self(), :read, Koba.Tasks.read_interval())
     read()
   end
 

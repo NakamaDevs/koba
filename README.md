@@ -35,8 +35,8 @@ mise run server
 ```
 
 Open <http://127.0.0.1:4150>. The page listens on loopback only and has no
-sign-in. Koba reads the tickets every five minutes, and the repositories every
-ten minutes.
+sign-in. Koba reads the tickets, the pull requests, and the repositories every
+30 minutes. "Run now" on the Tasks page reads at once.
 
 To open Koba from your other computers, share the port on your Tailscale network
 with `tailscale serve --bg 4150`. Stop it with `tailscale serve --https=443 off`.

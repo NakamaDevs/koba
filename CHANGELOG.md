@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-26
+
+### Changed
+
+- Koba does each of its regular reads every 30 minutes. Before, it read the tickets and the pull
+  requests every 5 minutes, the workspace every 10 minutes, and the leftovers and the repository
+  tasks every hour. "Run now" still reads at once.
+
 ## [0.12.0] - 2026-12-26
 
 ### Added
