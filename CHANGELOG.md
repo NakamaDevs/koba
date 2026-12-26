@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- The top menu has "Plan". The page offers each repository with a clone on this computer, and shows the
+  last plans of all repositories.
+
+### Changed
+
+- The planner is not on the Tickets page now. The link "Plan new work" there opens the Plan page with the
+  same selected repositories.
+- An error of the planner keeps your text and the selected repository.
+
 ## [0.19.0] - 2026-12-26
 
 ### Added
