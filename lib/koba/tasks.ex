@@ -62,6 +62,12 @@ defmodule Koba.Tasks do
     {"publish", "Publish to Discord"}
   ]
 
+  def step_name("dry-run"), do: "Dry run of the publication"
+  def step_name(key), do: @review_steps |> List.keyfind(key, 0) |> elem(1)
+
+  def queue, do: Server.queue()
+  def remove(number), do: Server.remove(number)
+
   def subscribe, do: Phoenix.PubSub.subscribe(Koba.PubSub, @topic)
 
   def reviews, do: Workspace.config()["tasks"]
@@ -218,17 +224,17 @@ defmodule Koba.Tasks do
     if read?(task) do
       case Process.whereis(task["process"]) do
         nil -> {:error, "The reads of Koba are not on"}
-        pid -> send(pid, :run_now) && :ok
+        pid -> send(pid, :run_now) && {:ok, :started}
       end
     else
-      with {:ok, _run} <- Server.start(task), do: :ok
+      Server.start(task)
     end
   end
 
   def stop(run_id), do: Server.stop(run_id)
 
   @doc "Runs one step by hand, for some projects of a run that ended."
-  def start_step(task, run, key, items) when key in ["checks", "report", "publish"],
+  def start_step(task, run, key, items) when key in ["checks", "report", "publish", "dry-run"],
     do: Server.start_step(task, run, key, Enum.map(items, & &1.id))
 
   @doc "Opens a run that ended. Its first end stays, so that the metrics stay."
@@ -266,9 +272,14 @@ defmodule Koba.Tasks do
 
   @doc "A project can publish a report one time."
   def can_run?(item, "publish"),
-    do: item.report != nil and get_in(item.steps, ["publish", "state"]) != "done"
+    do:
+      item.report != nil and
+        get_in(item.steps, ["publish", "state"]) not in ~w(done waiting running)
 
-  def can_run?(_item, key), do: key in ["checks", "report"]
+  def can_run?(item, key),
+    do:
+      key in ["checks", "report"] and
+        get_in(item.steps, [key, "state"]) not in ~w(waiting running)
 
   def paused?(task_id),
     do: Repo.exists?(from s in Setting, where: s.task_id == ^task_id and s.paused)
@@ -373,8 +384,17 @@ defmodule Koba.Tasks do
   end
 
   @doc "Saves the state of one step of a run or of an item, and more changes."
-  def step(record, key, state, text \\ nil, changes \\ []) do
-    step = record.steps[key] |> Kernel.||(%{}) |> mark(state) |> Map.put("text", text)
+  def step(record, key, state, text \\ nil, changes \\ []),
+    do: step(record, key, state, text, %{}, changes)
+
+  def step(record, key, state, text, more, changes) do
+    step =
+      record.steps[key]
+      |> Kernel.||(%{})
+      |> Map.delete("preview")
+      |> mark(state)
+      |> Map.put("text", text)
+      |> Map.merge(more)
 
     record =
       record
@@ -455,7 +475,8 @@ defmodule Koba.Tasks do
           name: name,
           total: length(items),
           finished: Enum.count(states, &finished?/1),
-          by_hand: Enum.count(items, &get_in(&1.steps, [key, "by_hand"]))
+          by_hand:
+            Enum.count(items, &(&1.steps[key]["by_hand"] && &1.steps[key]["state"] != "tried"))
         },
         cond do
           own -> %{state: own["state"], text: own["text"]}
@@ -479,7 +500,7 @@ defmodule Koba.Tasks do
       "running" in states -> "running"
       stopped = Enum.find(~w(stopped interrupted), &(&1 in states)) -> stopped
       "waiting" in states -> "waiting"
-      true -> Enum.find(~w(failed problem done), "skipped", &(&1 in states))
+      true -> Enum.find(~w(failed problem done tried), "skipped", &(&1 in states))
     end
   end
 

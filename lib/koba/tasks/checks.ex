@@ -5,7 +5,7 @@ defmodule Koba.Tasks.Checks do
   """
 
   alias Koba.Command
-  alias Koba.Tasks.{Catalog, Trace}
+  alias Koba.Tasks.{Catalog, Lanes, Trace}
 
   @timeout 20 * 60
   @kept_output 6_000
@@ -22,7 +22,7 @@ defmodule Koba.Tasks.Checks do
     folder = Path.join(options[:folder] || folder(), String.replace(repository, "/", "--"))
     url = options[:url] || "https://github.com/#{repository}.git"
 
-    with :ok <- traced_copy(repository, folder, url),
+    with :ok <- Lanes.run("network", fn -> traced_copy(repository, folder, url) end),
          {:ok, tasks} <- if(checks == [], do: {:ok, []}, else: Catalog.tasks(folder)) do
       steps = steps(checks, tasks)
       result = %{"repository" => repository, "commits" => commits(folder, since), "results" => []}
@@ -68,9 +68,12 @@ defmodule Koba.Tasks.Checks do
       if failed_setup?(result) do
         put(result, index, %{"state" => "skipped"})
       else
-        result = put(result, index, %{"state" => "running"})
         progress.(result)
-        put(result, index, check(repository, folder, step["name"]))
+
+        Lanes.run("checks", fn ->
+          progress.(put(result, index, %{"state" => "running"}))
+          put(result, index, check(repository, folder, step["name"]))
+        end)
       end
     end)
   end
@@ -97,7 +100,7 @@ defmodule Koba.Tasks.Checks do
     git clean -d --force
 
     # For each step that "checks" of the repository names, one by one, #{div(@timeout, 60)} minutes at most:
-    mise run checks:<step>
+    nice -n 10 mise run checks:<step>
 
     # Without "checks", the first of these that the repository has:
     mise run verify:quick
@@ -197,9 +200,11 @@ defmodule Koba.Tasks.Checks do
         directory = Path.join(folder, Path.dirname(file))
         command = get(folder, file)
 
-        Trace.span("packages", Enum.join(command, " ") <> " for " <> file, fn _ ->
-          {output, status} = mise(folder, ["mise", "exec", "--" | command], 300, directory)
-          {:ok, state: if(status == 0, do: "done", else: "failed"), log: output}
+        Lanes.run("network", fn ->
+          Trace.span("packages", Enum.join(command, " ") <> " for " <> file, fn _ ->
+            {output, status} = mise(folder, ["mise", "exec", "--" | command], 300, directory)
+            {:ok, state: if(status == 0, do: "done", else: "failed"), log: output}
+          end)
         end)
       end
     end
@@ -233,7 +238,8 @@ defmodule Koba.Tasks.Checks do
 
   @doc false
   def mise(folder, command, timeout, directory \\ nil, progress \\ nil) do
-    Command.run(command,
+    # The other programs of the owner go first.
+    Command.run(["nice", "-n", "10" | command],
       cd: directory || folder,
       timeout: timeout,
       progress: progress,

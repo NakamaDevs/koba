@@ -7,7 +7,7 @@ defmodule Koba.Tasks.Publisher do
   """
 
   @longest 2_000
-  @looks 30
+  @looks 60
 
   @doc "What is missing before Koba can publish, or nil."
   def problem(config) do
@@ -39,7 +39,8 @@ defmodule Koba.Tasks.Publisher do
   end
 
   @doc """
-  Gives `{:ok, link}` after the delivery. Options: `:token`, `:wait` in milliseconds between
+  Gives `{:ok, link}` after the delivery. With `:dry?`, it does all that comes before the
+  message, sends nothing, and gives `{:dry, text}`. Other options: `:token`, `:wait` in milliseconds between
   two looks, and options of `Req` in `:req`.
   """
   def publish(config, run_id, title, item, options \\ []) do
@@ -50,10 +51,12 @@ defmodule Koba.Tasks.Publisher do
     with nil <- if(!options[:token], do: problem(config)),
          {:thread, true} <- {:thread, is_binary(thread)},
          {:ok, name} <- destination(request, thread),
+         false <- options[:dry?] == true,
          {:ok, id} <- send_message(request, name, text, key(run_id, item.name, text)),
-         :ok <- delivered(request, id, options[:wait] || 2_000, @looks) do
+         :ok <- delivered(request, id, options[:wait] || 1_000, @looks) do
       {:ok, link(config, thread)}
     else
+      true -> {:dry, text}
       {:thread, false} -> {:error, "This project has no thread in koba.json"}
       {:error, message} -> {:error, message}
       message when is_binary(message) -> {:error, message}

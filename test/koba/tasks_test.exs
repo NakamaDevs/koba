@@ -28,7 +28,10 @@ defmodule Koba.TasksTest do
         "repositories" => [
           %{
             "repository" => "Example/app",
-            "linear_projects" => [%{"id" => "p1", "name" => "App"}]
+            "linear_projects" => [
+              %{"id" => "p1", "name" => "App"},
+              %{"id" => "p3", "name" => "Shared"}
+            ]
           }
         ]
       })
@@ -197,6 +200,19 @@ defmodule Koba.TasksTest do
              for(step <- Tasks.progress(task, run), do: {step.key, step.state})
   end
 
+  test "K16-AC4 two projects with one repository share its checks" do
+    {:ok, task} = config!([@task])
+    start_supervised!({Koba.Tasks.Lanes, measure: fn -> 0 end})
+    projects = [project("p1", "App", "started"), project("p3", "Shared", "started")]
+    :ok = Review.run(Tasks.open("daily", "manual"), task, parts(projects, []))
+
+    assert_received {:checked, "Example/app", ["verify"]}
+    refute_received {:checked, _, _}
+    assert [%{items: [one, two]}] = runs("daily")
+    assert one.checks != []
+    assert one.checks == two.checks
+  end
+
   test "an error of the model stays with its project" do
     {:ok, task} = config!([@task])
     projects = [project("p1", "App", "started"), project("p2", "Other", "started")]
@@ -242,19 +258,27 @@ defmodule Koba.TasksTest do
     assert slot == utc(~N[2026-12-29 09:00:00])
   end
 
-  test "K12-AC4 a second review waits for the first" do
+  test "K16-AC5 another task starts at once, and a second run of the same task waits" do
     config!([@task, %{@task | "id" => "second"}])
     server!(slow(self()))
-    tick(utc(~N[2026-12-26 08:00:00]))
-    tick(utc(~N[2026-12-26 09:00:00]))
-    assert_receive {:began, "daily", pid}
-    refute_received {:began, "second", _}
+    task = Tasks.find("daily")
+    assert {:ok, :started} = Tasks.start(task)
+    assert {:ok, :started} = Tasks.start(Tasks.find("second"))
+    assert_receive {:began, "daily", first}
+    assert_receive {:began, "second", second}
 
-    assert {:error, "Daily runs now" <> _} = Tasks.start(Tasks.find("second"))
-    finish(pid)
-    tick(utc(~N[2026-12-26 09:01:00]))
-    assert_receive {:began, "second", pid}
-    finish(pid)
+    assert {:ok, :queued} = Tasks.start(task)
+    assert {:ok, :queued} = Tasks.start(task)
+    assert [%{number: number, about: "a new run"}] = Tasks.queue()
+    refute_received {:began, "daily", _}
+
+    Tasks.remove(number)
+    assert Tasks.queue() == []
+    assert {:ok, :queued} = Tasks.start(task)
+    finish(first)
+    assert_receive {:began, "daily", again}
+    assert Tasks.queue() == []
+    for pid <- [second, again], do: finish(pid)
   end
 
   test "K12-AC8 a pause stops the schedule, not the start by hand" do
@@ -266,7 +290,7 @@ defmodule Koba.TasksTest do
     refute_received {:began, _, _}
     assert Tasks.next(task, nil, true) == nil
 
-    assert :ok = Tasks.start(task)
+    assert {:ok, :started} = Tasks.start(task)
     assert_receive {:began, "daily", pid}
     finish(pid)
   end
@@ -281,7 +305,7 @@ defmodule Koba.TasksTest do
       Process.sleep(:infinity)
     end)
 
-    :ok = Tasks.start(task)
+    {:ok, :started} = Tasks.start(task)
     assert_receive {:began, pid}
     ref = Process.monitor(pid)
     [run] = runs("daily")
@@ -298,7 +322,7 @@ defmodule Koba.TasksTest do
   test "a run that ends with an error is not open" do
     {:ok, task} = config!([@task])
     server!(fn _run, _task -> raise "synthetic" end)
-    :ok = Tasks.start(task)
+    {:ok, :started} = Tasks.start(task)
     wait_for("failed")
   end
 

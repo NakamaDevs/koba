@@ -78,8 +78,13 @@ defmodule KobaWeb.TasksLiveTest do
     assert has_element?(view, "#run-step-report", "Run for 1 project")
     refute has_element?(view, "#run-step-projects")
     view |> element("#run-step-report") |> render_click()
-    refute has_element?(view, "#run-step-report")
     assert has_element?(view, "#stop")
+
+    # K16-AC5: a step in the same run waits, and the page can remove it.
+    view |> element("#item-#{one.id} button[phx-value-key=checks]") |> render_click()
+    assert has_element?(view, "#queue [data-job]", "Run the checks, 1 project, waits")
+    view |> element("#queue [data-job] button") |> render_click()
+    refute has_element?(view, "#queue [data-job]")
     go()
 
     assert has_element?(view, "#item-#{two.id} [data-step=report] [data-task-state=done]")
@@ -87,6 +92,8 @@ defmodule KobaWeb.TasksLiveTest do
     refute has_element?(view, "#item-#{one.id} [data-by-hand]")
     assert has_element?(view, "#step-report [data-by-hand]", "By hand for 1 of 2 projects")
     assert has_element?(view, "#trace", "By hand: Write the report")
+    refute has_element?(view, "#item-#{two.id} [data-report]")
+    view |> element("#more-#{two.id} button[phx-click=open-item]") |> render_click()
     assert has_element?(view, "#item-#{two.id} [data-report]", "New report")
     assert has_element?(view, "#item-#{two.id} [data-step=publish]", "Publish it by hand")
 
@@ -101,9 +108,13 @@ defmodule KobaWeb.TasksLiveTest do
     parent = self()
 
     step_server!(%{
-      publish: fn _, _, _, item ->
-        send(parent, {:sent, item.name})
-        {:ok, "https://discord.com/channels/12345/67890"}
+      publish: fn _, _, _, item, options ->
+        if options[:dry?] do
+          {:dry, "The message of #{item.name}"}
+        else
+          send(parent, {:sent, item.name})
+          {:ok, "https://discord.com/channels/12345/67890"}
+        end
       end
     })
 
@@ -114,6 +125,17 @@ defmodule KobaWeb.TasksLiveTest do
     assert has_element?(view, "#confirm [data-confirm=One] a[href*='67890']")
     refute has_element?(view, "#confirm [data-confirm=Two]")
     refute_received {:began, _}
+
+    # K16-AC7: a dry run shows the message, and the report can still go out.
+    view |> element("#dry-run") |> render_click()
+    go()
+    refute_received {:sent, _}
+    assert has_element?(view, "#item-#{one.id} [data-step=publish] [data-task-state=tried]")
+    assert has_element?(view, "#item-#{one.id} [data-step=publish] [data-by-hand]", "Dry run")
+    assert has_element?(view, "#item-#{one.id} [data-preview] pre", "The message of One")
+    assert has_element?(view, "#step-publish[data-state=tried]")
+    refute has_element?(view, "#step-publish [data-by-hand]")
+    view |> element("#run-step-publish") |> render_click()
 
     view |> element("#publish") |> render_click()
     refute has_element?(view, "#confirm")
@@ -201,7 +223,7 @@ defmodule KobaWeb.TasksLiveTest do
     assert has_element?(list, "#run-weekly[disabled]")
     assert has_element?(page, "#step-projects[data-state=running]")
     assert has_element?(page, "#stop")
-    refute has_element?(page, "#run")
+    assert has_element?(page, "#run", "Run after this one")
 
     ref = Process.monitor(pid)
     send(pid, :finish)
@@ -236,6 +258,9 @@ defmodule KobaWeb.TasksLiveTest do
     assert has_element?(view, "#item-#{one.id} [data-step=checks] [data-task-state=running]")
     assert has_element?(view, "#item-#{one.id} [data-step=report] [data-task-state=waiting]")
     assert has_element?(view, "#item-#{two.id} [data-step=publish]", "Off")
+    # K16-AC6: the report and the checks come when the project is open.
+    refute has_element?(view, "#item-#{two.id} pre")
+    view |> element("#more-#{two.id} button[phx-click=open-item]") |> render_click()
     assert has_element?(view, "#item-#{two.id} [data-report]", "Report about Two")
     assert has_element?(view, "#item-#{two.id} pre", "<b>no</b>")
     refute has_element?(view, "#item-#{two.id} pre b")

@@ -21,9 +21,15 @@ defmodule KobaWeb.TasksLive do
         put_flash(socket, :error, message)
       else
         nil -> put_flash(socket, :error, "This task is no longer in koba.json")
-        :ok -> clear_flash(socket)
+        {:ok, :started} -> clear_flash(socket)
+        {:ok, :queued} -> put_flash(socket, :info, "#{Tasks.find(id)["name"]} waits for its turn")
       end
 
+    {:noreply, load(socket)}
+  end
+
+  def handle_event("unqueue", %{"number" => number}, socket) do
+    Tasks.remove(String.to_integer(number))
     {:noreply, load(socket)}
   end
 
@@ -46,7 +52,9 @@ defmodule KobaWeb.TasksLive do
       reads: reads,
       reviews: reviews,
       alerts: Tasks.Watch.open_alerts(),
-      config_error: Workspace.config_error()
+      config_error: Workspace.config_error(),
+      queue: Tasks.queue(),
+      lanes: Tasks.Lanes.status()
     )
   end
 
@@ -147,6 +155,7 @@ defmodule KobaWeb.TasksLive do
 
       <.config_notice error={@config_error} />
       <.task_alerts alerts={@alerts} />
+      <.task_queue queue={@queue} lanes={@lanes} />
 
       <.card>
         <.card_header>

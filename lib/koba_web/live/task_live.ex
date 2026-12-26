@@ -3,7 +3,7 @@ defmodule KobaWeb.TaskLive do
   use KobaWeb, :live_view
 
   alias Koba.{Tasks, Workspace}
-  alias Koba.Tasks.{Publisher, Trace, Watch}
+  alias Koba.Tasks.{Lanes, Publisher, Trace, Watch}
   alias KobaWeb.Refresh
 
   @item_steps [{"checks", "Checks"}, {"report", "Report"}, {"publish", "Discord"}]
@@ -33,20 +33,38 @@ defmodule KobaWeb.TaskLive do
            item_steps: @item_steps,
            limit: @shown,
            log: nil,
-           confirm: nil
+           confirm: nil,
+           open_spans: MapSet.new(),
+           open_items: MapSet.new()
          )}
     end
   end
 
   @impl true
   def handle_params(params, _uri, socket),
-    do: {:noreply, socket |> assign(selected: params["run"], log: nil, confirm: nil) |> load()}
+    do:
+      {:noreply,
+       socket
+       |> assign(
+         selected: params["run"],
+         log: nil,
+         confirm: nil,
+         open_spans: MapSet.new(),
+         open_items: MapSet.new()
+       )
+       |> load()}
 
   @impl true
   def handle_event("run", _params, socket) do
     case Tasks.start(socket.assigns.task) do
-      :ok -> {:noreply, push_patch(socket, to: ~p"/tasks/#{socket.assigns.task["id"]}")}
-      {:error, message} -> {:noreply, put_flash(socket, :error, message)}
+      {:ok, :started} ->
+        {:noreply, push_patch(socket, to: ~p"/tasks/#{socket.assigns.task["id"]}")}
+
+      {:ok, :queued} ->
+        {:noreply, load(socket)}
+
+      {:error, message} ->
+        {:noreply, put_flash(socket, :error, message)}
     end
   end
 
@@ -83,12 +101,39 @@ defmodule KobaWeb.TaskLive do
 
   def handle_event("cancel", _params, socket), do: {:noreply, assign(socket, confirm: nil)}
 
-  def handle_event("publish", _params, %{assigns: %{confirm: ids}} = socket) when is_list(ids) do
-    {:noreply,
-     socket |> start_step("publish", ready(socket.assigns.run, ids)) |> assign(confirm: nil)}
+  def handle_event(event, _params, %{assigns: %{confirm: ids}} = socket)
+      when event in ["publish", "dry-run"] and is_list(ids) do
+    items = ready(socket.assigns.run, ids)
+    socket = assign(socket, confirm: nil)
+
+    # The message of a dry run is the result, so the page opens it.
+    socket =
+      if event == "dry-run",
+        do: update(socket, :open_items, &MapSet.union(&1, MapSet.new(items, fn i -> i.id end))),
+        else: socket
+
+    {:noreply, start_step(socket, event, items)}
   end
 
+  def handle_event("dry-run", _params, socket), do: {:noreply, socket}
   def handle_event("publish", _params, socket), do: {:noreply, socket}
+
+  def handle_event("unqueue", %{"number" => number}, socket) do
+    Tasks.remove(String.to_integer(number))
+    {:noreply, load(socket)}
+  end
+
+  def handle_event("open-span", %{"id" => id}, socket),
+    do: {:noreply, update(socket, :open_spans, &flip(&1, String.to_integer(id)))}
+
+  def handle_event("open-all", _params, socket) do
+    all = for {_, span} <- socket.assigns.trace, into: MapSet.new(), do: span.id
+    open = if socket.assigns.open_spans == all, do: MapSet.new(), else: all
+    {:noreply, assign(socket, open_spans: open)}
+  end
+
+  def handle_event("open-item", %{"id" => id}, socket),
+    do: {:noreply, update(socket, :open_items, &flip(&1, String.to_integer(id)))}
 
   def handle_event("dismiss", %{"id" => id}, socket) do
     Watch.dismiss(id)
@@ -111,11 +156,40 @@ defmodule KobaWeb.TaskLive do
 
   defp chosen_items(%{assigns: %{run: run}}, %{"key" => key}), do: Tasks.left(run, key)
 
+  defp flip(set, id),
+    do: if(id in set, do: MapSet.delete(set, id), else: MapSet.put(set, id))
+
+  # The rows of the trace that the page shows: the top ones, the parts of an open row, and all
+  # that runs now. Each has the number of its parts and of the errors in them.
+  defp rows(trace, open) do
+    trace
+    |> Enum.reverse()
+    |> Enum.map_reduce(%{}, fn {depth, span}, below ->
+      {parts, errors} = Map.get(below, depth + 1, {0, 0})
+      {n, e} = Map.get(below, depth, {0, 0})
+      e = e + errors + if(span.state == "failed", do: 1, else: 0)
+      below = below |> Map.delete(depth + 1) |> Map.put(depth, {n + 1, e})
+      {%{depth: depth, span: span, parts: parts, errors: errors}, below}
+    end)
+    |> elem(0)
+    |> Enum.reverse()
+    |> Enum.reduce({[], 0}, fn %{depth: depth, span: span} = row, {rows, shown} ->
+      # `shown` is the deepest level that the open rows above allow.
+      cond do
+        depth <= shown -> {[row | rows], if(span.id in open, do: depth + 1, else: depth)}
+        span.state == "running" -> {[row | rows], shown}
+        true -> {rows, shown}
+      end
+    end)
+    |> elem(0)
+    |> Enum.reverse()
+  end
+
   defp start_step(socket, _key, []), do: put_flash(socket, :error, "There is no project to run")
 
   defp start_step(%{assigns: %{task: task, run: run}} = socket, key, items) do
     case Tasks.start_step(task, run, key, items) do
-      :ok -> load(socket)
+      {:ok, _} -> load(socket)
       {:error, message} -> put_flash(socket, :error, message)
     end
   end
@@ -134,7 +208,7 @@ defmodule KobaWeb.TaskLive do
 
   defp step_button?(task, run, key),
     do:
-      run != nil and run.state != "running" and not Tasks.read?(task) and key != "projects" and
+      run != nil and run.finished_at != nil and not Tasks.read?(task) and key != "projects" and
         Tasks.left(run, key) != []
 
   # "Run" is for the projects that did not do the step, and "Run again" is for all.
@@ -147,9 +221,11 @@ defmodule KobaWeb.TaskLive do
 
   defp by_hand(item, key) do
     case item.steps[key] do
-      %{"by_hand" => at, "before" => before} ->
+      %{"by_hand" => at, "before" => before} = step ->
         {:ok, at, _} = DateTime.from_iso8601(at)
-        "By hand, #{local_time(at)}. Before: #{before}."
+        name = if step["state"] == "tried", do: "Dry run", else: "By hand"
+        before = if before == "tried", do: "dry run", else: before
+        "#{name}, #{local_time(at)}. Before: #{before}."
 
       _ ->
         nil
@@ -174,6 +250,8 @@ defmodule KobaWeb.TaskLive do
       now: now,
       run: run,
       paused?: paused?,
+      queue: Enum.filter(Tasks.queue(), &(&1.task["id"] == task["id"])),
+      lanes: if(run && run.state == "running" && !Tasks.read?(task), do: Lanes.status()),
       publish_problem: Publisher.problem(Workspace.config()),
       next: Tasks.next(task, List.first(runs), paused?),
       steps: Tasks.progress(task, run)
@@ -345,13 +423,20 @@ defmodule KobaWeb.TaskLive do
           >
             <.lucide name="lucide-square" class="mr-1.5 size-4" /> Stop
           </.button>
-          <.button :if={!running?(@runs)} id="run" phx-click="run">
-            <.lucide name="lucide-play" class="mr-1.5 size-4" /> Run now
+          <.button
+            :if={!running?(@runs) or !Tasks.read?(@task)}
+            id="run"
+            phx-click="run"
+            disabled={@queue != []}
+          >
+            <.lucide name="lucide-play" class="mr-1.5 size-4" />
+            {if running?(@runs), do: "Run after this one", else: "Run now"}
           </.button>
         </div>
       </div>
 
       <.task_alerts alerts={@alerts} />
+      <.task_queue queue={@queue} lanes={@lanes} />
 
       <.card id="workflow">
         <.card_header>
@@ -418,7 +503,6 @@ defmodule KobaWeb.TaskLive do
                   size="sm"
                   phx-click="step"
                   phx-value-key={step.key}
-                  disabled={running?(@runs)}
                 >
                   <.lucide name="lucide-play" class="mr-1.5 size-3.5" /> {step_button(@run, step.key)}
                 </.button>
@@ -459,6 +543,15 @@ defmodule KobaWeb.TaskLive do
                 <.lucide name="lucide-send" class="mr-1.5 size-3.5" />
                 Send {plural(length(ready(@run, @confirm)), "message")}
               </.button>
+              <.button
+                id="dry-run"
+                size="sm"
+                variant="outline"
+                phx-click="dry-run"
+                disabled={@publish_problem != nil or ready(@run, @confirm) == []}
+              >
+                <.lucide name="lucide-flask-conical" class="mr-1.5 size-3.5" /> Dry run, send nothing
+              </.button>
               <.button id="cancel" size="sm" variant="outline" phx-click="cancel">Cancel</.button>
             </div>
           </div>
@@ -469,8 +562,17 @@ defmodule KobaWeb.TaskLive do
         <.card_header>
           <.card_title class="text-lg">Trace and logs</.card_title>
           <.card_description>
-            Each piece of work, with its start and its time. Open one to read its log.
+            Each piece of work, with its start and its time. Open a project to see its parts, and a
+            part to read its log. Gray is time in a queue.
           </.card_description>
+          <button
+            id="open-all"
+            type="button"
+            phx-click="open-all"
+            class="self-start text-xs font-medium underline-offset-4 hover:underline"
+          >
+            {if MapSet.size(@open_spans) >= length(@trace), do: "Close all", else: "Open all"}
+          </button>
         </.card_header>
         <.card_content class="space-y-4">
           <dl class="flex flex-wrap gap-x-8 gap-y-2">
@@ -480,21 +582,47 @@ defmodule KobaWeb.TaskLive do
             </div>
           </dl>
           <ul class="max-h-[40rem] overflow-y-auto">
-            <li :for={{depth, span} <- @trace} id={"span-#{span.id}"} data-span={span.kind}>
+            <li
+              :for={
+                %{span: span, depth: depth, parts: parts, errors: errors} <- rows(@trace, @open_spans)
+              }
+              id={"span-#{span.id}"}
+              data-span={span.kind}
+            >
               <button
                 type="button"
-                phx-click="log"
+                phx-click={if parts > 0, do: "open-span", else: "log"}
                 phx-value-id={span.id}
-                aria-expanded={to_string(@log != nil and @log.id == span.id)}
+                aria-expanded={
+                  to_string(span.id in @open_spans or (@log != nil and @log.id == span.id))
+                }
                 class="grid w-full grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-3 rounded-md px-2 py-1 text-left text-sm hover:bg-accent md:grid-cols-[minmax(0,2fr)_8rem_minmax(0,3fr)_5rem]"
               >
-                <span class="truncate" style={"padding-left: #{depth * 1.25}rem"}>{span.name}</span>
+                <span class="truncate" style={"padding-left: #{depth * 1.25}rem"}>
+                  <.lucide
+                    :if={parts > 0}
+                    name={
+                      if span.id in @open_spans,
+                        do: "lucide-chevron-down",
+                        else: "lucide-chevron-right"
+                    }
+                    class="mr-1 inline-block size-3.5 align-[-2px] text-muted-foreground"
+                  />{span.name}
+                  <span
+                    :if={errors > 0 and span.id not in @open_spans}
+                    class="ml-1 text-xs text-red-700 dark:text-red-400"
+                  >{plural(errors, "error")}</span>
+                </span>
                 <.task_state state={span.state} class="max-md:hidden" />
                 <span class="relative h-2 rounded bg-muted max-md:hidden">
                   <span
                     class={[
                       "absolute inset-y-0 rounded",
-                      if(span.state == "failed", do: "bg-red-600", else: "bg-blue-500")
+                      cond do
+                        span.state == "failed" -> "bg-red-600"
+                        span.kind == "queue" -> "bg-stone-400"
+                        true -> "bg-blue-500"
+                      end
                     ]}
                     style={place(span, @frames, @now)}
                   ></span>
@@ -668,12 +796,11 @@ defmodule KobaWeb.TaskLive do
                     {by_hand(item, key)}
                   </p>
                   <button
-                    :if={@run.state != "running" and Tasks.can_run?(item, key)}
+                    :if={@run.finished_at != nil and Tasks.can_run?(item, key)}
                     type="button"
                     phx-click="step"
                     phx-value-key={key}
                     phx-value-item={item.id}
-                    disabled={running?(@runs)}
                     aria-label={"#{name}: run for #{item.name}"}
                     class="mt-1 inline-flex items-center gap-1 text-xs font-medium underline-offset-4 hover:underline disabled:opacity-50"
                   >
@@ -682,15 +809,31 @@ defmodule KobaWeb.TaskLive do
                   </button>
                 </div>
               </div>
-              <details
-                :if={more?(item)}
-                id={"more-#{item.id}"}
-                phx-mounted={JS.ignore_attributes("open")}
-              >
-                <summary class="mt-2 cursor-pointer text-sm font-medium">
+              <div :if={more?(item)} id={"more-#{item.id}"}>
+                <button
+                  type="button"
+                  phx-click="open-item"
+                  phx-value-id={item.id}
+                  aria-expanded={to_string(item.id in @open_items)}
+                  class="mt-2 inline-flex items-center gap-1 text-sm font-medium"
+                >
+                  <.lucide
+                    name={
+                      if item.id in @open_items,
+                        do: "lucide-chevron-down",
+                        else: "lucide-chevron-right"
+                    }
+                    class="size-4"
+                  />
                   {if item.report, do: "Report and checks", else: "Checks"}
-                </summary>
-                <div class="mt-3 space-y-4">
+                </button>
+                <div :if={item.id in @open_items} class="mt-3 space-y-4">
+                  <div :if={preview = item.steps["publish"]["preview"]} data-preview>
+                    <.code_block
+                      title="The message of the dry run. Koba did not send it"
+                      text={preview}
+                    />
+                  </div>
                   <div
                     :if={item.report}
                     data-report
@@ -724,7 +867,7 @@ defmodule KobaWeb.TaskLive do
                     />
                   </details>
                 </div>
-              </details>
+              </div>
             </li>
           </ul>
         </.card_content>

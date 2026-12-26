@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-26
+
+### Added
+
+- Each kind of work has its own queue: checks, network, reports, and Discord. A check starts
+  only when the processor has free time, and runs with a low priority. The page shows the queues.
+- Up to 3 runs go at the same time. A second run of a task, or another step in a run that works,
+  waits in a list, and the page can remove it.
+- A dry run of "Publish to Discord" shows the exact message and sends nothing.
+
+### Changed
+
+- Projects with the same repository share its checks in a run.
+- The trace shows one line for each project, and the page gets the parts, the report, and the
+  output only when they are open.
+
 ## [0.11.1] - 2026-12-26
 
 ### Added

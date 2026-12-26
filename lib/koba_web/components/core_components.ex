@@ -317,6 +317,7 @@ defmodule KobaWeb.CoreComponents do
        "text-amber-700 dark:text-amber-400"},
     "failed" => {"error", "lucide-circle-x", "text-red-700 dark:text-red-400"},
     "skipped" => {"skipped", "lucide-circle-minus", "text-muted-foreground"},
+    "tried" => {"dry run", "lucide-flask-conical", "text-violet-700 dark:text-violet-400"},
     "stopped" => {"stopped", "lucide-circle-stop", "text-stone-700 dark:text-stone-300"},
     "interrupted" => {"interrupted", "lucide-unplug", "text-stone-700 dark:text-stone-300"}
   }
@@ -348,6 +349,46 @@ defmodule KobaWeb.CoreComponents do
     "worse" => {"Worse", "lucide-trending-down"},
     "stuck" => {"Stuck", "lucide-hourglass"}
   }
+
+  @doc "What waits to start, and the places of each kind of work. The page handles `unqueue`."
+  attr :queue, :list, required: true
+  attr :lanes, :map, default: nil
+
+  def task_queue(assigns) do
+    ~H"""
+    <div :if={@queue != [] or busy?(@lanes)} id="queue" class="space-y-2 rounded-xl border p-4">
+      <p :if={busy?(@lanes)} class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
+        <span :for={lane <- @lanes.lanes} data-lane={lane.lane}>
+          <span class="font-medium text-foreground capitalize">{lane.lane}</span>
+          {lane.busy} of {lane.places}<span :if={lane.waiting > 0}>, {lane.waiting} wait</span>
+        </span>
+        <span :if={@lanes.processor}>
+          Processor {@lanes.processor}%, limit {@lanes.limit}%<span
+            :if={@lanes.processor >= @lanes.limit}
+            class="text-amber-700 dark:text-amber-400"
+          >: new checks wait</span>
+        </span>
+      </p>
+      <ul :if={@queue != []} class="space-y-1 text-sm">
+        <li :for={job <- @queue} data-job={job.number} class="flex items-center gap-2">
+          <.lucide name="lucide-hourglass" class="size-3.5 text-muted-foreground" />
+          <span>{job.task["name"]}: {job.about}, waits</span>
+          <button
+            type="button"
+            phx-click="unqueue"
+            phx-value-number={job.number}
+            class="text-xs font-medium underline-offset-4 hover:underline"
+          >
+            Remove
+          </button>
+        </li>
+      </ul>
+    </div>
+    """
+  end
+
+  defp busy?(nil), do: false
+  defp busy?(%{lanes: lanes}), do: Enum.any?(lanes, &(&1.busy + &1.waiting > 0))
 
   @doc "The open warnings about tasks. The page handles the event `dismiss`."
   attr :alerts, :list, required: true

@@ -7,7 +7,11 @@ defmodule Koba.Tasks.Supervisor do
   @impl true
   def init(options) do
     Supervisor.init(
-      [{Task.Supervisor, name: Koba.Tasks.Runs}, {Koba.Tasks.Server, options}],
+      [
+        {Koba.Tasks.Lanes, options[:lanes] || []},
+        {Task.Supervisor, name: Koba.Tasks.Runs},
+        {Koba.Tasks.Server, options}
+      ],
       strategy: :one_for_all
     )
   end

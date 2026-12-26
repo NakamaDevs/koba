@@ -13,7 +13,7 @@ defmodule Koba.Tasks.PublisherTest do
 
   @destination %{"name" => "thread:1", "thread_id" => "67890", "delivery_enabled" => true}
 
-  defp publish(destination, statuses, name \\ "One") do
+  defp publish(destination, statuses, name \\ "One", more \\ []) do
     parent = self()
     {:ok, left} = Agent.start_link(fn -> statuses end)
 
@@ -39,7 +39,8 @@ defmodule Koba.Tasks.PublisherTest do
     end
 
     item = %{name: name, report: "All is good"}
-    Publisher.publish(@config, 7, "Daily", item, token: "secret", wait: 0, req: [plug: plug])
+    options = [token: "secret", wait: 0, req: [plug: plug]] ++ more
+    Publisher.publish(@config, 7, "Daily", item, options)
   end
 
   test "K15-AC3 is done only after the delivery" do
@@ -66,6 +67,13 @@ defmodule Koba.Tasks.PublisherTest do
   test "K15-AC5 says when the delivery is not certain or failed" do
     assert {:error, "It is not certain" <> _} = publish(@destination, ["uncertain"])
     assert {:error, "Discord did not accept" <> _} = publish(@destination, ["failed"])
+  end
+
+  test "K16-AC7 a dry run finds the same problems and sends nothing" do
+    assert {:dry, "**Daily: One**\nAll is good"} = publish(@destination, [], "One", dry?: true)
+    off = %{@destination | "delivery_enabled" => false}
+    assert {:error, "The delivery is off" <> _} = publish(off, [], "One", dry?: true)
+    refute_received {:sent, _, _}
   end
 
   test "a long report fits in one message" do
