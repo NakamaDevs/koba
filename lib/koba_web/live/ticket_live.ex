@@ -24,7 +24,11 @@ defmodule KobaWeb.TicketLive do
 
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, :step, Work.step(assigns.work.active, assigns.ticket))
+    assigns =
+      assign(assigns,
+        step: Work.step(assigns.work.active, assigns.ticket),
+        asking: Work.of(assigns.work.asking, assigns.ticket)
+      )
 
     ~H"""
     <Layouts.app flash={@flash} work={@work}>
@@ -66,6 +70,8 @@ defmodule KobaWeb.TicketLive do
         </div>
       </div>
 
+      <.decision :if={@asking} asking={@asking} work={@work} />
+
       <.card :if={@runs != []} id="agent">
         <.card_header>
           <.card_title class="text-lg">Agent</.card_title>
@@ -80,7 +86,7 @@ defmodule KobaWeb.TicketLive do
           </.card_description>
         </.card_header>
         <.card_content class="space-y-6">
-          <.work_run run={hd(@runs)} work={@work} />
+          <.work_run run={hd(@runs)} work={@work} asking={@asking} />
           <details :if={tl(@runs) != []} id="earlier-agents">
             <summary class="cursor-pointer text-sm">Earlier agents ({length(@runs) - 1})</summary>
             <ul class="mt-2 divide-y text-sm">

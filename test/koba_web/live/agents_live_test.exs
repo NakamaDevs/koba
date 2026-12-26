@@ -108,10 +108,10 @@ defmodule KobaWeb.AgentsLiveTest do
 
     # The question is on the page without a click, and Koba sent no key.
     {:ok, view, _} = live(conn, ~p"/tickets/example/repo/1")
-    wait_until(fn -> has_element?(view, "#agent button", "Yes, I trust this repository") end)
+    wait_until(fn -> has_element?(view, "#decision button", "Yes, I trust this repository") end)
     refute read(root, "rex.log") =~ "send-key"
 
-    view |> element("#agent button", "Yes, I trust this repository") |> render_click()
+    view |> element("#decision button", "Yes, I trust this repository") |> render_click()
     assert read(root, "rex.log") =~ "block:1 down"
     assert read(root, "rex.log") =~ "block:1 enter"
   end

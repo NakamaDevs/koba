@@ -268,6 +268,9 @@ defmodule KobaWeb.TicketsLive do
                   >
                     {number(ticket.number)} {ticket.title}
                   </.link>
+                  <div class="max-w-md">
+                    <.question_line asking={Koba.Work.of(@work.asking, ticket)} />
+                  </div>
                 </.table_cell>
                 <.table_cell><.state_badge finding={ticket.finding} /></.table_cell>
                 <.table_cell><.step step={Koba.Work.step(@work.active, ticket)} /></.table_cell>

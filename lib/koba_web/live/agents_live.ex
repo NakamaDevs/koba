@@ -54,6 +54,12 @@ defmodule KobaWeb.AgentsLive do
     {:noreply, KobaWeb.WorkHook.load_servers(socket)}
   end
 
+  # Only the agent that asks has the line, and not an earlier one of the same ticket.
+  defp asking(work, run) do
+    asking = Work.of(work.asking, run)
+    if asking && asking.run.id == run.id, do: asking
+  end
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -94,12 +100,16 @@ defmodule KobaWeb.AgentsLive do
                     {if run.number =~ "-", do: run.number, else: "#" <> run.number} {run.title}
                   </.link>
                 </p>
-                <p :if={run.message} class="line-clamp-2 text-sm text-muted-foreground">
+                <.question_line asking={asking(@work, run)} />
+                <p
+                  :if={run.message && !asking(@work, run)}
+                  class="line-clamp-2 text-sm text-muted-foreground"
+                >
                   {KobaWeb.Markdown.plain(run.message)}
                 </p>
               </div>
               <div class="space-y-1 text-sm">
-                <.work_state run={run} />
+                <.work_state run={run} asking={asking(@work, run)} />
                 <p :if={run.step} class="text-muted-foreground">
                   Step {run.step} of 20: {step_name(run.step)}
                 </p>

@@ -52,6 +52,36 @@ defmodule KobaWeb.HomeLive do
 
       <.config_notice error={@config_error} />
 
+      <.card
+        :if={@work.asking != %{}}
+        id="agent-questions"
+        class="border-2 border-amber-500 dark:border-amber-500/70"
+      >
+        <.card_header>
+          <.card_title class="text-lg">
+            Questions of the agents ({map_size(@work.asking)})
+          </.card_title>
+          <.card_description>
+            These agents stopped, and each one waits for your decision.
+          </.card_description>
+        </.card_header>
+        <.card_content>
+          <ul class="divide-y">
+            <li
+              :for={asking <- Enum.sort_by(Map.values(@work.asking), & &1.run.changed_at, DateTime)}
+              data-question-of={asking.run.number}
+              class="space-y-1 py-3 first:pt-0 last:pb-0"
+            >
+              <.repository_name repository={asking.run.repository} />
+              <p class="text-sm">
+                {if asking.run.number =~ "-", do: asking.run.number, else: "#" <> asking.run.number} {asking.run.title}
+              </p>
+              <.question_line asking={asking} />
+            </li>
+          </ul>
+        </.card_content>
+      </.card>
+
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <.link
           :for={repository <- @busy}

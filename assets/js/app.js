@@ -41,6 +41,9 @@ topbar.config({barColors: {0: "#29d"}, shadowColor: "rgba(0, 0, 0, .3)"})
 window.addEventListener("phx:page-loading-start", _info => topbar.show(300))
 window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 
+// The server says where the focus goes after an answer, because the button is then gone.
+window.addEventListener("phx:focus-on", e => document.getElementById(e.detail.id)?.focus())
+
 // connect if there are any LiveViews on the page
 liveSocket.connect()
 

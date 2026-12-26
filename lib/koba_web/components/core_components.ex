@@ -295,6 +295,7 @@ defmodule KobaWeb.CoreComponents do
               </.link>
               <.state_badge finding={ticket.finding} />
             </div>
+            <KobaWeb.QuestionComponents.question_line asking={Koba.Work.of(@work.asking, ticket)} />
             <p class="text-sm">{ticket.finding.quote}</p>
             <p class="text-sm text-muted-foreground">
               Since {Calendar.strftime(ticket.finding.since, "%Y-%m-%d")}

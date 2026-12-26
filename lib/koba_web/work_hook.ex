@@ -16,6 +16,7 @@ defmodule KobaWeb.WorkHook do
     work = %{
       allowed?: session["may_act"] == true,
       active: Work.active(),
+      asking: Work.asking(),
       start: nil,
       servers: nil,
       screens: %{}
@@ -40,7 +41,7 @@ defmodule KobaWeb.WorkHook do
   end
 
   defp info(:work_changed, socket) do
-    socket = put(socket, active: Work.active())
+    socket = put(socket, active: Work.active(), asking: Work.asking())
 
     socket =
       if ticket = socket.assigns[:ticket],
@@ -120,6 +121,20 @@ defmodule KobaWeb.WorkHook do
   defp event("work-say", %{"run" => id} = params, socket),
     do: done(socket, Work.say(Work.get(id), params["step"], params["text"]), "Sent to the agent")
 
+  # The button that had the focus goes away or turns off, so the server says where the focus goes.
+  defp event("work-answer", %{"question" => id, "answer" => answer} = params, socket) do
+    case Work.answer(id, answer) do
+      :ok ->
+        {:halt, focus(socket, "agent-state")}
+
+      {:ok, :selected} ->
+        {:halt, focus(socket, params["button"] || "decision")}
+
+      error ->
+        {:halt, socket |> error(error) |> focus(params["button"] || "decision")}
+    end
+  end
+
   # Only what a question in a terminal needs.
   defp event("work-key", %{"id" => id, "key" => key}, socket)
        when key in ~w(1 2 3 4 up down enter escape) do
@@ -180,6 +195,8 @@ defmodule KobaWeb.WorkHook do
       send(page, {:work_screen, run.id, text})
     end)
   end
+
+  defp focus(socket, id), do: push_event(socket, "focus-on", %{id: id})
 
   defp done(socket, :ok, text), do: {:halt, put_flash(socket, :info, text)}
   defp done(socket, error, _text), do: {:halt, error(socket, error)}
