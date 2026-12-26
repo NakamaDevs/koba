@@ -86,6 +86,33 @@ defmodule Koba.GitHub.Client do
   }
   """
 
+  @statuses_query """
+  query($owner: String!, $name: String!) {
+    repository(owner: $owner, name: $name) {
+      projectsV2(first: 10) {
+        nodes { field(name: "Status") { ... on ProjectV2SingleSelectField { options { name } } } }
+      }
+    }
+  }
+  """
+
+  @doc "The names of the statuses on the boards of a repository."
+  @spec statuses(String.t(), keyword()) :: {:ok, [String.t()]} | {:error, term()}
+  def statuses(repository, options \\ []) do
+    [owner, name] = String.split(repository, "/")
+    variables = %{owner: owner, name: name}
+
+    with {:ok, found} <- post(request(options), @statuses_query, variables, "repository") do
+      {:ok,
+       for(
+         %{"field" => %{"options" => options}} <- found["projectsV2"]["nodes"],
+         %{"name" => name} <- options,
+         uniq: true,
+         do: name
+       )}
+    end
+  end
+
   @spec read(String.t(), keyword()) ::
           {:ok, %{issues: [Issue.t()], tags: [String.t()]}} | {:error, term()}
   def read(repository, options \\ []) do

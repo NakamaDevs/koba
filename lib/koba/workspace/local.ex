@@ -147,9 +147,75 @@ defmodule Koba.Workspace.Local do
   end
 
   @doc "The default branch on the server, as this clone knows it."
-  def base(directory) do
-    presence(git(directory, ~w(symbolic-ref -q --short refs/remotes/origin/HEAD))) ||
-      "origin/main"
+  def base(directory), do: head(directory) || "origin/main"
+
+  @doc "The same, or nil when this clone does not know it. For example `origin/main`."
+  def head(directory),
+    do: presence(git(directory, ~w(symbolic-ref -q --short refs/remotes/origin/HEAD)))
+
+  @doc """
+  The most frequent form of the last 300 branches that name a ticket, such as
+  `{type}/{ticket}-{title}`, with their count and the count of all of them. Or nil.
+  """
+  def branch_names(directory, teams, types) do
+    refs = ~w[for-each-ref --sort=-committerdate --count=300 --format=%(refname)
+      refs/heads refs/remotes/origin]
+
+    directory
+    |> git(refs)
+    |> lines()
+    |> Enum.map(&String.replace(&1, ~r{\Arefs/(heads|remotes/origin)/}, ""))
+    |> Enum.uniq()
+    |> Enum.map(&form(&1, teams, types))
+    |> most()
+  end
+
+  defp form(branch, teams, types) do
+    keys = Enum.join(["GH" | teams], "|")
+
+    case Regex.run(~r/\A(.*?)(?<![a-z\d])(?:#{keys})-\d+(?:([-_\/]).+)?\z/i, branch) do
+      [_, before | rest] ->
+        before =
+          if String.trim_trailing(before, "/") in types and String.ends_with?(before, "/"),
+            do: "{type}/",
+            else: before
+
+        before <> "{ticket}" <> if(rest == [], do: "", else: hd(rest) <> "{title}")
+
+      nil ->
+        nil
+    end
+  end
+
+  @doc "The folder that has the most worktrees, relative to the clone, with the counts. Or nil."
+  def worktree_folder(directory) do
+    [main | worktrees] = worktrees(directory)
+    beside = Path.dirname(main.folder)
+
+    worktrees
+    |> Enum.map(fn %{folder: folder} ->
+      parent = Path.dirname(folder)
+
+      cond do
+        String.starts_with?(parent, main.folder <> "/") -> Path.relative_to(parent, main.folder)
+        String.starts_with?(parent, beside <> "/") -> "../" <> Path.relative_to(parent, beside)
+        true -> nil
+      end
+    end)
+    |> most()
+  end
+
+  # Of two forms with the same count, the first one wins: it has the newest branch.
+  defp most(items) do
+    found = Enum.reject(items, &is_nil/1)
+    counts = Enum.frequencies(found)
+
+    with [_ | _] <- found do
+      best = found |> Enum.uniq() |> Enum.max_by(&counts[&1])
+      {best, counts[best], length(found)}
+    else
+      [] -> nil
+    end
   end
 
   @doc """

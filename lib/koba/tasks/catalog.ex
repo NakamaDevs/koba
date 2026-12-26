@@ -9,7 +9,6 @@ defmodule Koba.Tasks.Catalog do
 
   alias Koba.{Command, Repo, Workspace}
   alias Koba.Tasks.Checks
-  alias Koba.Workspace.Local
 
   @primary_key {:repository, :string, autogenerate: false}
   schema "repository_tasks" do
@@ -64,7 +63,7 @@ defmodule Koba.Tasks.Catalog do
   end
 
   defp read(repository, folder) do
-    ref = "refs/remotes/origin/#{Local.default(folder)}"
+    ref = "refs/remotes/origin/#{Workspace.default_branch(repository, folder)}"
     row = %__MODULE__{repository: repository}
 
     case git(folder, ["log", "-1", "--format=%h %cs", ref]) do

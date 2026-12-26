@@ -155,6 +155,19 @@ defmodule Koba.Linear.ClientTest do
     assert Enum.map(found, & &1["id"]) == ["started", "left"]
   end
 
+  test "K22-AC1 reads the open states of the teams of the projects" do
+    stub(fn %{"id" => id} ->
+      states = [%{name: "Ready", type: "unstarted"}, %{name: id, type: "started"}]
+      states = [%{name: "Done", type: "completed"} | states]
+      %{data: %{project: %{teams: %{nodes: [%{states: %{nodes: states}}]}}}}
+    end)
+
+    assert {:ok, states} = Client.states(["p1", "p2"], @options)
+    assert Enum.map(states, & &1["name"]) == ["Ready", "p1", "p2"]
+    assert Client.meaning(hd(states), %{}) == "Todo"
+    assert Client.meaning(hd(states), %{"Ready" => "In QA"}) == "In QA"
+  end
+
   test "no project needs no request" do
     assert Client.open([], %{}, @options) == {:ok, []}
   end

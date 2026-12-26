@@ -80,8 +80,32 @@ defmodule Koba.GitHub.ClientTest do
              read: 1,
              read: 2,
              repositories: 1,
-             repositories: 2
+             repositories: 2,
+             statuses: 1,
+             statuses: 2
            ]
+  end
+
+  test "K22-AC1 reads the names of the statuses of the boards" do
+    stub_board = fn conn ->
+      Req.Test.json(conn, %{
+        data: %{
+          repository: %{
+            projectsV2: %{
+              nodes: [
+                %{field: %{options: [%{name: "Todo"}, %{name: "Ready"}]}},
+                %{field: %{options: [%{name: "Ready"}]}},
+                %{field: nil},
+                nil
+              ]
+            }
+          }
+        }
+      })
+    end
+
+    assert Client.statuses("example/app", token: "synthetic", plug: stub_board) ==
+             {:ok, ["Todo", "Ready"]}
   end
 
   test "an HTTP error and a GraphQL error are errors" do

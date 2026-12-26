@@ -259,7 +259,8 @@ defmodule Koba.Work do
   def command(run, how, prompt) do
     ["sh", "-c", String.replace(@start, "@EVENT@", @event), "koba"] ++
       [run.id, run.clone, run.folder, run.branch, run.place, how, to_string(run.may_push)] ++
-      [label(run), prompt, if(run.server, do: "", else: port())]
+      [label(run), prompt, if(run.server, do: "", else: port())] ++
+      [Config.default_branch(Workspace.config(), run.repository) || ""]
   end
 
   defp port,
@@ -395,8 +396,13 @@ defmodule Koba.Work do
   # The worktree and the branch that exist, or new names.
   defp worktree(ticket, kind) do
     work = Enum.find(ticket.work, & &1["folder"]) || List.first(ticket.work) || %{}
-    name = "#{name(ticket.number)}-#{slug(ticket.title)}"
-    {work["folder"] || ".worktrees/#{name}", work["branch"] || "#{kind}/#{name}"}
+    {number, title} = {name(ticket.number), slug(ticket.title)}
+    config = Workspace.config()
+
+    {work["folder"] ||
+       Path.join(Config.worktrees(config, ticket.repository), "#{number}-#{title}"),
+     work["branch"] ||
+       config |> Config.branch_names(ticket.repository) |> Config.branch(kind, number, title)}
   end
 
   defp name(number) when is_integer(number), do: "GH-#{number}"

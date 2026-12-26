@@ -8,7 +8,6 @@ defmodule Koba.Cleanup do
   alias Koba.Cleanup.{Disk, Read}
   alias Koba.{Board, Flow, Pulls, Repo, Trackers, Workspace}
 
-  alias Koba.Workspace.Local
 
   @topic "cleanup"
   @id 1
@@ -119,7 +118,8 @@ defmodule Koba.Cleanup do
     items =
       for repository <- repositories,
           directory = Workspace.clone(repository),
-          stages = Flow.stages(config, repository, Local.default(directory)),
+          default = Workspace.default_branch(repository, directory, config),
+          stages = Flow.stages(config, repository, default),
           pulls = safe(merged[String.downcase(repository)]),
           item <- Disk.items(directory, used, teams, stages, pulls),
           do: Map.put(item, "repository", repository)

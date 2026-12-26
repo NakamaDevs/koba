@@ -57,6 +57,12 @@ defmodule Koba.Linear.Client do
   }
   """
 
+  @states_query """
+  query($id: String!) {
+    project(id: $id) { teams(first: 20) { nodes { states(first: 100) { nodes { name type } } } } }
+  }
+  """
+
   @activity_query """
   query($filter: IssueFilter!, $after: String) {
     issues(first: 100, after: $after, filter: $filter) {
@@ -110,6 +116,8 @@ defmodule Koba.Linear.Client do
        for node <- nodes do
          %{
            issue: issue(node, statuses),
+           # A repository can have its own meaning for this name.
+           status: node["state"]["name"],
            project: node["project"] && node["project"]["id"],
            pulls: pulls(node)
          }
@@ -154,6 +162,17 @@ defmodule Koba.Linear.Client do
            )
        }}
     end
+  end
+
+  @doc "The states of the teams of these projects, without the closed ones."
+  def states(projects, options) do
+    read = fn id ->
+      with {:ok, %{"project" => project}} <- post(@states_query, %{id: id}, options),
+           do: {:ok, Enum.flat_map(project["teams"]["nodes"], & &1["states"]["nodes"])}
+    end
+
+    with {:ok, states} <- collect(projects, read),
+         do: {:ok, states |> Enum.reject(&(&1["type"] in @closed)) |> Enum.uniq_by(& &1["name"])}
   end
 
   @doc "The queries of a review, for the page."
@@ -254,7 +273,7 @@ defmodule Koba.Linear.Client do
       created_at: created_at,
       body: node["description"] || "",
       labels: Enum.map(node["labels"]["nodes"], & &1["name"]),
-      board_status: status(node["state"], statuses),
+      board_status: meaning(node["state"], statuses),
       board_status_at: time(node["startedAt"]) || created_at,
       comments:
         for comment <- node["comments"]["nodes"] do
@@ -263,7 +282,8 @@ defmodule Koba.Linear.Client do
     }
   end
 
-  defp status(%{"name" => name, "type" => type}, statuses) do
+  @doc "The status of Koba for a state of Linear: from the file, the same name, or the type."
+  def meaning(%{"name" => name, "type" => type}, statuses) do
     same_name = &(String.downcase(&1) == String.downcase(name))
 
     statuses[name] || Enum.find(Progress.statuses(), same_name) ||

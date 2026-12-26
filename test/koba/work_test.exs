@@ -52,6 +52,45 @@ defmodule Koba.WorkTest do
     refute inspect(run.events) =~ "secret"
   end
 
+  test "K22-AC3 a new worktree has the folder, the name, and the base of koba.json", %{root: root} do
+    source = Path.join(root, "source")
+    Koba.GitFixture.git!(source, ~w(checkout -q -b dev))
+    Koba.GitFixture.commit!(source, "only on dev")
+
+    {:ok, config} =
+      Koba.Config.normalize(%{
+        "schema_version" => 1,
+        "repositories" => [
+          %{
+            "repository" => "example/repo",
+            "path" => "repo",
+            "default_branch" => "dev",
+            "branch_names" => "work/{ticket}_{title}",
+            "worktrees" => "copies/agents"
+          }
+        ]
+      })
+
+    file = Path.join(root, "koba.json")
+    File.write!(file, Koba.Config.encode(config))
+    :ok = Koba.Workspace.read_config(file)
+
+    {:ok, run} = Work.start(ticket(), %{"place" => "headless", "kind" => "fix"})
+    run = wait_for(run.id, &(&1.state == "waits"))
+
+    assert run.folder == "copies/agents/GH-7-search-all-links-now"
+    assert run.branch == "work/GH-7_search-all-links-now"
+    clone = Path.join(root, "workspace/repo")
+    folder = Path.join(clone, run.folder)
+    assert Koba.GitFixture.git!(folder, ~w(log -1 --format=%s)) == "only on dev"
+    assert Koba.GitFixture.git!(folder, ~w(branch --show-current)) == run.branch
+    assert Koba.GitFixture.git!(clone, ~w(status --porcelain)) == ""
+
+    # Another file beside the worktree is still a change.
+    File.write!(Path.join(clone, "copies/agents/note.txt"), "x")
+    assert Koba.GitFixture.git!(clone, ~w(status --porcelain)) =~ "copies/"
+  end
+
   test "K17-AC1 the worktree that exists stays", %{root: root} do
     Koba.GitFixture.git!(
       Path.join(root, "workspace/repo"),

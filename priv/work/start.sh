@@ -1,9 +1,11 @@
 # Starts an agent for a ticket, on the computer that has the repository. Koba puts the text of
 # event.pl into it.
 #
-#   sh -c "$(cat start.sh)" koba ID CLONE FOLDER BRANCH PLACE START|RESUME MAY_PUSH NAME PROMPT PORT
+#   sh -c "$(cat start.sh)" koba ID CLONE FOLDER BRANCH PLACE START|RESUME MAY_PUSH NAME PROMPT PORT \
+#     DEFAULT_BRANCH
 set -eu
 id=$1 clone=$2 folder=$3 branch=$4 place=$5 how=$6 may_push=$7 name=$8 prompt=$9 port=${10}
+default=${11}
 
 umask 077
 run=$HOME/.koba/runs/$id
@@ -32,6 +34,14 @@ case $folder in .worktrees/*)
     mkdir -p "$(dirname "$exclude")"
     echo '.worktrees/' >> "$exclude"
   fi ;;
+/* | ../*) ;;
+# The folder above can have files of the repository, so this names only the worktree.
+*)
+  if [ ! -d "$folder" ] && ! git check-ignore -q "$folder/x"; then
+    exclude=$(git rev-parse --git-common-dir)/info/exclude
+    mkdir -p "$(dirname "$exclude")"
+    echo "/$folder/" >> "$exclude"
+  fi ;;
 esac
 
 if [ ! -d "$folder" ]; then
@@ -45,6 +55,7 @@ if [ ! -d "$folder" ]; then
       fail "$(tail -n 3 "$run/git.log")"
   else
     base=$(git symbolic-ref -q --short refs/remotes/origin/HEAD || echo origin/main)
+    [ -z "$default" ] || base=origin/$default
     git worktree add --no-track -b "$branch" "$folder" "$base" > "$run/git.log" 2>&1 ||
       fail "$(tail -n 3 "$run/git.log")"
   fi

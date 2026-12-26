@@ -41,10 +41,12 @@ defmodule Koba.Trackers do
       end
 
     pairs =
-      for %{issue: issue, project: project, pulls: pulls} <- found,
+      for %{issue: issue, project: project, pulls: pulls} = item <- found,
           name <-
-            repositories(owners[project] || Map.keys(work), issue, pulls, work, owners[project]),
-          do: {name, issue}
+            repositories(owners[project] || Map.keys(work), issue, pulls, work, owners[project]) do
+        own = Config.statuses(config, name)[item[:status]]
+        {name, if(own, do: %{issue | board_status: own}, else: issue)}
+      end
 
     Enum.group_by(pairs, &elem(&1, 0), &elem(&1, 1))
   end
@@ -67,6 +69,12 @@ defmodule Koba.Trackers do
     with {:ok, found} <- linear_issues(repository, config, linear),
          {:ok, %{issues: issues, tags: tags}} <- github.(repository) do
       issues = if Config.github_issues?(config, repository), do: issues, else: []
+      own = Config.statuses(config, repository)
+
+      issues =
+        for issue <- issues,
+            do: %{issue | board_status: own[issue.board_status] || issue.board_status}
+
       {:ok, %{issues: issues ++ found, tags: tags}}
     end
   end

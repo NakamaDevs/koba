@@ -6,8 +6,7 @@ defmodule Koba.Instructions do
   Koba reads the default branch of the server, as the clone on this computer knows it.
   """
 
-  alias Koba.{Command, Work}
-  alias Koba.Workspace.Local
+  alias Koba.{Command, Work, Workspace}
 
   @limit 4_000
   @ignored ~w(deps node_modules .worktrees .koba)
@@ -29,7 +28,7 @@ defmodule Koba.Instructions do
           | {:error, String.t()}
   def read(repository) do
     with {:ok, folder} <- Work.folder(repository),
-         ref = "refs/remotes/origin/#{Local.default(folder)}",
+         ref = "refs/remotes/origin/#{Workspace.default_branch(repository, folder)}",
          {_, 0} <- git(folder, ["rev-parse", "--verify", "--quiet", ref <> "^{commit}"]) do
       with {:ok, paths} <- paths(folder, ref),
            {:ok, files} <- files(folder, ref, paths) do

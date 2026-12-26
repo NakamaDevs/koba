@@ -8,6 +8,7 @@ defmodule Koba.Config do
 
   alias Koba.Tasks.Schedule
   alias Koba.Tickets.Progress
+  alias Koba.Workspace.Local
 
   @empty %{
     "schema_version" => 1,
@@ -41,10 +42,23 @@ defmodule Koba.Config do
     "related" => []
   }
 
+  # The corrections of the owner. The file has only the ones that exist. See K22.
+  @own %{
+    "default_branch" => nil,
+    "branch_names" => nil,
+    "worktrees" => nil,
+    "statuses" => %{},
+    "sources" => []
+  }
+  @entry Map.merge(@entry, @own)
+
+  @branch_names "{type}/{ticket}-{title}"
+  @worktrees ".worktrees"
+
   # The order in the file.
   @order ~w(schema_version github_owners linear flow skip_folders tasks discord url guild threads repositories
-    repository path github_issues linear_projects flow submodules related
-    branches production_tag workspace teams tickets statuses id name why)
+    repository path github_issues linear_projects flow default_branch
+    branch_names worktrees sources submodules related branches production_tag workspace teams tickets statuses id name why)
 
   def empty, do: @empty
 
@@ -77,7 +91,7 @@ defmodule Koba.Config do
          :ok <- list("skip_folders", map["skip_folders"] || [], &is_binary/1, "text"),
          :ok <- flow("flow", map["flow"]),
          :ok <- tickets(linear["tickets"]),
-         :ok <- statuses(linear["statuses"]),
+         :ok <- meanings("linear.statuses", linear["statuses"]),
          :ok <- tasks(map["tasks"] || []),
          :ok <- discord(map["discord"]),
          :ok <- entries(entries) do
@@ -110,8 +124,36 @@ defmodule Koba.Config do
   def linear_projects(config, repository),
     do: (find(config, repository) || @entry)["linear_projects"]
 
+  @doc "The default branch that the file gives, or nil."
+  def default_branch(config, repository), do: value(config, repository, "default_branch")
+
+  @doc "The form of the name of a new branch, with `{type}`, `{ticket}`, and `{title}`."
+  def branch_names(config, repository),
+    do: value(config, repository, "branch_names") || @branch_names
+
+  @doc "The folder of new worktrees, relative to the clone."
+  def worktrees(config, repository), do: value(config, repository, "worktrees") || @worktrees
+
+  @doc "The meaning of each status that this repository has for itself."
+  def statuses(config, repository), do: value(config, repository, "statuses") || %{}
+
+  # A file that an older Koba saved in the database does not have the new fields.
+  defp value(config, repository, field), do: (find(config, repository) || %{})[field]
+
+  @doc "The name of a branch from its form."
+  def branch(names, type, ticket, title) do
+    names
+    |> String.replace("{type}", type)
+    |> String.replace("{ticket}", ticket)
+    |> String.replace("{title}", title)
+  end
+
   def encode(config) do
-    entries = Enum.map(config["repositories"], &Map.merge(@entry, &1))
+    entries =
+      for entry <- config["repositories"] do
+        @entry |> Map.merge(entry) |> Map.reject(fn {key, value} -> @own[key] == value end)
+      end
+
     Jason.encode!(ordered(%{config | "repositories" => entries}), pretty: true) <> "\n"
   end
 
@@ -167,8 +209,61 @@ defmodule Koba.Config do
              project?,
              {"linear_projects", ~s("id" and "name")}
            ),
+         :ok <- own(name, entry),
          :ok <- list("#{name}: submodules", entry["submodules"], &is_binary/1, "text"),
          do: list("#{name}: ", entry["related"], related?, {"related", ~s("repository")})
+  end
+
+  defp own(name, entry) do
+    each(Map.keys(@own), fn field ->
+      with {:error, message} <- check(field, entry[field]), do: {:error, "#{name}: #{message}"}
+    end)
+  end
+
+  @doc "Whether a repository can have this value in one of the fields of K22."
+  def check(field, nil) when field in ~w(default_branch branch_names worktrees), do: :ok
+
+  def check("default_branch", value) do
+    if branch?(value), do: :ok, else: {:error, "default_branch must be the name of a branch"}
+  end
+
+  def check("branch_names", value) do
+    example = is_binary(value) && branch(value, "feat", "GH-7", "example")
+
+    # Koba must find the ticket of the branch again.
+    if example && branch?(example) && value =~ "{ticket}" &&
+         Local.number(%{branch: example, folder: nil}, []) == 7,
+       do: :ok,
+       else:
+         {:error,
+          ~s(branch_names must be a name with {ticket}, and with {type} and {title} if you want, ) <>
+            ~s(such as "#{@branch_names}")}
+  end
+
+  def check("worktrees", value) do
+    if is_binary(value) and value =~ ~r{\A(\.\./)?[\w.][\w.-]*(/[\w.][\w.-]*)*\z} and
+         not Enum.any?(
+           Path.split(String.replace_prefix(value, "../", "")),
+           &(&1 in ~w(. .. .git))
+         ),
+       do: :ok,
+       else:
+         {:error, ~s(worktrees must be a folder relative to the clone, such as "#{@worktrees}")}
+  end
+
+  def check("statuses", value), do: meanings("statuses", value)
+
+  def check("sources", value) do
+    path? =
+      &(is_binary(&1) and &1 != "" and String.printable?(&1) and
+          match?({:ok, _}, Path.safe_relative(&1)))
+
+    list("sources", value, path?, "paths in the repository")
+  end
+
+  defp branch?(name) do
+    is_binary(name) and name =~ ~r{\A(?![-/.])[\w./#+-]+(?<![/.])\z}u and
+      not (name =~ ~r{\.\.|//|/\.|\.lock(/|\z)})
   end
 
   defp boolean(_name, value) when is_boolean(value), do: :ok
@@ -274,15 +369,15 @@ defmodule Koba.Config do
   defp tickets(value) when value in ["all", "active"], do: :ok
   defp tickets(_), do: {:error, ~s(linear.tickets must be "all" or "active")}
 
-  defp statuses(%{} = statuses) do
+  defp meanings(name, %{} = statuses) do
     each(Map.values(statuses), fn status ->
       if status in Progress.statuses(),
         do: :ok,
-        else: {:error, "linear.statuses: #{inspect(status)} is not a status that Koba knows"}
+        else: {:error, "#{name}: #{inspect(status)} is not a status that Koba knows"}
     end)
   end
 
-  defp statuses(_), do: {:error, "linear.statuses must be an object"}
+  defp meanings(name, _), do: {:error, "#{name} must be an object"}
 
   defp fields(name, map, known) do
     case Map.keys(map) -- Map.keys(known) do

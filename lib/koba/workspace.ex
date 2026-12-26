@@ -159,6 +159,10 @@ defmodule Koba.Workspace do
     end
   end
 
+  @doc "The default branch: from the file, or as the clone knows it."
+  def default_branch(repository, directory, config \\ config()),
+    do: Config.default_branch(config, repository) || Local.default(directory)
+
   @doc "The folder of a repository on this computer, or nil."
   def clone(repository, repositories \\ last_read().local["repositories"]) do
     found =
@@ -178,7 +182,7 @@ defmodule Koba.Workspace do
 
     tickets =
       for repository <- names, directory = clone(repository, repositories), into: %{} do
-        stages = Flow.stages(config, repository, Local.default(directory))
+        stages = Flow.stages(config, repository, default_branch(repository, directory, config))
         stages = Local.stages(directory, stages)
         pulls = Pulls.merged_in(repository)
 

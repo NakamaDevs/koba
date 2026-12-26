@@ -57,6 +57,33 @@ defmodule Koba.TrackersTest do
     assert numbers(by_repository, "example/server") == ~w(APP-2 APP-3 APP-4 APP-6 APP-7)
   end
 
+  test "K22-AC3 a repository has its own meaning of a status in both trackers" do
+    {:ok, config} =
+      Config.normalize(%{
+        "schema_version" => 1,
+        "repositories" =>
+          for name <- ~w(app server) do
+            %{
+              "repository" => "Example/#{name}",
+              "linear_projects" => [%{"id" => name, "name" => name}],
+              "statuses" => if(name == "app", do: %{"Ready" => "Manual testing"}, else: %{})
+            }
+          end
+      })
+
+    ready = &Map.put(found(&1, &2), :status, "Ready")
+    linear = Trackers.assign([ready.("APP-1", "app"), ready.("APP-2", "server")], config, %{})
+    assert [%{board_status: "Manual testing"}] = linear["example/app"]
+    assert [%{board_status: nil}] = linear["example/server"]
+
+    github = fn _ ->
+      {:ok, %{issues: [%{issue(7) | board_status: "Ready"}, issue(8)], tags: []}}
+    end
+
+    assert {:ok, %{issues: [%{board_status: "Manual testing"}, %{board_status: nil}]}} =
+             Trackers.read("Example/app", config, {:ok, %{}}, github)
+  end
+
   test "K7-AC1 a repository has the tickets of both trackers" do
     github = fn _ -> {:ok, %{issues: [issue(7)], tags: ["v1"]}} end
     linear = {:ok, %{"example/app" => [issue("APP-1")], "example/server" => [issue("APP-2")]}}

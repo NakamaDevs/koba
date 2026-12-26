@@ -84,6 +84,52 @@ defmodule Koba.ConfigTest do
              Config.load(path)
   end
 
+  test "K22-AC3 checks the corrections of a repository, and writes only the ones that exist" do
+    file = fn more ->
+      entry = Map.merge(%{"repository" => "example/app"}, more)
+      Config.normalize(%{"schema_version" => 1, "repositories" => [entry]})
+    end
+
+    {:ok, config} = file.(%{})
+    assert Config.branch_names(config, "example/app") == "{type}/{ticket}-{title}"
+    assert Config.worktrees(config, "example/app") == ".worktrees"
+    for field <- ~w(default_branch worktrees sources), do: refute(Config.encode(config) =~ field)
+
+    own = %{
+      "default_branch" => "dev",
+      "branch_names" => "work/{ticket}",
+      "worktrees" => "../app-worktrees",
+      "statuses" => %{"Ready" => "Manual testing"},
+      "sources" => ["docs/delivery.toml"]
+    }
+
+    {:ok, config} = file.(own)
+    assert config |> Config.encode() |> Jason.decode!() |> Config.normalize() == {:ok, config}
+    assert Config.default_branch(config, "Example/App") == "dev"
+    assert Config.statuses(config, "example/app") == own["statuses"]
+
+    for {field, values} <- %{
+          "default_branch" => ["", "-x", "a b", "a..b", "a.lock", "a\n", "/a", 7],
+          "branch_names" => ["{type}/{title}", "{ticket} x", "{other}/{ticket}", "x{ticket}", 7],
+          "worktrees" => [
+            "/tmp/x",
+            "..",
+            "../..",
+            "../../x",
+            "a/../b",
+            ".",
+            "-x",
+            ".git/x",
+            "a b"
+          ],
+          "statuses" => [%{"Ready" => "Unknown"}, []],
+          "sources" => ["a.toml", ["../a.toml"], ["/etc/a.toml"], [""]]
+        },
+        value <- values do
+      assert {:error, "example/app: " <> _} = file.(%{field => value}), inspect({field, value})
+    end
+  end
+
   test "writes stable text that a person can edit", %{tmp_dir: root} do
     entries = for n <- 1..40, do: %{"repository" => "example/r#{n}", "path" => "r#{n}"}
     text = Config.encode(%{Config.empty() | "repositories" => entries})
