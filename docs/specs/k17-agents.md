@@ -30,6 +30,7 @@ forward, also when I am at another computer.
    conversation. For a Rex agent, the page also shows its terminal and sends a key.
 7. **Each step has instructions that the owner can change**, for all repositories or for one. A
    step can be skipped. The names and the numbers stay, because the evidence uses them.
+   The files of a repository add to this text: see [K19](k19-instruction-files.md).
 8. **An agent does not push, merge, or release without a yes.** Headless, these commands are
    refused. In Rex, the terminal asks. "May push" in the form permits a push and a pull request.
    A merge, a release, and a deployment always need the owner.

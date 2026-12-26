@@ -136,6 +136,7 @@ mise run git-hooks:install   # run it before each push
 - [K16: queues and dry runs](docs/specs/k16-queues.md)
 - [K17: start work on a ticket](docs/specs/k17-agents.md)
 - [K18: plan backlog items](docs/specs/k18-planner.md)
+- [K19: instructions in the files of a repository](docs/specs/k19-instruction-files.md)
 - [All specs, with their issues and releases](docs/specs/README.md)
 - [The project board](docs/project-board.md)
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.
