@@ -10,6 +10,11 @@
   computer. The session shows what the model writes and which files it reads, and it closes at the
   end. The model has the same limits as before, and gets no key of your shell.
 
+### Fixed
+
+- A push from a worktree runs the tests on temporary repositories only. Before, Git gave the tests
+  the folder of the real repository, and they changed its configuration.
+
 ## [0.15.2] - 2026-12-26
 
 ### Changed
