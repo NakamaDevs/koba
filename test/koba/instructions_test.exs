@@ -4,6 +4,7 @@ defmodule Koba.InstructionsTest do
   import Koba.AgentFixture
 
   alias Koba.{GitFixture, Instructions}
+  alias Koba.Work.Steps
 
   setup do
     %{root: agents!()}
@@ -26,12 +27,55 @@ defmodule Koba.InstructionsTest do
 
     assert {:ok, %{parent: parent, children: [api, web], note: nil}} = read()
     assert parent.name == ""
-    assert parent.spec == %{path: ".koba/spec.md", text: "Specs are short"}
+    assert parent.spec == %{path: ".koba/spec.md", text: "Specs are short", program: nil}
     assert parent.plan == nil
-    assert parent.steps == %{7 => %{path: ".koba/steps/07.md", text: "Test first"}}
+    assert parent.steps == %{7 => %{path: ".koba/steps/07.md", text: "Test first", program: nil}}
     assert {api.name, api.steps[1].text} == {"apps/api", "Ä text"}
     assert {web.name, web.plan.path} == {"apps/web", "apps/web/.koba/plan.md"}
     assert web.steps[20].text == "Skip this step."
+  end
+
+  test "K23-AC4 K23-AC5 the program of a step is from the default branch", %{root: root} do
+    instructions!(root, %{
+      ".koba/spec.md" => "Program: this is only a text",
+      ".koba/steps/09.md" => "Program: mise run verify\nCorrect each failure.\n",
+      ".koba/steps/12.md" => "Program: koba:push-main",
+      ".koba/steps/07.md" => "Test first.\nProgram: not in the first line",
+      "apps/web/.koba/steps/09.md" => "Program:  npm test  \n"
+    })
+
+    # A change in the clone, as in a worktree, does not count.
+    file = Path.join(root, "workspace/repo/.koba/steps/09.md")
+    File.mkdir_p!(Path.dirname(file))
+    File.write!(file, "Program: rm -rf build")
+
+    assert {:ok, %{parent: parent, children: [web]}} = read()
+    assert parent.spec.program == nil and parent.spec.text =~ "Program:"
+    assert parent.steps[9].program == "mise run verify"
+    assert parent.steps[9].text == "Correct each failure."
+    assert {parent.steps[12].program, parent.steps[12].text} == {"koba:push-main", ""}
+    assert parent.steps[7].program == nil
+
+    # The root is first, and then each part of the ticket.
+    assert [
+             %{part: "", program: "mise run verify"},
+             %{part: "apps/web", program: "npm test", path: "apps/web/.koba/steps/09.md"}
+           ] = Steps.programs(9, [parent, web])
+
+    assert Steps.programs(7, [parent, web]) == []
+  end
+
+  test "K23-AC23 a program line without a program is an error", %{root: root} do
+    instructions!(root, %{".koba/steps/09.md" => "Program:\nCorrect each failure."})
+    assert read() == {:error, ".koba/steps/09.md names no program after `Program:`"}
+  end
+
+  test "who does a step" do
+    kinds = Enum.group_by(1..20, &Steps.kind/1)
+    assert kinds.program == [6, 9, 12, 13, 14, 17]
+    assert kinds.program_first == [1, 8, 16, 19, 20]
+    assert kinds.claude == [2, 3, 5, 7, 10, 11]
+    assert kinds.owner == [4, 15, 18]
   end
 
   test "other names, folders of packages, links, and empty files are not instructions", %{

@@ -3,6 +3,7 @@
 #   perl event.pl            a hook
 #   perl event.pl step 7 …   the step that the agent works on
 #   perl event.pl ask FILE   questions for the owner, as docs/specs/k21-questions.md says
+#   perl event.pl handoff FILE  the result of a step, as docs/specs/k23-steps-to-the-end.md says
 #   perl event.pl note|failed TEXT
 use strict;
 use warnings;
@@ -27,6 +28,10 @@ if ($kind) {
     if ($kind eq 'ask') {
         $line{questions} = questions(@words);
         $line{text} = join(' ', map { $_->{question} } @{ $line{questions} });
+    }
+    if ($kind eq 'handoff') {
+        $line{handoff} = handoff(@words);
+        $line{text} = $line{handoff}{summary};
     }
 }
 else {
@@ -75,6 +80,7 @@ print JSON::PP->new->ascii->canonical->encode($answer) if $answer;
 open(my $file, '>>', dirname($0) . '/events.jsonl') or exit 0;
 syswrite($file, JSON::PP->new->ascii->canonical->encode(\%line) . "\n");
 print "Koba has the question. Now stop, so that the owner can answer.\n" if ($kind // '') eq 'ask';
+print "Koba has the handoff. Now stop, because this step is done.\n" if ($kind // '') eq 'handoff';
 
 close $file;
 
@@ -243,4 +249,129 @@ sub git {
     chomp(my @lines = <$out>);
     close $out;
     return @lines;
+}
+
+# The check of a handoff. Koba.Work.Handoff does the same one, with the same words.
+sub handoff {
+    my ($path) = @_;
+    die "Usage: handoff FILE\n" unless defined $path && @_ == 1;
+    open(my $in, '<:raw', $path) or die "Koba cannot read $path\n";
+    my $text = do { local $/; <$in> } // '';
+    my $step = 0;
+    if (open(my $number, '<', dirname($0) . '/step-number')) { $step = (<$number> // 0) + 0 }
+    my $data = eval { JSON::PP->new->utf8->allow_nonref->decode($text) };
+    my @errors =
+          length $text > 6000 ? 'the file has more than 6,000 bytes'
+        : $@                  ? 'the file is not JSON'
+        : ref $data ne 'HASH' ? 'the file is not an object'
+        :                       handoff_errors($data, $step);
+    die join('', map { "$_\n" } @errors,
+        'Koba got no handoff. Correct the file, and call handoff again.') if @errors;
+    return $data;
+}
+
+sub handoff_errors {
+    my ($data, $step) = @_;
+    my @results = qw(done nothing_to_do changes_needed failed);
+    my $result = $data->{result};
+    my @errors =
+          !defined $result ? 'result is missing'
+        : text_value($result) && $result eq 'changes_needed' && $step != 10
+                           ? 'result can be changes_needed only in step 10'
+        : !(text_value($result) && grep { $_ eq $result } @results)
+                           ? 'result is not one of ' . join(', ', @results)
+        :                    ();
+    my @summary = text($data->{summary}, 'summary', 400);
+    if (!@summary) {
+        utf8::encode(my $bytes = $data->{summary});
+        @summary = 'summary has more than 400 bytes' if length $bytes > 400;
+    }
+    push @errors, @summary,
+        some($data, 'decisions', 20, sub {
+            my ($value, $at) = @_;
+            return "$at is not an object" unless ref $value eq 'HASH';
+            return (text($value->{text}, "$at.text", 300), text($value->{reason}, "$at.reason", 300),
+                some($value, 'options', 4, sub { text(@_, 200) }, "$at."),
+                some($value, 'evidence', 5, sub { text(@_, 200) }, "$at."));
+        }),
+        some($data, 'files', 100, \&worktree_file),
+        some($data, 'evidence', 40, sub {
+            my ($value, $at) = @_;
+            return "$at is not an object" unless ref $value eq 'HASH';
+            my @kinds = grep { defined $value->{$_} } qw(test command text);
+            return (
+                defined $value->{criterion} ? identifier($value->{criterion}, "$at.criterion") : (),
+                @kinds != 1 ? "$at does not have exactly one of test, command, and text"
+                : $kinds[0] eq 'test' ? worktree_file($value->{test}, "$at.test")
+                :                       text($value->{ $kinds[0] }, "$at.$kinds[0]", 300));
+        }),
+        some($data, 'criteria', 40, sub {
+            my ($value, $at) = @_;
+            return "$at is not an object" unless ref $value eq 'HASH';
+            return (identifier($value->{id}, "$at.id"), text($value->{text}, "$at.text", 300),
+                defined $value->{owner} ? flag($value->{owner}, "$at.owner") : ());
+        }),
+        some($data, 'findings', 20, sub {
+            my ($value, $at) = @_;
+            return "$at is not an object" unless ref $value eq 'HASH';
+            return (text($value->{text}, "$at.text", 300),
+                defined $value->{file} ? worktree_file($value->{file}, "$at.file") : (),
+                flag($value->{open}, "$at.open"));
+        });
+    if (defined(my $change = $data->{data})) {
+        push @errors, ref $change ne 'HASH' ? 'data is not an object' : (
+            flag($change->{destroys}, 'data.destroys'),
+            defined $change->{way_back} ? text($change->{way_back}, 'data.way_back', 300) : ());
+    }
+    return (@errors, handoff_questions($data));
+}
+
+sub handoff_questions {
+    my ($data) = @_;
+    return unless exists $data->{questions};
+    my $questions = $data->{questions};
+    return if ref $questions eq 'ARRAY' && !@$questions;
+    my @errors = list($questions, 'questions', 1, 4, \&question);
+    return @errors if @errors;
+    my @reasons = qw(release_without_evidence destroys_data cost_or_public product_choice);
+    for my $i (0 .. $#$questions) {
+        my ($reason, $step) = @{ $questions->[$i] }{qw(reason needed_step)};
+        push @errors, "questions[$i].reason is not one of " . join(', ', @reasons)
+            . '. Decide by yourself.'
+            unless text_value($reason) && grep { $_ eq $reason } @reasons;
+        push @errors, "questions[$i].needed_step is not a number from 1 to 20"
+            unless defined $step && !ref $step && !text_value($step) && $step =~ /\A(?:[1-9]|1\d|20)\z/;
+    }
+    return @errors;
+}
+
+sub some {
+    my ($data, $name, $max, $check, $before) = @_;
+    return unless exists $data->{$name};
+    my $at = ($before // '') . $name;
+    return if $before && !defined $data->{$name};
+    return "$at is not a list" unless ref $data->{$name} eq 'ARRAY';
+    return list($data->{$name}, $at, 0, $max, $check);
+}
+
+sub worktree_file {
+    my ($value, $at) = @_;
+    my @errors = text($value, $at, 300);
+    return @errors if @errors;
+    return "$at is not a path in the worktree"
+        if $value =~ m{\A[/~]} || grep { $_ eq '..' } split m{/}, $value, -1;
+    return;
+}
+
+sub identifier {
+    my ($value, $at) = @_;
+    my @errors = text($value, $at, 40);
+    return @errors if @errors;
+    return $value =~ /\A[A-Za-z0-9][A-Za-z0-9._-]*\z/ ? () : "$at is not an identifier";
+}
+
+sub flag {
+    my ($value, $at) = @_;
+    return "$at is missing" unless defined $value;
+    return ref $value eq ref JSON::PP::true() ? () : "$at is not true or false";
 }

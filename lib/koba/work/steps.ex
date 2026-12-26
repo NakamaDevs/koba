@@ -46,7 +46,30 @@ defmodule Koba.Work.Steps do
       "Write a short report: what changed, the evidence, and what is still open. Prepare the text to close the ticket."
   }
 
+  # Who does a step when the repository names no program. See K23.
+  @program [6, 9, 12, 13, 14, 17]
+  @program_first [1, 8, 16, 19, 20]
+  @owner [4, 15, 18]
+
   def default(number), do: Map.fetch!(@defaults, number)
+
+  @doc """
+  Who does a step: `:program`, `:program_first` when Claude helps where the program cannot do it,
+  `:claude`, or `:owner` when it is necessary.
+  """
+  def kind(number) when number in @program, do: :program
+  def kind(number) when number in @program_first, do: :program_first
+  def kind(number) when number in @owner, do: :owner
+  def kind(number) when number in 1..20, do: :claude
+
+  @doc """
+  The programs that the repository names for a step, in the order in which they run: the one of the
+  root, and then the one of each part, in the folder of this part.
+  """
+  def programs(number, parts) do
+    for %{name: name, steps: %{^number => %{program: "" <> program} = file}} <- parts,
+        do: %{part: name, program: program, path: file.path}
+  end
 
   @doc """
   Each step with its instructions. `from` says who wrote them: Koba, the owner for all
@@ -91,7 +114,13 @@ defmodule Koba.Work.Steps do
 
   defp files(parts, number) do
     for %{name: name, steps: %{^number => file}} <- parts,
-        do: %{part: name, path: file.path, text: file.text, skipped: file.text == @skip}
+        do: %{
+          part: name,
+          path: file.path,
+          text: file.text,
+          program: file.program,
+          skipped: file.text == @skip
+        }
   end
 
   # The parent decides for the repository, and a child only for its part.

@@ -322,11 +322,15 @@ defmodule Koba.Work do
     files =
       for file <- files do
         part = if file.part != "", do: ", only for the part `#{file.part}`"
-        "   - `#{file.path}`#{part}: #{indent(file.text)}"
+        "   - `#{file.path}`#{part}: #{indent(with_program(file))}"
       end
 
     Enum.join([own | files], "\n")
   end
+
+  # An agent with one conversation for all steps runs the program by itself.
+  defp with_program(%{program: nil, text: text}), do: text
+  defp with_program(file), do: String.trim("Run `#{file.program}`.\n#{file.text}")
 
   defp indent(text), do: String.replace(text, "\n", "\n     ")
 

@@ -11,7 +11,7 @@ defmodule Koba.Instructions do
   @limit 4_000
   @ignored ~w(deps node_modules .worktrees .koba)
 
-  @type file :: %{path: String.t(), text: String.t()}
+  @type file :: %{path: String.t(), text: String.t(), program: String.t() | nil}
   @type part :: %{
           name: String.t(),
           spec: file() | nil,
@@ -109,16 +109,30 @@ defmodule Koba.Instructions do
         {:halt, {:error, "#{path} is too long. The limit is 4,000 bytes."}}
 
       {:ok, {part, kind, path, {text, 0}}}, {:ok, files} ->
-        {:cont, {:ok, [{part, kind, %{path: path, text: String.trim(text)}} | files]}}
+        case program(kind, String.trim(text)) do
+          {"", _text} ->
+            {:halt, {:error, "#{path} names no program after `Program:`"}}
+
+          {program, text} ->
+            {:cont, {:ok, [{part, kind, %{path: path, text: text, program: program}} | files]}}
+        end
 
       {:ok, {_, _, path, _}}, _files ->
         {:halt, {:error, "Koba could not read #{path}"}}
     end)
   end
 
+  # The first line of a step file can name the program that does the step.
+  defp program(kind, "Program:" <> rest) when is_integer(kind) do
+    [program | text] = String.split(rest, "\n", parts: 2)
+    {String.trim(program), text |> Enum.join() |> String.trim()}
+  end
+
+  defp program(_kind, text), do: {nil, text}
+
   defp parts(files) do
     files
-    |> Enum.reject(fn {_, _, file} -> file.text == "" end)
+    |> Enum.reject(fn {_, _, file} -> file.text == "" and file.program == nil end)
     |> Enum.group_by(&elem(&1, 0), &{elem(&1, 1), elem(&1, 2)})
     |> Enum.sort()
     |> Enum.map(fn {name, files} ->

@@ -157,6 +157,9 @@ defmodule KobaWeb.StepsLive do
               >
                 <code class="text-xs break-all text-foreground">{file.path}</code>
                 <span :if={file.part != ""} class="text-xs">only for {file.part}</span>
+                <span :if={file.program} data-program class="block">
+                  Program: <code class="break-all text-foreground">{file.program}</code>
+                </span>
                 <span class="block break-words whitespace-pre-line">{file.text}</span>
               </span>
             </summary>
