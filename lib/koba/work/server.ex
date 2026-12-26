@@ -47,6 +47,8 @@ defmodule Koba.Work.Server do
     )
 
     Koba.Planner.recover()
+    # Rex can be slow, and the start does not wait for it.
+    Task.Supervisor.start_child(@tasks, &Koba.Model.recover/0)
     tick = Keyword.get(options, :tick, @tick)
     if tick, do: Process.send_after(self(), :tick, tick)
     {:ok, %{tick: tick, count: 0, programs: %{}, reads: MapSet.new()}}
@@ -234,7 +236,7 @@ defmodule Koba.Work.Server do
     path = ".koba/runs/#{run.id}/events.jsonl"
 
     text =
-      if run.server, do: Rex.read(run.server, path), else: File.read(Path.join(home(), path))
+      if run.server, do: Rex.read(run.server, path), else: File.read(Path.join(Work.home(), path))
 
     # The read can be slow, and the owner can stop the agent in this time.
     with {:ok, text} <- text,
@@ -275,11 +277,5 @@ defmodule Koba.Work.Server do
 
   defp finish(run, state, changes \\ []) do
     Work.update(run, [state: state, finished_at: DateTime.utc_now(:second)] ++ changes)
-  end
-
-  defp home do
-    Application.get_env(:koba, :work_environment, [])
-    |> Map.new()
-    |> Map.get("HOME", System.user_home!())
   end
 end

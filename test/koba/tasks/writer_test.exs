@@ -19,6 +19,11 @@ defmodule Koba.Tasks.WriterTest do
     assert {:error, "The model failed: text"} = Writer.answer({"text", 1})
   end
 
+  test "K20-AC8 K20-AC10 gives the reason when there is no session" do
+    assert Writer.answer({:error, "The session closed"}) == {:error, "The session closed"}
+    assert Writer.metrics({:error, "The session closed"}) == %{}
+  end
+
   test "K14-AC3 reads the tokens and the cost" do
     answer =
       ~s({"usage":{"input_tokens":2,"cache_read_input_tokens":8,"output_tokens":5},"total_cost_usd":0.1})

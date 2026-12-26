@@ -27,9 +27,10 @@ defmodule Koba.Application do
       ] ++
       if(start_jido?,
         do: [
+          # A review can be due at once, and its model needs this process.
+          {Task.Supervisor, name: Koba.Work.Programs},
           Koba.Tasks.Supervisor,
           Koba.Tasks.Watcher,
-          {Task.Supervisor, name: Koba.Work.Programs},
           Koba.Work.Server,
           Koba.Observer.Poller,
           Koba.Cleanup.Poller,

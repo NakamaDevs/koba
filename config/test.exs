@@ -42,3 +42,6 @@ config :koba, :page_pause, 0
 
 # A new agent that says nothing asks something at once.
 config :koba, :work_quiet, 0
+
+# Koba looks often at the session of a model: for its answer, and if it is still open.
+config :koba, :model_look, {20, 100}

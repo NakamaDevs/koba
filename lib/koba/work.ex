@@ -414,6 +414,13 @@ defmodule Koba.Work do
     [{"PATH", path}] ++ Application.get_env(:koba, :work_environment, [])
   end
 
+  @doc "The home folder of the programs. Koba has its files in `.koba` there."
+  def home do
+    Application.get_env(:koba, :work_environment, [])
+    |> Map.new()
+    |> Map.get("HOME", System.user_home!())
+  end
+
   defdelegate servers, to: Rex
   defdelegate start_server, to: Rex
 end

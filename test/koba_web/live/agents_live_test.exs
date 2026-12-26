@@ -92,6 +92,12 @@ defmodule KobaWeb.AgentsLiveTest do
     assert read(root, "rex.log") =~ "-S mini send-key -s session:1 -b block:1 1\n"
   end
 
+  test "K20-AC1 the page says that the default place is also for plans and reports", %{conn: conn} do
+    {:ok, view, _} = live(conn, ~p"/agents")
+    assert has_element?(view, "#places", "also for plans and for the reports of reviews")
+    assert has_element?(view, "#places", "always on this computer")
+  end
+
   test "K17-AC9 only the owner says that a repository has trust", %{conn: conn, root: root} do
     File.write!(Path.join(root, "silent"), "")
     File.write!(Path.join(root, "trust"), "")
@@ -198,13 +204,5 @@ defmodule KobaWeb.AgentsLiveTest do
     # A foreign name for the address of this computer.
     {:ok, view, _} = live(%{conn | host: "evil.example"}, ~p"/tickets/example/repo/1")
     refute has_element?(view, "button", "Start")
-  end
-
-  defp wait_until(check, left \\ 100) do
-    cond do
-      check.() -> :ok
-      left == 0 -> flunk("It did not occur")
-      true -> receive(do: (:never -> :ok), after: (20 -> wait_until(check, left - 1)))
-    end
   end
 end

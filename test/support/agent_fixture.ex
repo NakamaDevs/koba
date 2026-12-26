@@ -20,11 +20,16 @@ defmodule Koba.AgentFixture do
 
     program!(bin, "claude", """
     #!/bin/sh
-    case " $* " in *" --json-schema "*)
-      printf '%s\\n' "$@" > "#{root}/plan.args"; cat > "#{root}/plan.prompt"
+    model=
+    case " $* " in *" --json-schema "*) model=plan ;; *" --system-prompt "*) model=report ;; esac
+    if [ $model ]; then
+      printf '%s\\n' "$@" > "#{root}/$model.args"; cat > "#{root}/$model.prompt"
+      env | cut -d= -f1 > "#{root}/$model.env"; echo $$ > "#{root}/model.pid"
+      case " $* " in *" stream-json "*) cat "#{root}/stream.jsonl" ;; esac
+      while [ -e "#{root}/hold" ]; do sleep 0.05; done
       [ -e "#{root}/break" ] && { echo "It broke"; exit 1; }
-      cat "#{root}/plan.json"; exit 0 ;;
-    esac
+      cat "#{root}/$model.json"; exit 0
+    fi
     settings= place=rex
     printf '%s\\n' "$@" > "#{root}/claude.args"
     while [ $# -gt 0 ]; do
@@ -53,13 +58,32 @@ defmodule Koba.AgentFixture do
       "hosts check") echo '{"hosts":[{"label":"mini","status":"reachable","endpoint":"https://mini.example.ts.net"},{"label":"old","status":"unreachable","endpoint":"ssh://old"}]}' ;;
       "client ls") cat "#{root}/clients.json" ;;
       "new "*)
+        [ -e "#{root}/refuse" ] && { echo "Error: no Rex server"; exit 1; }
         while [ "$1" != -- ]; do shift; done; shift
+        if [ "$1" = perl ]; then
+          # The terminal of a model goes on after this answer, as in the real program.
+          rm -f "#{root}/terminal.pid"
+          KOBA_SYNTHETIC_KEY=synthetic HOME="#{home}" PATH="#{bin}:$PATH" perl -MPOSIX=setsid -e \\
+            'setsid; open F, ">", shift; print F $$; close F; exec @ARGV' "#{root}/terminal.pid" "$@" \\
+            > "#{root}/terminal" 2>&1 < /dev/null &
+          while [ ! -s "#{root}/terminal.pid" ]; do sleep 0.01; done
+          echo '{"session_id":"session:1","initial_windows":[{"window_id":"w","block_ids":["block:1"]}]}'
+          exit 0
+        fi
         HOME="#{home}" PATH="#{bin}:$PATH" "$@" > /dev/null 2>&1
         echo '{"session_id":"session:1","initial_windows":[{"window_id":"w","block_ids":["block:1"]}]}' ;;
       "block call")
         [ -e "#{root}/closed" ] && { echo 'Error: block target not found'; exit 1; }
+        if [ -s "#{root}/terminal.pid" ] && ! kill -0 "$(cat "#{root}/terminal.pid")" 2> /dev/null; then
+          echo 'Error: block target not found'; exit 1
+        fi
         echo '{"last_exit":null}' ;;
-      "block ls") echo '{"blocks":[]}' ;;
+      "block close")
+        [ -e "#{root}/down" ] && { echo "Error: no answer"; exit 1; }
+        [ -s "#{root}/terminal.pid" ] && kill -HUP "$(cat "#{root}/terminal.pid")" 2> /dev/null
+        exit 0 ;;
+      "block ls")
+        [ -e "#{root}/other" ] && echo '{"blocks":[{"block_id":"block:2"}]}' || echo '{"blocks":[]}' ;;
       "capture "*)
         if [ -e "#{root}/trust" ]; then
           grep -q 'block:1 down' "#{root}/rex.log" && no=' ' yes='❯' || { no='❯'; yes=' '; }
@@ -69,6 +93,9 @@ defmodule Koba.AgentFixture do
         fi ;;
     esac
     """)
+
+    File.write!(Path.join(root, "stream.jsonl"), stream())
+    File.write!(Path.join(root, "report.json"), report())
 
     program!(bin, "open", """
     #!/bin/sh
@@ -111,6 +138,41 @@ defmodule Koba.AgentFixture do
     start_supervised!({Koba.Work.Server, tick: nil})
     Koba.Work.subscribe()
     root
+  end
+
+  # A synthetic sample of `--output-format stream-json`, with control characters.
+  defp stream do
+    [
+      %{type: "system", subtype: "init"},
+      delta("I read \e]0;title\a\e[31mthe "),
+      delta("spec\u009b first ✓\nand then"),
+      %{type: "stream_event", event: %{type: "content_block_stop", index: 0}},
+      tool("Read", %{file_path: "docs/spec.md\e[2J"}),
+      %{
+        type: "user",
+        message: %{content: [%{type: "tool_result", content: "CONTENT OF THE FILE"}]},
+        tool_use_result: %{file: %{content: "CONTENT OF THE FILE"}}
+      },
+      tool("Grep", %{pattern: "def run", path: "lib"})
+    ]
+    |> Enum.map_join(&(Jason.encode!(&1) <> "\n"))
+  end
+
+  defp delta(text) do
+    delta = %{type: "text_delta", text: text}
+    %{type: "stream_event", event: %{type: "content_block_delta", index: 0, delta: delta}}
+  end
+
+  defp tool(name, input),
+    do: %{
+      type: "assistant",
+      message: %{content: [%{type: "tool_use", name: name, input: input}]}
+    }
+
+  defp report do
+    usage = %{input_tokens: 2, cache_read_input_tokens: 8, output_tokens: 5}
+    answer = %{type: "result", is_error: false, result: "All good", usage: usage}
+    Jason.encode!(Map.put(answer, :total_cost_usd, 0.1)) <> "\n"
   end
 
   @doc "Puts files on the default branch of the server, and fetches them in the clone."
@@ -157,6 +219,15 @@ defmodule Koba.AgentFixture do
         look()
         Process.sleep(50)
         look_for(id, condition, left - 1)
+    end
+  end
+
+  @doc "Waits for something that sends no message, such as a file or a program."
+  def wait_until(check, left \\ 250) do
+    cond do
+      check.() -> :ok
+      left == 0 -> raise "It did not occur"
+      true -> receive(do: (:never -> :ok), after: (20 -> wait_until(check, left - 1)))
     end
   end
 

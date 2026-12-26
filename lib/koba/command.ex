@@ -9,6 +9,9 @@ defmodule Koba.Command do
   @keep ~w(HOME USER LOGNAME SHELL PATH LANG LC_ALL TMPDIR TERM)
   @limit 200_000
 
+  @doc "The names of the variables that a program gets."
+  def kept, do: @keep
+
   @doc """
   Gives the output and the exit status. 124 means that the time limit passed.
 

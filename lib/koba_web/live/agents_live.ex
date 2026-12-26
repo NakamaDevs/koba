@@ -118,7 +118,9 @@ defmodule KobaWeb.AgentsLive do
         <.card_header>
           <.card_title class="text-lg">Where an agent works</.card_title>
           <.card_description>
-            This is the default of the form. You can select another place for each agent.
+            This is the default of the form. You can select another place for each agent. The default
+            place is also for plans and for the reports of reviews. Their Rex sessions are always on
+            this computer, and each one closes when its model ends.
           </.card_description>
         </.card_header>
         <.card_content>

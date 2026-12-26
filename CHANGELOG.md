@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- When the default place is Rex, each plan and each report of a review runs in a Rex session of this
+  computer. The session shows what the model writes and which files it reads, and it closes at the
+  end. The model has the same limits as before, and gets no key of your shell.
+
 ## [0.15.2] - 2026-12-26
 
 ### Changed

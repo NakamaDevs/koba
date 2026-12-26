@@ -5,7 +5,7 @@ defmodule Koba.Planner do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Koba.{Board, Command, Repo, Work}
+  alias Koba.{Board, Model, Repo, Work}
   alias Koba.Planner.{Item, Plan, Tracker}
   alias Koba.Tasks.Lanes
 
@@ -259,16 +259,14 @@ defmodule Koba.Planner do
           do: %{title: item.title, spec: item.spec, plan: item.plan_text, ticket: item.number}
 
     data = Jason.encode!(%{open_tickets: tickets, earlier_drafts: earlier}, pretty: true)
-    input = Path.join(System.tmp_dir!(), "koba-plan-#{System.unique_integer([:positive])}")
-    File.write!(input, "#{prompt}\n\n<data>\n#{data}\n</data>\n")
 
-    try do
-      command()
-      |> Command.run(cd: folder, input: input, timeout: @minutes * 60, env: Work.environment())
-      |> answer()
-    after
-      File.rm(input)
-    end
+    Model.name("plan", Path.basename(repository))
+    |> Model.run(command(), "#{prompt}\n\n<data>\n#{data}\n</data>\n",
+      cd: folder,
+      timeout: @minutes * 60,
+      env: Work.environment()
+    )
+    |> answer()
   end
 
   def command do
@@ -280,6 +278,8 @@ defmodule Koba.Planner do
   end
 
   @doc false
+  def answer({:error, _message} = error), do: error
+
   def answer({_output, 124}),
     do: {:error, "The model gave no answer in #{@minutes} minutes"}
 
