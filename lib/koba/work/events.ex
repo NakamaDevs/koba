@@ -60,8 +60,21 @@ defmodule Koba.Work.Events do
   # What is only noise for a person.
   defp shown(events) do
     for event <- events,
-        event["event"] not in ~w(PostToolUse SessionStart SessionEnd),
-        do: Map.delete(event, "questions")
+        event["event"] not in ~w(PostToolUse SessionStart SessionEnd review),
+        do: Map.drop(event, ~w(questions handoff result review))
+  end
+
+  @doc "The last event with this name, or nil."
+  def last(text, name) do
+    text
+    |> String.split("\n", trim: true)
+    |> Enum.reverse()
+    |> Enum.find_value(fn line ->
+      case Jason.decode(line) do
+        {:ok, %{"event" => ^name} = event} -> event
+        _ -> nil
+      end
+    end)
   end
 
   defp apply_event(%{"event" => "step"} = event, changes, _place),

@@ -9,7 +9,7 @@ defmodule Koba.Work.Server do
 
   alias Koba.{Command, Repo, Work}
   alias Koba.Tasks.Lanes
-  alias Koba.Work.{Events, Question, Questions, Rex, Run}
+  alias Koba.Work.{Attempts, Events, Question, Questions, Rex, Run, Runner}
 
   @tasks Koba.Work.Programs
   @tick :timer.seconds(3)
@@ -23,8 +23,12 @@ defmodule Koba.Work.Server do
 
   def start_link(options), do: GenServer.start_link(__MODULE__, options, name: __MODULE__)
 
-  @doc "Starts the program of a new run."
-  def launch(run), do: GenServer.call(__MODULE__, {:launch, run})
+  @doc "Starts the program of a new run. A run with steps can start at a later step."
+  def launch(run, step \\ nil), do: GenServer.call(__MODULE__, {:launch, run, step})
+
+  @doc "Gives a run with steps the words of the owner, or sends it to a step, or both."
+  def guide(run, step, text),
+    do: GenServer.call(__MODULE__, {:guide, run.id, step, text}, 45_000)
 
   @doc "Sends a message. `words` are the ones of the owner, for the questions that it closes."
   def say(run, message, words),
@@ -47,7 +51,9 @@ defmodule Koba.Work.Server do
   @impl true
   def init(options) do
     # The headless programs ended with the last Koba.
-    from(r in Run, where: is_nil(r.finished_at) and r.place == "headless")
+    from(r in Run,
+      where: is_nil(r.finished_at) and r.place == "headless" and r.mode == "single"
+    )
     |> Repo.update_all(set: [state: "interrupted", finished_at: DateTime.utc_now(:second)])
 
     Koba.Planner.recover()
@@ -55,11 +61,84 @@ defmodule Koba.Work.Server do
     Task.Supervisor.start_child(@tasks, &Koba.Model.recover/0)
     tick = Keyword.get(options, :tick, @tick)
     if tick, do: Process.send_after(self(), :tick, tick)
-    {:ok, %{tick: tick, count: 0, programs: %{}, reads: MapSet.new(), again: MapSet.new()}}
+
+    {:ok,
+     %{
+       tick: tick,
+       count: 0,
+       programs: %{},
+       # The processes that take a run with steps to its next step, by their ID.
+       runners: %{},
+       reads: MapSet.new(),
+       again: MapSet.new()
+     }, {:continue, :resume}}
   end
 
   @impl true
-  def handle_call({:launch, run}, _from, state), do: {:reply, :ok, program(state, run, "", [])}
+  def handle_continue(:resume, state) do
+    runs = Repo.all(from(r in Run, where: is_nil(r.finished_at) and r.mode == "steps"))
+    {:noreply, Enum.reduce(runs, state, &runner(&2, &1, fn -> Runner.resume(&1) end))}
+  end
+
+  @impl true
+  def handle_call({:launch, %{mode: "steps"} = run, step}, _from, state),
+    do: {:reply, :ok, runner(state, run, fn -> Runner.go(run, step: step) end)}
+
+  def handle_call({:launch, run, _step}, _from, state),
+    do: {:reply, :ok, program(state, run, "", [])}
+
+  def handle_call({:guide, id, step, text}, _from, state) do
+    run = Work.get(id)
+    questions = Questions.open(run)
+    attempts = Attempts.list(run)
+    open = Attempts.open(attempts)
+    koba = Enum.find(questions, &(&1.position == 9))
+
+    cond do
+      step ->
+        state = kill_runners(state, run)
+
+        with :ok <- Runner.halt(run), {:ok, run} <- reopen(run) do
+          Attempts.go_back(run, step)
+          Questions.close(questions, "message", text)
+          run = Runner.words(run, text || "")
+          Work.update(run, state: "starting", message: nil)
+          {:reply, :ok, runner(state, run, fn -> Runner.go(run, step: step) end)}
+        else
+          error -> {:reply, error, state}
+        end
+
+      text != nil and koba != nil ->
+        answered(state, koba, text)
+
+      open != nil and text != nil and open.kind != "program" and run.place == "rex" and
+          open.block != nil ->
+        {:reply, Rex.send_text(run, text), state}
+
+      open != nil ->
+        {:reply, {:error, "The agent works now. Stop it, or wait for its answer."}, state}
+
+      run.finished_at == nil and text == nil ->
+        {:reply, {:error, "Write a message, or select a step"}, state}
+
+      match?(%{step: 20, state: "done"}, List.last(attempts)) ->
+        {:reply, {:error, "All steps are done. Select the step that Koba does again."}, state}
+
+      true ->
+        case reopen(run) do
+          {:ok, run} ->
+            Questions.close(questions, "message", text)
+            run = Runner.words(run, text || "")
+            Work.update(run, state: "starting", message: nil)
+            last = List.last(attempts)
+            step = if last && last.state in ~w(stopped failed), do: last.step
+            {:reply, :ok, runner(state, run, fn -> Runner.go(run, step: step) end)}
+
+          error ->
+            {:reply, error, state}
+        end
+    end
+  end
 
   def handle_call({:say, id, message, words}, _from, state) do
     run = Work.get(id)
@@ -83,6 +162,9 @@ defmodule Koba.Work.Server do
       question.state == "closed" ->
         {:reply, {:error, "This question is closed"}, state}
 
+      run.mode == "steps" ->
+        answered(state, question, answer)
+
       run.state in ~w(starting working) ->
         {:reply, {:error, "The agent works now. Answer when it stops."}, state}
 
@@ -99,6 +181,42 @@ defmodule Koba.Work.Server do
 
   def handle_call({:stop, id}, _from, state) do
     run = Work.get(id)
+    if run.mode == "steps", do: stop_steps(state, run), else: stop_single(state, run)
+  end
+
+  # Another question can still wait, so the runner decides if the next step starts.
+  defp answered(state, question, answer) do
+    run = Work.get(question.run_id)
+
+    case Runner.answer(question, answer) do
+      :stop ->
+        finish(run, "stopped")
+        {:reply, :ok, state}
+
+      :go when run.finished_at == nil ->
+        {:reply, :ok, runner(state, run, fn -> Runner.go(run) end)}
+
+      :go ->
+        {:reply, :ok, state}
+    end
+  end
+
+  defp stop_steps(state, run) do
+    # The process first, so that it does not start another step.
+    state = kill_runners(state, run)
+
+    case Runner.halt(run) do
+      :ok ->
+        Questions.close(Questions.open(run), "stop", nil)
+        finish(run, "stopped")
+        {:reply, :ok, state}
+
+      error ->
+        {:reply, error, state}
+    end
+  end
+
+  defp stop_single(state, %{id: id} = run) do
     program = state.programs[id]
     if program, do: Process.exit(program, :kill)
 
@@ -158,8 +276,34 @@ defmodule Koba.Work.Server do
         {:noreply, %{state | programs: Map.delete(state.programs, id)}}
 
       nil ->
-        {:noreply, state}
+        {id, runners} = Map.pop(state.runners, pid)
+        # At the end of Koba (`:shutdown`) the step did not fail. The next start goes on with it.
+        if id && reason not in [:normal, :killed, :shutdown], do: Runner.crashed(%Run{id: id})
+        {:noreply, %{state | runners: runners}}
     end
+  end
+
+  defp runner(state, run, work) do
+    {:ok, pid} = Task.Supervisor.start_child(@tasks, work)
+    Process.monitor(pid)
+    %{state | runners: Map.put(state.runners, pid, run.id)}
+  end
+
+  # On Rex, a runner that ends in the middle can leave a tab that Koba does not know. It sees the
+  # stop by itself.
+  defp kill_runners(state, %{place: "rex"}), do: state
+
+  defp kill_runners(state, %{id: id}) do
+    {own, others} = Map.split_with(state.runners, fn {_, run} -> run == id end)
+
+    for {pid, _} <- own do
+      ref = Process.monitor(pid)
+      Process.exit(pid, :kill)
+      # Nothing of it may write after the stop.
+      receive do: ({:DOWN, ^ref, :process, _, _} -> :ok)
+    end
+
+    %{state | runners: others}
   end
 
   defp select(state, question, answer) do
@@ -285,7 +429,7 @@ defmodule Koba.Work.Server do
     before = prompts(run)
     Work.update(run, state: "working")
     {output, status} = Command.run(command, timeout: @limit, env: Work.environment())
-    result = result(output)
+    result = Work.result(output)
     run = read(Work.get(run.id))
     cost = run.cost + ((result && result["total_cost_usd"]) || 0)
     if status != 0 and prompts(run) <= before, do: Questions.reopen(questions)
@@ -310,18 +454,6 @@ defmodule Koba.Work.Server do
   # Claude Code gives this event when it takes a message.
   defp prompts(run), do: Enum.count(run.events, &(&1["event"] == "UserPromptSubmit"))
 
-  defp result(output) do
-    output
-    |> String.split("\n")
-    |> Enum.find_value(fn line ->
-      with "{" <> _ <- line, {:ok, %{"result" => _} = result} <- Jason.decode(line) do
-        result
-      else
-        _ -> nil
-      end
-    end)
-  end
-
   defp look(state) do
     slow? = rem(state.count, @slow) == 0
 
@@ -343,8 +475,12 @@ defmodule Koba.Work.Server do
     for run <- runs do
       Task.Supervisor.start_child(@tasks, fn ->
         try do
-          run = read(run)
-          if check? and run.place == "rex", do: check(run)
+          if run.mode == "steps" do
+            Runner.look(run, check?)
+          else
+            run = read(run)
+            if check? and run.place == "rex", do: check(run)
+          end
         after
           send(server, {:read, run.id})
         end
@@ -358,10 +494,7 @@ defmodule Koba.Work.Server do
   def read(run) do
     path = ".koba/runs/#{run.id}/events.jsonl"
 
-    text =
-      if run.server, do: Rex.read(run.server, path), else: File.read(Path.join(Work.home(), path))
-
-    with {:ok, text} <- text,
+    with {:ok, text} <- Work.file(run, path),
          {:ok, %Run{} = run} <- Repo.transaction(fn -> save(run.id, text) end) do
       Work.broadcast()
       run

@@ -41,6 +41,24 @@ defmodule Koba.AgentFixture do
     [ -e "#{root}/silent" ] && exit 0
     [ $place = headless ] && cat > "#{root}/claude.prompt" || printf '%s' "$last" > "#{root}/claude.prompt"
     echo '{"hook_event_name":"UserPromptSubmit","prompt":"Work"}' | perl "$run/event.pl"
+    if [ -x "$run/handoff" ]; then
+      # A session of one step. The test says what it does, and which handoff it gives.
+      step=$(cat "$run/step-number")
+      echo "$step" >> "#{root}/claude.steps"
+      cp "#{root}/claude.prompt" "#{root}/prompt.$step"
+      while [ -e "#{root}/hold" ]; do sleep 0.05; done
+      [ -e "#{root}/break" ] && { echo "It broke"; exit 1; }
+      [ -e "#{root}/do.$step" ] && sh "#{root}/do.$step"
+      if [ -e "#{root}/forget" ]; then rm "#{root}/forget"
+      elif [ ! -e "#{root}/mute" ]; then
+        file="#{root}/handoff.$step"
+        [ -e "$file" ] || { file="$run/default.json"; echo '{"result":"done","summary":"Good."}' > "$file"; }
+        "$run/handoff" "$file" >> "#{root}/handoff.log" 2>&1
+      fi
+      echo '{"hook_event_name":"Stop","last_assistant_message":"Done"}' | perl "$run/event.pl"
+      echo '{"is_error":false,"result":"Done","total_cost_usd":0.25}'
+      exit 0
+    fi
     "$run/step" 7 "Write the tests"
     echo '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"secret","description":"Run it"}}' | perl "$run/event.pl"
     while [ -e "#{root}/hold" ]; do sleep 0.05; done
@@ -61,6 +79,14 @@ defmodule Koba.AgentFixture do
     printf '%s\\n' "$*" >> "#{root}/rex.log"
     [ "$1" = -S ] && shift 2
     case "$1 $2" in
+      "window new")
+        [ -e "#{root}/nosession" ] && { rm "#{root}/nosession"; echo 'Error: session target "session:1" not found'; exit 1; }
+        echo x >> "#{root}/tabs"
+        n=$(wc -l < "#{root}/tabs" | tr -d ' ')
+        while [ "$1" != -- ]; do shift; done; shift
+        HOME="#{home}" PATH="#{bin}:$PATH" "$@" > "#{root}/tab.$n" 2>&1
+        echo "{\\"window_id\\":\\"w$n\\",\\"block_ids\\":[\\"block:t$n\\"]}" ;;
+      "window ls") cat "#{root}/windows.json" ;;
       "server status") echo "  https: https://here.example.ts.net" ;;
       "hosts check") echo '{"hosts":[{"label":"mini","status":"reachable","endpoint":"https://mini.example.ts.net"},{"label":"old","status":"unreachable","endpoint":"ssh://old"}]}' ;;
       "send "*) [ -e "#{root}/deaf" ] && { echo "Error: the server does not answer"; exit 1; }; exit 0 ;;
@@ -85,6 +111,7 @@ defmodule Koba.AgentFixture do
         if [ -s "#{root}/terminal.pid" ] && ! kill -0 "$(cat "#{root}/terminal.pid")" 2> /dev/null; then
           echo 'Error: block target not found'; exit 1
         fi
+        [ -e "#{root}/ended" ] && { echo '{"last_exit":{"exit_code":1}}'; exit 0; }
         echo '{"last_exit":null}' ;;
       "block close")
         [ -e "#{root}/down" ] && { echo "Error: no answer"; exit 1; }

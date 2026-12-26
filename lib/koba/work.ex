@@ -6,14 +6,18 @@ defmodule Koba.Work do
   import Ecto.Query, only: [from: 2]
 
   alias Koba.{Config, Instructions, Repo, Workspace}
-  alias Koba.Work.{Attempts, Handoff, Questions, Rex, Run, Server, Setting, Steps}
+  alias Koba.Work.{Attempts, Evidence, Handoff, Questions, Rex, Run, Server, Setting, Steps}
 
   @topic "work"
   @kinds ~w(feat fix docs refactor test build ci chore perf)
   @event File.read!("priv/work/event.pl")
   @start File.read!("priv/work/start.sh")
-  @external_resource "priv/work/event.pl"
-  @external_resource "priv/work/start.sh"
+  @files Map.new(
+           ~w(program.pl gate.pl action.sh worktree.sh program.sh),
+           &{&1, File.read!("priv/work/#{&1}")}
+         )
+  for file <- ~w(event.pl start.sh program.pl gate.pl action.sh worktree.sh program.sh),
+      do: @external_resource("priv/work/#{file}")
 
   def kinds, do: @kinds
 
@@ -76,7 +80,8 @@ defmodule Koba.Work do
 
   @doc """
   Starts an agent for a ticket of `Koba.Board`. The options are the fields of the form: `place`,
-  `server`, `kind`, `step`, `text`, and `may_push`.
+  `server`, `kind`, `step`, `text`, and `may_push`. With `mode` as "steps", each step is a program
+  or a small session (K23), and only a program of Koba pushes.
   """
   def start(ticket, options) do
     setting = setting()
@@ -84,6 +89,7 @@ defmodule Koba.Work do
     server = blank(options["server"])
     server = if place == "rex", do: server
     kind = if options["kind"] in @kinds, do: options["kind"], else: "feat"
+    steps? = options["mode"] == "steps"
     now = now()
 
     with true <- place in ~w(headless rex) || {:error, "Koba does not know this place"},
@@ -102,10 +108,15 @@ defmodule Koba.Work do
         clone: clone,
         folder: folder,
         branch: branch,
+        mode: if(steps?, do: "steps", else: "single"),
         prompt:
-          prompt(ticket, step(options["step"]), blank(options["text"]), instructions, parts),
+          if(steps?,
+            do: blank(options["text"]) || "",
+            else:
+              prompt(ticket, step(options["step"]), blank(options["text"]), instructions, parts)
+          ),
         parts: Enum.map(parts, & &1.name),
-        may_push: options["may_push"] == "true",
+        may_push: options["may_push"] == "true" and not steps?,
         started_at: now,
         changed_at: now
       }
@@ -115,7 +126,7 @@ defmodule Koba.Work do
       |> case do
         {:ok, run} ->
           Questions.close_ticket(run.repository, run.number, "agent")
-          Server.launch(run)
+          Server.launch(run, if(steps?, do: step(options["step"])))
           {:ok, run}
 
         {:error, _} ->
@@ -125,6 +136,8 @@ defmodule Koba.Work do
   end
 
   @doc "Sends a message, a step, or both to the agent. An agent that ended continues its conversation."
+  def say(%{mode: "steps"} = run, step, text), do: Server.guide(run, step(step), blank(text))
+
   def say(run, step, text) do
     step = step(step)
     text = blank(text)
@@ -257,7 +270,21 @@ defmodule Koba.Work do
 
   @doc "The words of the program that starts the agent, on each computer."
   def command(run, how, prompt) do
-    ["sh", "-c", String.replace(@start, "@EVENT@", @event), "koba"] ++
+    command(run, how, prompt, start(""))
+  end
+
+  defp start(gate) do
+    # A replacement text can have a backslash, and a function takes it as it is.
+    @start
+    |> put("@EVENT@", @event)
+    |> put("@WORKTREE@", @files["worktree.sh"])
+    |> put("@GATE@", gate)
+  end
+
+  defp put(text, name, value), do: String.replace(text, name, fn _ -> value end)
+
+  defp command(run, how, prompt, script) do
+    ["sh", "-c", script, "koba"] ++
       [run.id, run.clone, run.folder, run.branch, run.place, how, to_string(run.may_push)] ++
       [label(run), prompt, if(run.server, do: "", else: port())] ++
       [Config.default_branch(Workspace.config(), run.repository) || ""]
@@ -267,21 +294,59 @@ defmodule Koba.Work do
   The same for a Claude attempt of a run with steps. The agent cannot start the programs that act:
   the ones of steps 12, 16, and 17, for the repository and for each part.
   """
-  def step_command(run, attempt, how, prompt) do
-    with {:ok, instructions} <- Instructions.read(run.repository) do
-      parts = List.wrap(instructions.parent) ++ instructions.children
-
-      programs =
-        for step <- [12, 16, 17],
-            %{program: program} <- Steps.programs(step, parts),
-            not String.starts_with?(program, "koba:"),
-            uniq: true,
-            do: program
+  def step_command(run, attempt, how, prompt, options \\ []) do
+    with {:ok, instructions} <- instructions(run, options) do
+      programs = Enum.join(acting(instructions), "\n")
+      # The reviewer reads the change that these digests describe.
+      gate = if attempt.step == 10, do: @files["gate.pl"], else: ""
 
       {:ok,
-       command(run, how, prompt) ++
-         [attempt.id, to_string(attempt.step), Enum.join(programs, "\n")]}
+       command(run, how, prompt, start(gate)) ++
+         [attempt.id, to_string(attempt.step), programs, options[:first_base] || ""]}
     end
+  end
+
+  @doc "The programs of the repository and of its parts that push, release, or deploy."
+  def acting(instructions) do
+    for step <- [12, 16, 17],
+        %{program: program} <-
+          Steps.programs(step, List.wrap(instructions.parent) ++ instructions.children),
+        not String.starts_with?(program, "koba:"),
+        uniq: true,
+        do: program
+  end
+
+  @doc "The words that run the programs of a step. `programs` has the folder and the text of each one."
+  def program_command(run, attempt, default_branch, first_base, input, programs) do
+    script =
+      @files["program.sh"]
+      |> put("@EVENT@", @event)
+      |> put("@PROGRAM@", @files["program.pl"])
+      |> put("@GATE@", @files["gate.pl"])
+      |> put("@ACTION@", @files["action.sh"])
+      |> put("@WORKTREE@", @files["worktree.sh"])
+
+    ["sh", "-c", script, "koba", run.id, run.clone, run.folder, run.branch, default_branch] ++
+      [attempt.id, to_string(attempt.step), if(run.server, do: "", else: port())] ++
+      [first_base || "", Jason.encode!(input)] ++
+      Enum.flat_map(programs, fn {part, program} -> [part, program] end)
+  end
+
+  @doc "The text of a file of an agent, on its computer."
+  def file(%{server: nil}, path), do: File.read(Path.join(home(), path))
+  def file(run, path), do: Rex.read(run.server, path)
+
+  @doc "The result that Claude Code gives at the end of a headless turn, or nil."
+  def result(output) do
+    output
+    |> String.split("\n")
+    |> Enum.find_value(fn line ->
+      with "{" <> _ <- line, {:ok, %{"result" => _} = result} <- Jason.decode(line) do
+        result
+      else
+        _ -> nil
+      end
+    end)
   end
 
   defp port,
@@ -409,7 +474,10 @@ defmodule Koba.Work do
     11 =>
       "`files`: each file that you changed. `evidence`: for each criterion with a new proof, as " <>
         "`criterion` with a `test` or a `command`. For each changed file that is not in the plan, " <>
-        "write a decision with the path in its `evidence`."
+        "write a decision with the path in its `evidence`.",
+    16 =>
+      "`files`: each file with the version or the changelog that you changed. The program of the " <>
+        "release then takes the newest version of the changelog."
   }
 
   # The program of step 8 makes the commit, so these steps leave their changes in the worktree.
@@ -419,8 +487,8 @@ defmodule Koba.Work do
   The first message of a small session that does only this step. `attempts` are all attempts of the
   run, in their order. For a run with steps, `run.prompt` has the words of the owner.
   """
-  def step_prompt(run, number, attempts) do
-    with {:ok, instructions} <- Instructions.read(run.repository) do
+  def step_prompt(run, number, attempts, options \\ []) do
+    with {:ok, instructions} <- instructions(run, options) do
       {step, work} = step_work(run, number, instructions)
 
       {:ok,
@@ -429,7 +497,7 @@ defmodule Koba.Work do
          place_text(run),
          number in 1..3 && "Read the ticket and its comments first.",
          "What you do in this step:\n\n#{work}",
-         earlier(number, attempts),
+         earlier(number, Evidence.handoffs(run, attempts)),
          again(number, attempts),
          owner_words(run),
          step_rules(number in @commits),
@@ -442,11 +510,11 @@ defmodule Koba.Work do
   The first message of a small session that corrects the failure of a program. The failure is the
   last attempt. Its `proof` has the result of the program.
   """
-  def fix_prompt(run, attempts) do
+  def fix_prompt(run, attempts, options \\ []) do
     failed = List.last(attempts)
     proof = failed.proof || %{}
 
-    with {:ok, instructions} <- Instructions.read(run.repository) do
+    with {:ok, instructions} <- instructions(run, options) do
       {step, work} = step_work(run, failed.step, instructions)
       programs = for %{"program" => program} <- proof["programs"] || [], do: "`#{program}`"
       files = attempts |> Attempts.handoffs() |> Enum.flat_map(fn {_, h} -> h["files"] || [] end)
@@ -471,6 +539,13 @@ defmodule Koba.Work do
          )
        ])}
     end
+  end
+
+  # A caller that already read the files gives them, because each read starts some programs.
+  defp instructions(run, options) do
+    if options[:instructions],
+      do: {:ok, options[:instructions]},
+      else: Instructions.read(run.repository)
   end
 
   defp join(texts), do: texts |> Enum.filter(& &1) |> Enum.join("\n\n")
@@ -505,8 +580,8 @@ defmodule Koba.Work do
     {step, join([work, more(number, instructions, parts)])}
   end
 
-  defp earlier(number, attempts) do
-    case Handoff.for_step(number, Attempts.handoffs(attempts)) do
+  defp earlier(number, handoffs) do
+    case Handoff.for_step(number, handoffs) do
       [] -> nil
       parts -> "What the earlier steps gave:\n\n" <> Enum.map_join(parts, "\n", &part/1)
     end

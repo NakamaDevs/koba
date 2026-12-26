@@ -12,6 +12,9 @@
 #
 # Status 0: done. 10: waits for another person or a check. 12: the branch needs the newest base.
 # 20: Claude must do this step. Each other status is a failure.
+#
+# Steps 12, 16, and 17 act outside the worktree, so gate.pl first checks the evidence for them.
+# result.json then also has its `proof`.
 use strict;
 use warnings;
 use JSON::PP;
@@ -31,21 +34,23 @@ my %programs = (
     ticket => \&ticket, base  => \&base,  commit => \&commit, checks => \&checks,
     main   => \&main,   tests => \&tests, report => \&report,
 );
+my %actions = map { $_ => 1 } qw(push-main pull-request release);
+my $input;
 my ($word, @rest) = @ARGV;
 $word //= '';
 if ($word eq 'run' && @rest >= 3 && @rest % 2) { exit run(@rest) }
 my $program = $programs{$word};
 die "Usage: program.pl run ATTEMPT FOLDER PROGRAM...\n" unless $program && $ENV{KOBA_INPUT};
-my $input = decode_json(slurp($ENV{KOBA_INPUT}));
+$input = decode_json(slurp($ENV{KOBA_INPUT}));
 $program->();
 exit 0;
 
 sub run {
     my ($attempt, @words) = @_;
     my $root = getcwd();
-    my $given = decode_json(slurp("$attempt/input.json"));
+    $input = decode_json(slurp("$attempt/input.json"));
     my ($own, $report) = ("$attempt/handoff.json", "$attempt/report.md");
-    unlink $own, $report, "$attempt/result.json";
+    unlink $own, $report, "$attempt/result.json", "$attempt/proof.json";
 
     # The configuration of mise in a new worktree is not trusted yet, and nobody can answer here.
     local @ENV{qw(KOBA_ATTEMPT KOBA_INPUT KOBA_HANDOFF KOBA_REPORT)} =
@@ -53,12 +58,18 @@ sub run {
     local @ENV{qw(MISE_TRUSTED_CONFIG_PATHS MISE_YES NO_COLOR GIT_TERMINAL_PROMPT)} = ($root, 1, 1, 0);
 
     my ($before, $clean) = (head(), !changed());
-    my ($status, $output, @done) = (0, '');
+    my ($status, $output, $proof, $gave, @done) = (0, '');
     while (!$status && (my ($folder, $text) = splice @words, 0, 2)) {
         my $start = time;
         print "Koba runs: $text\n";
-        ($status, my $lines) = start("$root/$folder", $text);
+        ($status, my $lines) = start($root, $folder, $text);
         $output .= $lines;
+        if (-e "$attempt/proof.json") {
+            $proof = decode_json(slurp("$attempt/proof.json"));
+            $status = $proof->{status} if $proof->{status};
+            # An action of Koba says in its last line what it made.
+            $gave = eval { decode_json($1) } if !$status && $lines =~ /^(\{.*\})\s*\z/m;
+        }
         push @done, { folder => $folder, program => decode('UTF-8', $text), status => $status,
             seconds => time - $start };
     }
@@ -66,7 +77,9 @@ sub run {
     $output = clean($output);
     my $handoff = -e $own ? eval { decode_json(slurp($own)) } // 'not JSON' : undef;
     my $commit = ref $handoff eq 'HASH' ? delete $handoff->{commit} : undef;
-    $handoff //= made($status, $output, @done);
+    $handoff //= $proof && $proof->{result} eq 'missing'
+        ? { summary => line("Koba did not start this: $proof->{missing}[0]{text}", 400) }
+        : made($status, $output, @done);
     # The status decides, and not the word of the program.
     if (ref $handoff eq 'HASH') {
         $handoff->{result} = 'failed' if $status;
@@ -75,12 +88,17 @@ sub run {
 
     my $after = head();
     my %result = (
-        step => $given->{step}, programs => \@done, status => $status, handoff => $handoff,
-        commit => $commit // $after, output => tail($output, OUTPUT),
+        step => $input->{step}, programs => \@done, status => $status, handoff => $handoff,
+        commit => $commit // $gave->{commit} // $after, output => tail($output, OUTPUT),
         clean => $clean && $before eq $after && !changed() ? JSON::PP::true : JSON::PP::false,
+        $proof ? (proof => $proof) : (),
+        (map { defined $gave->{$_} ? ($_ => $gave->{$_}) : () } qw(version pull_request)),
         -e $report ? (report => substr(decode('UTF-8', slurp($report)), 0, REPORT)) : (),
     );
     save("$attempt/result.json", $json->encode(\%result));
+
+    # Koba already knows that this waits.
+    return $status if $status == WAITS && $ENV{KOBA_AGAIN};
 
     # This program also checks the handoff, and it tells Koba.
     my $told = system $^X, dirname($self) . '/event.pl', 'program', "$attempt/result.json";
@@ -89,17 +107,30 @@ sub run {
 
 # Shows the output in the tab, and keeps its end.
 sub start {
-    my ($folder, $text) = @_;
+    my ($root, $folder, $text) = @_;
+    my $acts = $input->{step} =~ /\A(?:12|16|17)\z/;
     my @command = ('sh', '-c', $text);
     if ($text =~ /\Akoba:(\S+)\z/) {
-        return (1, "Koba starts $text only after the check of the evidence\n") unless $programs{$1};
-        @command = ($^X, $self, $1);
+        my $name = $1;
+        return (1, "Koba starts $text only after the check of the evidence\n")
+            unless $programs{$name} || $acts && $actions{$name};
+        ($acts, @command) = $actions{$name} ? (1, action($name)) : (0, $^X, $self, $name);
+        # The action is not possible yet, and nothing started.
+        return @command if $command[0] =~ /\A\d+\z/;
     }
+    elsif ($acts) {
+        @command = ('sh', '-c', 'cd "$1" && exec sh -c "$2"', 'koba', $folder, $text);
+    }
+    local $ENV{KOBA_ACTION} = $folder eq '.' ? $text : "$folder: $text";
+    @command = ($^X, dirname($self) . '/gate.pl', 'check', $ENV{KOBA_INPUT},
+        "$ENV{KOBA_ATTEMPT}/proof.json", '--', @command) if $acts;
     my $pid = open(my $out, '-|') // return (127, "Koba could not start $text\n");
     if (!$pid) {
         open(STDERR, '>&', \*STDOUT);
         open(STDIN, '<', '/dev/null');
-        chdir $folder or do { print "The folder $folder does not exist\n"; exit 1 };
+        # gate.pl reads the whole change, so it starts at the root.
+        chdir($acts ? $root : "$root/$folder")
+            or do { print "The folder $folder does not exist\n"; exit 1 };
         exec { $command[0] } @command or exit 127;
     }
     my $kept = '';
@@ -109,6 +140,36 @@ sub start {
     }
     close $out;
     return ($? & 127 ? 128 + ($? & 127) : $? >> 8, $kept);
+}
+
+# The command of action.sh, or a status and its reason.
+sub action {
+    my ($name) = @_;
+    my ($main, $branch) = @$input{qw(default_branch branch)};
+    my @command = ('sh', dirname($self) . '/action.sh', $name, $main);
+    return @command if $name eq 'push-main';
+    if ($name eq 'pull-request') {
+        my ($title, $text) = message();
+        save("$ENV{KOBA_ATTEMPT}/body.md", encode('UTF-8', $text));
+        return (@command, $branch, encode('UTF-8', $title), "$ENV{KOBA_ATTEMPT}/body.md");
+    }
+
+    # The version and its notes are the first part of the changelog that has a number.
+    my $log = join "\n", git('show', 'HEAD:CHANGELOG.md');
+    my ($new, @parts) = ('', split /^## /m, "\n$log");
+    shift @parts;
+    $new = (shift @parts) =~ s/\A.*//r if @parts && $parts[0] =~ /\A\[?unreleased/i;
+    my ($version) = ($parts[0] // '') =~ /\A\[?v?(\d+\.\d+\.\d+[0-9A-Za-z.+-]*)/;
+    return (CLAUDE, "CHANGELOG.md has no version.\n") unless $version;
+    return (CLAUDE, "CHANGELOG.md has changes that are in no version.\n") if $new =~ /^\s*[-*]\s/m;
+    git('fetch', '-q', 'origin', "+refs/heads/$main:refs/remotes/origin/$main");
+    my ($status, @tags) = git_status('ls-remote', 'origin', "refs/tags/v$version", "refs/tags/v$version^{}");
+    return (1, "Git could not read the tags of the server\n") if $status;
+    my ($tree) = git('rev-parse', 'HEAD^{tree}');
+    return (CLAUDE, "The server already has version $version, with other content.\n")
+        if @tags && !grep { my ($sha) = split /\t/; ((git('rev-parse', "$sha^{tree}"))[0] // '') eq $tree } @tags;
+    save("$ENV{KOBA_ATTEMPT}/notes.md", encode('UTF-8', $parts[0] =~ s/\A.*\n\s*//r));
+    return (@command, $version, "$ENV{KOBA_ATTEMPT}/notes.md");
 }
 
 # The handoff of a program that writes none.
@@ -200,6 +261,19 @@ sub commit {
         finish(0, 'The branch has no change.', result => 'nothing_to_do');
     }
 
+    my ($subject, $message) = message();
+    $message = "$subject\n\n$message";
+
+    my @files = map { encode('UTF-8', $_) } @changed;
+    my ($status, @lines) = git_status('--literal-pathspecs', 'add', '-A', '--', @files);
+    ($status, @lines) = git_status('commit', '-q', '-m', encode('UTF-8', $message)) unless $status;
+    print "$_\n" for @lines;
+    finish(1, 'Git made no commit: ' . join(' ', @lines)) if $status;
+    finish(0, 'Commit ' . substr(head(), 0, 10) . ' has ' . @changed . ' files.', files => [@changed[0 .. ($#changed > 99 ? 99 : $#changed)]]);
+}
+
+# The first line and the text of a commit or of a pull request.
+sub message {
     my $text = part(11)->{summary} // part(7)->{summary} // $input->{ticket}{title};
     my ($type) = $input->{branch} =~ m{\A(\w+)/};
     $type = !$type || $type eq 'feature' ? 'feat' : $type;
@@ -208,14 +282,7 @@ sub commit {
     $subject =~ s/\A([A-Z])(?=[a-z]*\b)/lc $1/e;
     $subject = line("$type: $subject", 72);
     local $Text::Wrap::columns = 100;
-    my $message = "$subject\n\n" . Text::Wrap::wrap('', '', $text) . "\n\nRefs $input->{ticket}{reference}\n";
-
-    my @files = map { encode('UTF-8', $_) } @changed;
-    my ($status, @lines) = git_status('--literal-pathspecs', 'add', '-A', '--', @files);
-    ($status, @lines) = git_status('commit', '-q', '-m', encode('UTF-8', $message)) unless $status;
-    print "$_\n" for @lines;
-    finish(1, 'Git made no commit: ' . join(' ', @lines)) if $status;
-    finish(0, 'Commit ' . substr(head(), 0, 10) . ' has ' . @changed . ' files.', files => [@changed[0 .. ($#changed > 99 ? 99 : $#changed)]]);
+    return ($subject, Text::Wrap::wrap('', '', $text) . "\n\nRefs $input->{ticket}{reference}\n");
 }
 
 # Step 9.

@@ -6,7 +6,13 @@ defmodule Koba.Work.Attempts do
   alias Koba.Repo
   alias Koba.Work.Attempt
 
+  @open ~w(starting working waits)
   @ended_well ~w(done nothing_to_do changes_needed not_needed)
+
+  @doc "The attempt that did not end, or nil. A run has at most one."
+  def open(attempts), do: Enum.find(attempts, &(&1.state in @open))
+
+  def open?(attempt), do: attempt.state in @open
 
   @doc "The attempts of a run, in the order of their start."
   def list(run),
@@ -55,6 +61,26 @@ defmodule Koba.Work.Attempts do
     |> Enum.filter(&(&1.handoff && &1.kind != "fix" && &1.state in @ended_well))
     |> valid()
     |> Map.new(fn {step, attempt} -> {step, attempt.handoff} end)
+  end
+
+  @doc "The name of the tab: the number and the name of the step, and which try it is."
+  def label(attempts, attempt) do
+    name = Koba.Tickets.Progress.steps() |> List.keyfind(attempt.step, 0) |> elem(1)
+    name = "#{attempt.step |> to_string() |> String.pad_leading(2, "0")} #{name}"
+    fix? = attempt.kind == "fix"
+
+    count =
+      Enum.count(
+        attempts,
+        &(&1.step == attempt.step and &1.position <= attempt.position and
+            &1.kind == "fix" == fix?)
+      )
+
+    cond do
+      fix? -> "#{name}, fix #{count}"
+      count > 1 -> "#{name} (#{count})"
+      true -> name
+    end
   end
 
   @doc "The owner goes back to this step, so its attempts and the later ones do not count."

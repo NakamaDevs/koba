@@ -1,11 +1,14 @@
 # Checks the evidence, and then does one action: a push, a merge, a release, or a deployment.
 # See decisions 15 to 20 of docs/specs/k23-steps-to-the-end.md. It runs in the worktree.
 #
-#   perl gate.pl review BASE                       the digest of each changed file, for a review
+#   perl gate.pl review BASE [FIRST_BASE]          the digest of each changed file, for a review
 #   perl gate.pl check INPUT PROOF -- ACTION...    the check, and then the action
 #
 # Status 0: the action is done. 3: a condition is missing, and PROOF says which one. 4: the action
-# failed. The action gets the exact commit in KOBA_COMMIT.
+# failed. The action gets the exact commit in KOBA_COMMIT. KOBA_ACTION has the name of the action.
+#
+# BASE is a branch of the server. After a push it already has the work of the ticket, so FIRST_BASE is
+# the commit from which the branch started before the first push.
 use strict;
 use warnings;
 use JSON::PP;
@@ -13,8 +16,8 @@ use Digest::SHA qw(sha1_hex);
 
 my $json = JSON::PP->new->ascii->canonical;
 my ($word, @rest) = @ARGV;
-if (($word // '') eq 'review' && @rest == 1) {
-    print $json->encode({ commit => one('rev-parse', 'HEAD'), files => digests($rest[0]) }), "\n";
+if (($word // '') eq 'review' && @rest && @rest <= 2) {
+    print $json->encode({ commit => one('rev-parse', 'HEAD'), files => digests(base(@rest)) }), "\n";
     exit 0;
 }
 my ($input_file, $proof_file, $dash, @action) = @rest;
@@ -23,7 +26,9 @@ die "Usage: gate.pl check INPUT PROOF -- ACTION...\n"
 
 my $input = decode_json(slurp($input_file));
 my $commit = one('rev-parse', 'HEAD');
-my $base = $input->{base} or die "The input has no base\n";
+die "The input has no base\n" unless $input->{base};
+my $base = base(@$input{qw(base first_base)});
+if (defined $ENV{KOBA_ACTION}) { utf8::decode($input->{action} = $ENV{KOBA_ACTION}) }
 my @conditions;
 criteria();
 checks();
@@ -37,7 +42,7 @@ my $covered = ($yes->{action} // '') eq $input->{action} && ($yes->{commit} // '
 my @missing = grep { !$_->{ok} && !($covered && $_->{name} ne 'clean') } @conditions;
 
 # The checks can take time, so look again directly before the action.
-push @missing, { name => 'clean', ok => JSON::PP::false, step => 9,
+push @missing, { name => 'clean', ok => JSON::PP::false, step => 8,
     text => 'A file or the commit changed during the check' }
     if !@missing && (one('rev-parse', 'HEAD') ne $commit || dirty());
 
@@ -66,7 +71,7 @@ sub criteria {
     my (@proofs, @without);
     for my $criterion (@criteria) {
         my $id = $criterion->{id};
-        my $found = $results->{$id} ? 'the result of the owner' : undef;
+        my $found = $results->{$id};
         for my $evidence (grep { ($_->{criterion} // '') eq $id } @{ $input->{evidence} // [] }) {
             last if $found;
             my ($test, $command) = @$evidence{qw(test command)};
@@ -104,10 +109,10 @@ sub task {
 sub checks {
     my $checks = $input->{checks};
     return dirty()
-        ? missing('clean', 9, 'The worktree has a change that is not in the commit')
+        ? missing('clean', 8, 'The worktree has a change that is not in the commit')
         : ask('checks', 'release_without_evidence', 'This repository has no checks')
         if $checks && $checks->{none};
-    return missing('clean', 9, 'The worktree has a change that is not in the commit') if dirty();
+    return missing('clean', 8, 'The worktree has a change that is not in the commit') if dirty();
     return missing('checks', 9, 'The checks did not run') unless $checks;
     return missing('checks', 9, "The checks ran on $checks->{commit}, and the branch is at $commit")
         if ($checks->{commit} // '') ne $commit;
@@ -138,7 +143,7 @@ sub scope {
     my @outside = grep { !$planned{$_} && ($_ =~ $rule || !$decided{$_}) } sort keys %{ digests($base) };
     return missing('scope', 11, 'Not in the plan: ' . join(', ', @outside)) if @outside;
 
-    my $ticket = $input->{ticket};
+    my $ticket = ref $input->{ticket} ? $input->{ticket}{number} : $input->{ticket};
     my %other;
     for my $line (git('log', '--format=%B', "$base..$commit")) {
         while ($line =~ /\b(?:Refs|Fixes|Closes|Resolves):?\s+#?([A-Za-z]+-\d+|\d+)\b/gi) {
@@ -193,6 +198,12 @@ sub digests {
         }
         \%found;
     };
+}
+
+sub base {
+    my ($ref, $first) = @_;
+    return $first if $first && ((git('merge-base', $first, 'HEAD'))[0] // '') eq $first;
+    return one('merge-base', $ref, 'HEAD');
 }
 
 sub dirty { return scalar(my @lines = git('status', '--porcelain')) }

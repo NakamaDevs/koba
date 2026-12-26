@@ -1,14 +1,14 @@
 # Starts an agent for a ticket, on the computer that has the repository. Koba puts the text of
-# event.pl into it.
+# event.pl and worktree.sh into it, and for step 10 also gate.pl.
 #
 #   sh -c "$(cat start.sh)" koba ID CLONE FOLDER BRANCH PLACE START|RESUME MAY_PUSH NAME PROMPT PORT \
-#     DEFAULT_BRANCH [ATTEMPT STEP PROGRAMS]
+#     DEFAULT_BRANCH [ATTEMPT STEP PROGRAMS FIRST_BASE]
 #
-# A run with steps gives the last three. ATTEMPT is also the ID of the conversation. PROGRAMS has one
-# line for each program that only Koba starts.
+# A run with steps gives the last four. ATTEMPT is also the ID of the conversation. PROGRAMS has one
+# line for each program that only Koba starts. FIRST_BASE is where the branch started before a push.
 set -eu
 id=$1 clone=$2 folder=$3 branch=$4 place=$5 how=$6 may_push=$7 name=$8 prompt=$9 port=${10}
-default=${11} attempt=${12:-} step=${13:-} programs=${14:-}
+default=${11} attempt=${12:-} step=${13:-} programs=${14:-} first=${15:-}
 
 umask 077
 all=$HOME/.koba/runs/$id
@@ -23,6 +23,8 @@ if [ -n "$attempt" ]; then
   echo "$step" > "$run/step-number"
   # This file also tells event.pl that only Koba pushes, releases, and deploys.
   printf '%s\n' "$programs" > "$run/refused"
+  # The tab keeps the name that Koba gave it.
+  export CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1
 fi
 for word in $words; do
   printf '#!/bin/sh\nexec perl "%s/event.pl" %s "$@"\n' "$run" "$word" > "$run/$word"
@@ -32,48 +34,19 @@ done
 [ -z "$port" ] || echo "$port $id" > "$run/koba"
 
 fail() { perl "$run/event.pl" failed "$1"; echo "$1" >&2; exit 1; }
-
-case $clone in "~/"*) clone=$HOME/${clone#??} ;; esac
-[ -e "$clone/.git" ] || fail "No clone of the repository in $clone"
 command -v claude > /dev/null || fail "Claude Code is not installed for this shell"
-cd "$clone"
 
-# The worktrees of a clone are not a change of the repository. This file is only on this computer.
-case $folder in .worktrees/*)
-  if ! git check-ignore -q .worktrees/x; then
-    exclude=$(git rev-parse --git-common-dir)/info/exclude
-    mkdir -p "$(dirname "$exclude")"
-    echo '.worktrees/' >> "$exclude"
-  fi ;;
-/* | ../*) ;;
-# The folder above can have files of the repository, so this names only the worktree.
-*)
-  if [ ! -d "$folder" ] && ! git check-ignore -q "$folder/x"; then
-    exclude=$(git rev-parse --git-common-dir)/info/exclude
-    mkdir -p "$(dirname "$exclude")"
-    echo "/$folder/" >> "$exclude"
-  fi ;;
-esac
+@WORKTREE@
 
-if [ ! -d "$folder" ]; then
-  [ "$how" = start ] || fail "The worktree $folder is gone"
-  git fetch -q origin 2> "$run/fetch.log" ||
-    perl "$run/event.pl" note "Git could not fetch, so the branch starts from the last known state"
-  if git show-ref -q --verify "refs/heads/$branch"; then
-    git worktree add "$folder" "$branch" > "$run/git.log" 2>&1 || fail "$(tail -n 3 "$run/git.log")"
-  elif git show-ref -q --verify "refs/remotes/origin/$branch"; then
-    git worktree add --track -b "$branch" "$folder" "origin/$branch" > "$run/git.log" 2>&1 ||
-      fail "$(tail -n 3 "$run/git.log")"
-  else
-    base=$(git symbolic-ref -q --short refs/remotes/origin/HEAD || echo origin/main)
-    [ -z "$default" ] || base=origin/$default
-    git worktree add --no-track -b "$branch" "$folder" "$base" > "$run/git.log" 2>&1 ||
-      fail "$(tail -n 3 "$run/git.log")"
+if [ "$step" = 10 ] && [ "$how" = start ]; then
+  cat > "$run/gate.pl" <<'KOBA_GATE'
+@GATE@
+KOBA_GATE
+  # What the reviewer reads. The check before an action compares it with what is there then.
+  if perl "$run/gate.pl" review "refs/remotes/origin/${default:-HEAD}" "$first" > "$run/review.json"; then
+    perl "$run/event.pl" review "$run/review.json"
   fi
 fi
-cd "$folder"
-# `ask` looks here for the files of a question.
-pwd > "$run/worktree"
 
 # Headless nobody can answer, so a rule refuses. In a terminal it asks.
 [ "$place" = headless ] && rule=deny || rule=ask

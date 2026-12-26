@@ -55,6 +55,11 @@ defmodule Koba.Work.Next do
         last.kind == "fix" ->
           after_fix(last)
 
+        # Claude prepared the version, and now the program can release it.
+        last.step == 16 and last.kind == "claude" and last.state in @good and
+            handed_over(attempts) != [] ->
+          {:start, 16}
+
         last.state in @good ->
           forward(last.step, attempts, options)
 
@@ -69,7 +74,7 @@ defmodule Koba.Work.Next do
 
         # The program found work that only Claude can do.
         last.state == "handed_over" ->
-          {:claude, last.step}
+          after_handing_over(last, counted)
 
         last.state == "failed" ->
           after_failure(last, counted)
@@ -78,8 +83,22 @@ defmodule Koba.Work.Next do
     decision |> limit(length(counted)) |> questions(options[:needed_steps] || [])
   end
 
+  # The tests of the server were for a commit that the correction replaces.
+  defp after_fix(%{step: 14, state: "done"}), do: {:start, 9}
   # The program runs again, also when the correction says that it failed. Its status decides.
   defp after_fix(last), do: {:start, last.step}
+
+  # The program of the release gives its step to Claude again when the version is still wrong.
+  defp after_handing_over(last, counted) do
+    count = length(handed_over(counted))
+
+    if last.step == 16 and count > @corrections,
+      do: {:ask, :failure, 16, "Claude prepared the release #{count - 1} times. #{last.message}"},
+      else: {:claude, last.step}
+  end
+
+  defp handed_over(attempts),
+    do: Enum.filter(attempts, &(&1.step == 16 and &1.state == "handed_over" and not &1.old))
 
   defp forward(from, attempts, options) do
     valid = Attempts.valid(attempts)

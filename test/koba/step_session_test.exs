@@ -197,7 +197,7 @@ defmodule Koba.StepSessionTest do
     assert File.read!(Path.join(started.folder, "step-number")) == "7\n"
     refute File.exists?(Path.join(started.folder, "ask"))
     refute File.exists?(Path.join(Path.dirname(started.folder), "events.jsonl"))
-    assert File.read!(Path.join(started.folder, "events.jsonl")) =~ "Which color?"
+    assert File.read!(Path.join(started.folder, "events.jsonl")) =~ "UserPromptSubmit"
     assert File.read!(Path.join(started.folder, "koba")) =~ " #{started.run.id}\n"
   end
 

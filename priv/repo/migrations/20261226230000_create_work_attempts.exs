@@ -27,6 +27,7 @@ defmodule Koba.Repo.Migrations.CreateWorkAttempts do
       add :proof, :map
       # The owner went back, so no later step uses this attempt.
       add :old, :boolean, null: false, default: false
+      add :reminded, :boolean, null: false, default: false
       add :started_at, :utc_datetime, null: false
       add :finished_at, :utc_datetime
     end

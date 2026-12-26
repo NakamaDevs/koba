@@ -1,6 +1,7 @@
 defmodule Koba.ProgramTest do
   use ExUnit.Case, async: true
 
+  import Koba.GitFixture, only: [git!: 2]
   import Koba.ProgramFixture
 
   setup :context
@@ -64,6 +65,106 @@ defmodule Koba.ProgramTest do
       assert String.length(result["output"]) == 6000
       assert result["output"] =~ ~r/ñandú\nend\z/
     end
+  end
+
+  describe "an action" do
+    setup context do
+      git!(context.work, ~w(fetch -q origin))
+      commit(context.work, "apps/web/a.txt", "code")
+      :ok
+    end
+
+    # The yes of the owner stands for the evidence, which has its own tests.
+    defp act(context, step, program, action, input \\ %{}) do
+      yes = %{action: action, commit: head(context)}
+
+      input =
+        Map.merge(
+          %{
+            step: step,
+            ticket: %{number: "7", reference: "#7", title: "Search all links"},
+            base: "refs/remotes/origin/main",
+            checks: nil,
+            owner_yes: yes
+          },
+          input
+        )
+
+      run(context, program, input)
+    end
+
+    test "K23-AC9 a program of a part runs in its folder, after the check", context do
+      result =
+        act(
+          context,
+          17,
+          {"apps/web", "pwd; echo $KOBA_COMMIT"},
+          "apps/web: pwd; echo $KOBA_COMMIT"
+        )
+
+      assert result["status"] == 0
+      assert result["output"] =~ ~r{/work/apps/web\n#{head(context)}\z}
+      assert %{"result" => "done", "owner" => true} = result["proof"]
+    end
+
+    test "K23-AC10 without the evidence nothing starts", context do
+      result = act(context, 17, "touch '#{context.root}/shipped'", "another action")
+      assert result["proof"]["result"] == "missing"
+      assert summary(result) =~ "Koba did not start this: Step 3 has no criterion"
+      refute File.exists?(Path.join(context.root, "shipped"))
+    end
+
+    test "the status of an action is the status of its step", context do
+      assert %{"status" => 12} = act(context, 12, "exit 12", "exit 12")
+    end
+
+    test "a push gives its commit", context do
+      result = act(context, 12, "koba:push-main", "koba:push-main")
+      assert {result["status"], result["commit"]} == {0, head(context)}
+      assert git!(context.server, ~w(rev-parse main)) == head(context)
+    end
+
+    test "a release needs a version in the changelog that the server does not have", context do
+      release = fn -> act(context, 16, "koba:release", "koba:release") end
+      assert %{"status" => 20} = result = release.()
+      assert summary(result) =~ "CHANGELOG.md has no version"
+
+      commit(
+        context.work,
+        "CHANGELOG.md",
+        "# Log\n\n## [Unreleased]\n\n- New\n\n## [1.0.0]\n\n- Old\n"
+      )
+
+      assert summary(release.()) =~ "changes that are in no version"
+
+      commit(
+        context.work,
+        "CHANGELOG.md",
+        "# Log\n\n## [Unreleased]\n\n## [1.1.0]\n\n- New\n\n## [1.0.0]\n"
+      )
+
+      git!(context.work, ~w(push -q origin main:refs/tags/v1.1.0))
+      assert summary(release.()) =~ "already has version 1.1.0, with other content"
+
+      git!(context.work, ~w(push -q origin :refs/tags/v1.1.0))
+      result = release.()
+      assert {result["status"], result["version"]} == {0, "1.1.0"}
+      assert read_file(context, "attempt/notes.md") == "- New\n\n"
+      assert git!(context.server, ~w(rev-parse v1.1.0)) == head(context)
+    end
+
+    defp read_file(context, name), do: File.read!(Path.join(context.run, name))
+  end
+
+  test "K23-AC25 a step goes on when Koba is off", context do
+    # Erlang ignores this signal for its programs, and a terminal does not.
+    default = ~S($SIG{PIPE} = "DEFAULT"; exec @ARGV)
+    event = Path.join(context.run, "event.pl")
+    digests = Path.join(context.root, "digests.json")
+    File.write!(digests, ~s({"commit": "a", "files": {}}))
+    File.write!(Path.join(Path.dirname(event), "koba"), "1 run")
+    command = ["-e", default, "perl", event, "review", digests]
+    assert {"", 0} = System.cmd("perl", command, stderr_to_stdout: true)
   end
 
   test "the text is clean in the same way as in Koba.Tasks.Checks", context do

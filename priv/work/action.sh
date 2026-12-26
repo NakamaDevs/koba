@@ -73,6 +73,11 @@ release)
   version=$1 notes=$2
   case $version in '' | *[!0-9A-Za-z.+-]*) say "The version is not valid"; exit 1 ;; esac
   tag=v$version
+  # A merge on the server can give the same content another commit. The checks were for the content.
+  fetch
+  if ! on_main && [ "$(git rev-parse "refs/remotes/origin/$main^{tree}")" = "$(git rev-parse "$commit^{tree}")" ]; then
+    commit=$(git rev-parse "refs/remotes/origin/$main")
+  fi
   # An answer with an error is not the same as "no tag".
   known=$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")
   if [ -n "$known" ]; then

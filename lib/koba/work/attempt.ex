@@ -29,6 +29,8 @@ defmodule Koba.Work.Attempt do
     field :handoff, :map
     field :proof, :map
     field :old, :boolean, default: false
+    # Koba asks one time for a handoff that is missing.
+    field :reminded, :boolean, default: false
     field :started_at, :utc_datetime
     field :finished_at, :utc_datetime
   end

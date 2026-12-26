@@ -74,6 +74,63 @@ defmodule Koba.Work.Rex do
     end
   end
 
+  @doc """
+  Starts a program in a new tab of the session of the ticket, and does not move the focus of the
+  owner. Without a session, or when the owner closed it, this makes one. The tab stays after its
+  program.
+  """
+  def tab(run, label, tab, command) do
+    words = ["--keep-open", "--interactive", "--json", "--" | command]
+
+    with "" <> session <- run.session,
+         {:ok, text} <-
+           run(["window", "new", "-s", session, tab, "--focus=false" | words], run.server),
+         {:ok, %{"window_id" => window, "block_ids" => [block | _]}} <- decode(text) do
+      {:ok, session, window, block}
+    else
+      nil ->
+        session(run, label, tab, words)
+
+      {:error, "" <> message} ->
+        if message =~ ~r/session.*not found/,
+          do: session(run, label, tab, words),
+          else: {:error, message}
+
+      _ ->
+        {:error, "Rex gave an answer that Koba does not know"}
+    end
+  end
+
+  defp session(run, label, tab, words) do
+    label = Application.get_env(:koba, :session_prefix, "") <> label
+
+    with {:ok, text} <- run(["new", label, "--window", tab | words], run.server),
+         {:ok,
+          %{
+            "session_id" => session,
+            "initial_windows" => [%{"window_id" => window, "block_ids" => [block | _]} | _]
+          }} <- decode(text) do
+      {:ok, session, window, block}
+    else
+      {:error, "" <> message} -> {:error, message}
+      _ -> {:error, "Rex gave an answer that Koba does not know"}
+    end
+  end
+
+  @doc "The tab with this name in the session of the ticket, as `{window, block}`, or nil."
+  def find_tab(%{session: nil}, _tab), do: nil
+
+  def find_tab(run, tab) do
+    with {:ok, text} <- run(["window", "ls", "-s", run.session, "--json"], run.server),
+         {:ok, %{"windows" => windows}} <- decode(text),
+         %{"window_id" => window, "focused_block_id" => block} <-
+           Enum.find(windows, &(&1["label"] == tab)) do
+      {window, block}
+    else
+      _ -> nil
+    end
+  end
+
   def send_text(run, text) do
     with {:ok, _} <- run(["send", "-s", run.session, "-b", run.block, "--", text], run.server) do
       # A terminal program needs a moment to take a long text, before the key that sends it.
@@ -95,16 +152,24 @@ defmodule Koba.Work.Rex do
 
   @doc "`:yes`, `:no`, or `:unknown` when the server does not answer."
   def alive?(run) do
+    case state(run) do
+      state when state in [:ended, :gone] -> :no
+      state -> state
+    end
+  end
+
+  @doc "The same, but `:ended` when only the program ended, and `:gone` when its tab is closed."
+  def state(run) do
     case run(["block", "call", "-s", run.session, "-b", run.block, "process"], run.server) do
       {:ok, text} ->
         case decode(text) do
           {:ok, %{"last_exit" => nil}} -> :yes
-          {:ok, %{"last_exit" => _}} -> :no
+          {:ok, %{"last_exit" => _}} -> :ended
           _ -> :unknown
         end
 
       {:error, message} ->
-        if message =~ "not found", do: :no, else: :unknown
+        if message =~ "not found", do: :gone, else: :unknown
     end
   end
 

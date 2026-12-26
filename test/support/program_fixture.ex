@@ -12,7 +12,7 @@ defmodule Koba.ProgramFixture do
     for folder <- [bin, Path.join(run, "attempt")], do: File.mkdir_p!(folder)
     on_exit(fn -> File.rm_rf(root) end)
 
-    for name <- ~w(program.pl event.pl),
+    for name <- ~w(program.pl event.pl gate.pl action.sh),
         do: File.cp!("priv/work/#{name}", Path.join(run, name))
 
     git!(root, ["init", "-q", "--bare", "-b", "main", server])

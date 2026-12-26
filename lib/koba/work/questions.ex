@@ -19,6 +19,55 @@ defmodule Koba.Work.Questions do
     end)
   end
 
+  @doc """
+  Saves the questions of a step. They do not replace the open ones, because a ticket has one message
+  with all its questions. The line is the place of the attempt in its run.
+  """
+  def ask(run, attempt, questions) do
+    rows =
+      for {parts, position} <- Enum.with_index(questions, 1) do
+        {more, parts} = Map.split(parts, ~w(reason needed_step))
+
+        run
+        |> row(attempt.position, attempt.step, {parts, position})
+        |> Map.merge(%{
+          attempt_id: attempt.id,
+          reason: more["reason"],
+          needed_step: more["needed_step"]
+        })
+      end
+
+    Repo.insert_all(Question, rows, on_conflict: :nothing)
+  end
+
+  @doc "The question of Koba itself after this attempt. `kind` says what an answer does."
+  def ask_koba(run, attempt, kind, step, parts) do
+    row =
+      run
+      |> row(attempt.position, attempt.step, {parts, 9})
+      |> Map.merge(%{
+        attempt_id: attempt.id,
+        reason: "koba:#{kind}",
+        needed_step: step
+      })
+
+    # The owner can stop the agent without an answer, and then go on. An answer stays.
+    again =
+      from(q in Question,
+        where: q.closed_by == "stop",
+        update: [set: [state: "open", closed_by: nil, closed_at: nil]]
+      )
+
+    Repo.insert_all(Question, [row],
+      on_conflict: again,
+      conflict_target: [:run_id, :line, :position]
+    )
+  end
+
+  @doc "All questions of a run, in their order."
+  def all(run),
+    do: Repo.all(from(q in Question, where: q.run_id == ^run.id, order_by: [q.line, q.position]))
+
   defp row(run, line, step, {parts, position}) do
     %{
       run_id: run.id,

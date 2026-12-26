@@ -5,6 +5,7 @@
 #   perl event.pl ask FILE   questions for the owner, as docs/specs/k21-questions.md says
 #   perl event.pl handoff FILE  the result of a step, as docs/specs/k23-steps-to-the-end.md says
 #   perl event.pl program FILE  the result of program.pl
+#   perl event.pl review FILE   the digests of the changed files, from gate.pl
 #   perl event.pl note|failed TEXT
 use strict;
 use warnings;
@@ -38,6 +39,11 @@ if ($kind) {
     if ($kind eq 'program') {
         $line{result} = program(@words);
         $line{text} = $line{result}{handoff}{summary};
+    }
+    if ($kind eq 'review') {
+        open(my $in, '<:raw', $words[0] // '') or die "Koba cannot read the digests\n";
+        $line{review} = JSON::PP->new->utf8->decode(do { local $/; <$in> });
+        $line{text} = '';
     }
 }
 else {
@@ -105,6 +111,8 @@ print "Koba has the handoff. Now stop, because this step is done.\n" if ($kind /
 close $file;
 
 # Koba reads the line at once. When Koba is off or busy, it finds the line at its next look.
+# Without this, a write to a Koba that is off stops this program, and then also the step.
+$SIG{PIPE} = 'IGNORE';
 if (open(my $koba, '<', dirname($0) . '/koba')) {
     my ($port, $id) = split ' ', <$koba> // '';
     my $socket = $port && IO::Socket::INET->new(
