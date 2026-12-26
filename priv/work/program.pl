@@ -110,11 +110,12 @@ sub start {
     my ($root, $folder, $text) = @_;
     my $acts = $input->{step} =~ /\A(?:12|16|17)\z/;
     my @command = ('sh', '-c', $text);
-    if ($text =~ /\Akoba:(\S+)\z/) {
-        my $name = $1;
+    if ($text =~ /\Akoba:(\S+)(?:\s+(without-approval))?\z/) {
+        my ($name, $alone) = ($1, $2);
+        return (1, "Koba does not know $text\n") if $alone && $name ne 'pull-request';
         return (1, "Koba starts $text only after the check of the evidence\n")
             unless $programs{$name} || $acts && $actions{$name};
-        ($acts, @command) = $actions{$name} ? (1, action($name)) : (0, $^X, $self, $name);
+        ($acts, @command) = $actions{$name} ? (1, action($name, $alone)) : (0, $^X, $self, $name);
         # The action is not possible yet, and nothing started.
         return @command if $command[0] =~ /\A\d+\z/;
     }
@@ -144,14 +145,15 @@ sub start {
 
 # The command of action.sh, or a status and its reason.
 sub action {
-    my ($name) = @_;
+    my ($name, $alone) = @_;
     my ($main, $branch) = @$input{qw(default_branch branch)};
     my @command = ('sh', dirname($self) . '/action.sh', $name, $main);
     return @command if $name eq 'push-main';
     if ($name eq 'pull-request') {
         my ($title, $text) = message();
         save("$ENV{KOBA_ATTEMPT}/body.md", encode('UTF-8', $text));
-        return (@command, $branch, encode('UTF-8', $title), "$ENV{KOBA_ATTEMPT}/body.md");
+        return (@command, $branch, encode('UTF-8', $title), "$ENV{KOBA_ATTEMPT}/body.md",
+            $alone // ());
     }
 
     # The version and its notes are the first part of the changelog that has a number.

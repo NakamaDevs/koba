@@ -29,7 +29,13 @@ defmodule Koba.ActionTest do
     gh = Path.join(root, "gh")
     File.mkdir_p!(gh)
 
-    for {name, text} <- [number: "", state: "OPEN", review: "", merge: "CLEAN"],
+    for {name, text} <- [
+          number: "",
+          state: "OPEN",
+          review: "",
+          merge: "CLEAN",
+          reviews: ~s({"reviewDecision":"","reviews":[]})
+        ],
         do: put(gh, name, text)
 
     File.write!(Path.join(bin, "gh"), """
@@ -40,6 +46,7 @@ defmodule Koba.ActionTest do
       "pr list "*) cat number ;;
       "pr create "*) printf 5 > number ;;
       "pr view "*"--json state "*) cat state ;;
+      "pr view "*reviewDecision,reviews*) cat reviews ;;
       "pr view "*reviewDecision*) cat review ;;
       "pr view "*mergeStateStatus*) cat merge ;;
       "pr view "*mergeCommit*) printf abc ;;
@@ -123,12 +130,103 @@ defmodule Koba.ActionTest do
     assert main(context) == before
   end
 
-  defp pull_request(context) do
+  # The file is on the default branch of the server, and not in the branch of the ticket.
+  defp delivery(context, text) do
+    git!(context.work, ~w(switch -q main))
+    File.mkdir_p!(Path.join(context.work, ".nakama"))
+    File.write!(Path.join(context.work, ".nakama/delivery.json"), text)
+    git!(context.work, ~w(add -A))
+    git!(context.work, ~w(commit -q -m delivery))
+    git!(context.work, ~w(push -q origin main))
+    git!(context.work, ~w(switch -q feat/GH-7))
+    git!(context.work, ~w(merge -q --no-edit main))
+  end
+
+  defp review(context, state, changes \\ %{}) do
+    review = %{
+      author: %{login: "person"},
+      authorAssociation: "MEMBER",
+      state: state,
+      submittedAt: "2026-12-26T10:00:00Z",
+      commit: %{oid: head(context.work)}
+    }
+
+    Map.merge(review, changes)
+  end
+
+  defp reviews(context, decision, reviews),
+    do: put(context.gh, :reviews, Jason.encode!(%{reviewDecision: decision, reviews: reviews}))
+
+  defp pull_request(context, more \\ []) do
     body = Path.join(context.root, "text.md")
-    action(context, ["pull-request", "main", "feat/GH-7", "feat: a", body])
+    action(context, ["pull-request", "main", "feat/GH-7", "feat: a", body | more])
+  end
+
+  test "K23-AC36 only solo and agent merge without an approval", context do
+    for text <- [~s({"mode":"collaborative"}), ~s({"mode":"new"}), ~s({"mode":1}), "{broken"] do
+      delivery(context, text)
+      assert {10, output} = pull_request(context)
+      assert output =~ "waits for the approval of a person"
+      # The word of the step file is only for a repository without a route.
+      assert {10, _} = pull_request(context, ["without-approval"])
+    end
+
+    refute log(context) =~ "pr merge"
+    delivery(context, ~s({"mode":"agent"}))
+    assert {0, _} = pull_request(context)
+  end
+
+  test "K23-AC36 a repository without a route needs an approval, or its own word", context do
+    assert {10, _} = pull_request(context)
+    refute log(context) =~ "pr merge"
+    assert {0, _} = pull_request(context, ["without-approval"])
+  end
+
+  test "K23-AC36 the approval is for this commit, and from a person who can write", context do
+    old = %{commit: %{oid: git!(context.work, ~w(rev-parse main))}}
+    later = %{submittedAt: "2026-12-26T11:00:00Z"}
+
+    for {decision, reviews} <- [
+          {"APPROVED", [review(context, "APPROVED", old)]},
+          {"", [review(context, "APPROVED", %{authorAssociation: "NONE"})]},
+          {"REVIEW_REQUIRED", [review(context, "APPROVED")]},
+          {"", [review(context, "APPROVED"), review(context, "DISMISSED", later)]},
+          {"",
+           [
+             review(context, "APPROVED"),
+             review(context, "CHANGES_REQUESTED", %{author: %{login: "other"}})
+           ]}
+        ] do
+      reviews(context, decision, reviews)
+      assert {10, _} = pull_request(context)
+    end
+
+    refute log(context) =~ "pr merge"
+
+    # GitHub gives no decision when its own rules ask for no approval.
+    comment = review(context, "COMMENTED", later)
+    reviews(context, "", [review(context, "APPROVED"), comment])
+    assert {0, _} = pull_request(context)
+  end
+
+  test "K23-AC36 a push to main without a pull request obeys the route", context do
+    for text <- [~s({"mode":"collaborative"}), "{broken"] do
+      delivery(context, text)
+      before = main(context)
+      assert {1, output} = action(context, ~w(push-main main))
+      assert output =~ ".nakama/delivery.json"
+      assert output =~ "pull request"
+      assert {1, _} = release(context)
+      assert main(context) == before
+    end
+
+    refute log(context) =~ "release create"
+    delivery(context, ~s({"mode":"solo"}))
+    assert {0, _} = action(context, ~w(push-main main))
   end
 
   test "K23-AC9 a pull request, and its merge with the expected commit", context do
+    delivery(context, ~s({"mode":"solo"}))
     assert {0, output} = pull_request(context)
     assert json(output) == %{"commit" => "abc", "pull_request" => "5"}
     assert log(context) =~ "pr merge 5 --squash --match-head-commit #{head(context.work)}"

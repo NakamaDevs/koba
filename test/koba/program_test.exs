@@ -124,6 +124,16 @@ defmodule Koba.ProgramTest do
       assert git!(context.server, ~w(rev-parse main)) == head(context)
     end
 
+    test "K23-AC36 only a pull request takes the word of the repository", context do
+      word = "koba:pull-request without-approval"
+      assert %{"status" => 1} = result = act(context, 12, word, word)
+      # The false GitHub gives no pull request, so the action did start.
+      assert result["output"] =~ "GitHub shows no pull request"
+      word = "koba:push-main without-approval"
+      assert %{"status" => 1} = result = act(context, 12, word, word)
+      assert result["output"] =~ "Koba does not know"
+    end
+
     test "a release needs a version in the changelog that the server does not have", context do
       release = fn -> act(context, 16, "koba:release", "koba:release") end
       assert %{"status" => 20} = result = release.()

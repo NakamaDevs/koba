@@ -438,7 +438,7 @@ defmodule Koba.Work do
   defp by_hand("koba:push-main"),
     do: "Push to the main branch after the yes of the owner. Do not make a pull request."
 
-  defp by_hand("koba:pull-request"), do: "Make a pull request after the yes of the owner."
+  defp by_hand("koba:pull-request" <> _), do: "Make a pull request after the yes of the owner."
 
   defp by_hand("koba:release"),
     do: "Make the tag and the release of the new version after the yes of the owner."

@@ -253,6 +253,20 @@ The owner saw these two defects in a real run.
     because step 9 has no Claude session when all is good. An agent with one conversation gets
     words in place of the `koba:` names, with the yes of the owner, because it has no such program.
 
+### After the review of the release, added on 2026-12-26
+
+79. **The route of the repository decides if Koba merges alone.** Koba reads `mode` in
+    `.nakama/delivery.json` from the default branch of the server, directly before the merge. Only `solo`
+    and `agent` merge without an approval. Another value, a broken file, or no file needs one.
+80. **An approval is a review with "approve" on exactly this commit,** from an owner, a member, or a
+    collaborator who did not later ask for changes. `reviewDecision` alone is not sufficient: GitHub leaves
+    it empty when its own rules ask for 0 approvals, and it does not name the commit. Koba also stops when
+    it has a value that is not `APPROVED`. A new commit needs a new approval.
+81. **A repository without the file can permit the merge** with this first line in `.koba/steps/12.md`:
+    `Program: koba:pull-request without-approval`. The file `.nakama/delivery.json` is stronger than this word.
+82. **`koba:push-main` and the push of `koba:release` stop with status 1** when the file asks for an
+    approval, or when it is broken. Without the file they work, because the repository names them itself.
+
 ## Not included
 
 - Tabs for servers and tests that an agent starts. The item "Run servers and long commands of an agent in named tabs" has this.
@@ -445,4 +459,9 @@ Scenario: K23-AC34 Back to an earlier step
 Scenario: K23-AC35 Another device
   Given a visitor that Koba does not know
   Then the page shows the question, and no button and no event gives an answer
+
+Scenario: K23-AC36 Approval by rule
+  Given a repository with the route `collaborative`, another value, a broken file, or no file
+  When GitHub permits the merge and no person approved this commit
+  Then step 12 waits, and `koba:push-main` pushes nothing for a file that asks for an approval
 ```

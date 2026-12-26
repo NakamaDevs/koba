@@ -3,7 +3,7 @@
 # the right of an administrator.
 #
 #   sh action.sh push-main DEFAULT_BRANCH
-#   sh action.sh pull-request DEFAULT_BRANCH BRANCH TITLE BODY_FILE
+#   sh action.sh pull-request DEFAULT_BRANCH BRANCH TITLE BODY_FILE [without-approval]
 #   sh action.sh release DEFAULT_BRANCH VERSION NOTES_FILE
 #
 # Status 0: done. 10: waits for another person or a check. 11: a person asks for changes.
@@ -17,9 +17,42 @@ say() { echo "$1" >&2; }
 fetch() { git fetch -q origin "+refs/heads/$main:refs/remotes/origin/$main"; }
 on_main() { git merge-base --is-ancestor "$commit" "refs/remotes/origin/$main"; }
 
+# The route of the repository, from the server: "alone" for `solo` and `agent`, "none" without the
+# file, and "approval" for each other value and for a broken file.
+route() {
+  file=.nakama/delivery.json
+  found=$(git ls-tree --name-only "refs/remotes/origin/$main" -- "$file")
+  [ -n "$found" ] || { echo none; return; }
+  git show "refs/remotes/origin/$main:$file" | perl -MJSON::PP -e '
+    my $data = eval { local $/; decode_json(<STDIN>) };
+    my $mode = ref $data eq "HASH" ? $data->{mode} // "" : "";
+    print $mode =~ /\A(?:solo|agent)\z/ ? "alone" : "approval"'
+}
+
+# GitHub gives no decision when its own rules ask for no approval, so the reviews count too: the last
+# word of each person who can write, and an approval of exactly this commit.
+approved() {
+  gh pr view "$number" --json reviewDecision,reviews | perl -MJSON::PP -e '
+    my $data = decode_json(do { local $/; <STDIN> });
+    my %last;
+    for my $review (sort { $a->{submittedAt} cmp $b->{submittedAt} } @{ $data->{reviews} }) {
+      next unless $review->{authorAssociation} =~ /\A(?:OWNER|MEMBER|COLLABORATOR)\z/;
+      next unless $review->{state} =~ /\A(?:APPROVED|CHANGES_REQUESTED|DISMISSED)\z/;
+      $last{ $review->{author}{login} } = $review;
+    }
+    my @last = values %last;
+    exit 1 if ($data->{reviewDecision} || "APPROVED") ne "APPROVED";
+    exit 1 if grep { $_->{state} eq "CHANGES_REQUESTED" } @last;
+    exit !grep { $_->{state} eq "APPROVED" && $_->{commit}{oid} eq $ARGV[0] } @last' "$commit"
+}
+
 push_main() {
   fetch
   if on_main; then say "The server already has this commit"; return 0; fi
+  # A repository that names this program permits the push, but its route is stronger.
+  [ "$(route)" != approval ] || {
+    say "Koba does not push to $main: .nakama/delivery.json asks for a pull request with an approval"
+    exit 1; }
   git merge-base --is-ancestor "refs/remotes/origin/$main" "$commit" || {
     say "The server has newer commits on $main"; exit 12; }
   git push -q origin "$commit:refs/heads/$main" >&2 || {
@@ -41,7 +74,7 @@ push-main)
   ;;
 
 pull-request)
-  branch=$1 title=$2 body=$3
+  branch=$1 title=$2 body=$3 alone=${4:-}
   number=$(gh pr list --head "$branch" --base "$main" --state all --json number,state,headRefOid \
     --jq "map(select(.state == \"OPEN\" or (.state == \"MERGED\" and .headRefOid == \"$commit\"))) | .[0].number // \"\"")
   if [ -z "$number" ] || [ "$(field state)" != MERGED ]; then
@@ -59,6 +92,9 @@ pull-request)
     BEHIND | DIRTY) say "Pull request $number needs the newest $main"; exit 12 ;;
     *) say "Pull request $number waits for another person or for a check"; exit 10 ;;
     esac
+    fetch
+    case $(route) in alone) ;; none) [ "$alone" = without-approval ] || approved ;; *) approved ;; esac || {
+      say "Pull request $number waits for the approval of a person"; exit 10; }
     # The repository says which kinds of a merge it permits.
     how=$(gh repo view --json mergeCommitAllowed,squashMergeAllowed --jq \
       'if .mergeCommitAllowed then "--merge" elif .squashMergeAllowed then "--squash" else "--rebase" end')

@@ -10,6 +10,8 @@
 - The ticket page shows which step works, what each finished step did and decided, and the proof of each
   push and release. A question says before which step Koba waits, and one button accepts all
   recommendations.
+- Koba merges a pull request without an approval only when `.nakama/delivery.json` says `solo` or `agent`,
+  or when `.koba/steps/12.md` says `Program: koba:pull-request without-approval`.
 - The first line of a step file can name a program, for example `Program: mise run verify`.
 
 ### Changed
