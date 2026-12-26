@@ -1,8 +1,11 @@
 defmodule KobaWeb.StepsLive do
-  @moduledoc "What an agent does in each step, for all repositories or for one."
+  @moduledoc """
+  What an agent does in each step, for all repositories or for one, and the files of the
+  repository that add to it.
+  """
   use KobaWeb, :live_view
 
-  alias Koba.{Observer, Work.Steps}
+  alias Koba.{Instructions, Observer, Work.Steps}
 
   @impl true
   def mount(_params, _session, socket) do
@@ -13,7 +16,7 @@ defmodule KobaWeb.StepsLive do
   @impl true
   def handle_params(params, _uri, socket) do
     repository = if params["repo"] in socket.assigns.names, do: params["repo"], else: ""
-    {:noreply, assign(socket, repository: repository, steps: Steps.list(repository))}
+    {:noreply, socket |> assign(repository: repository) |> load()}
   end
 
   @impl true
@@ -40,11 +43,23 @@ defmodule KobaWeb.StepsLive do
     {:noreply, load(socket)}
   end
 
-  defp load(socket), do: assign(socket, steps: Steps.list(socket.assigns.repository))
+  defp load(%{assigns: %{repository: ""}} = socket),
+    do: assign(socket, steps: Steps.list(), error: nil, note: nil)
+
+  defp load(%{assigns: %{repository: repository}} = socket) do
+    case Instructions.read(repository) do
+      {:ok, %{parent: parent, children: children, note: note}} ->
+        steps = Steps.list(repository, List.wrap(parent) ++ children)
+        assign(socket, steps: steps, error: nil, note: note)
+
+      {:error, message} ->
+        assign(socket, steps: Steps.list(repository), error: message, note: nil)
+    end
+  end
 
   defp from(:koba), do: "text of Koba"
-  defp from(:all), do: "yours, for all repositories"
-  defp from(:repository), do: "yours, for this repository"
+  defp from(:all), do: "yours, for all repositories, only in Koba"
+  defp from(:repository), do: "yours, for this repository, only in Koba"
 
   defp own?(:repository, _), do: true
   defp own?(:all, ""), do: true
@@ -58,6 +73,11 @@ defmodule KobaWeb.StepsLive do
         <h1 class="text-2xl font-semibold tracking-tight">Instructions of the steps</h1>
         <p class="text-sm text-muted-foreground">
           An agent gets this text when it starts, and again when you send it to a step.
+        </p>
+        <p :if={@repository != ""} class="mt-1 text-sm text-muted-foreground">
+          The files in <code>.koba/steps</code>
+          of the default branch add to it, and the later text wins. The file of a part applies only to
+          this part. A form here changes only the text in Koba. To change a file, push it and fetch it.
         </p>
       </div>
 
@@ -73,6 +93,18 @@ defmodule KobaWeb.StepsLive do
         </select>
       </form>
 
+      <p
+        :if={@error}
+        id="steps-error"
+        role="alert"
+        class="rounded-md border border-destructive/50 p-3 text-sm text-destructive"
+      >
+        {@error} No agent starts in this repository before this is correct. The files are not on this page now.
+      </p>
+      <p :if={@note} id="steps-note" class="text-sm text-muted-foreground">
+        {@note}, so this page cannot show its files.
+      </p>
+
       <.card>
         <.card_content class="divide-y p-6">
           <details
@@ -82,13 +114,27 @@ defmodule KobaWeb.StepsLive do
             class="py-3 first:pt-0 last:pb-0"
           >
             <summary class="cursor-pointer">
-              <span class={["font-medium", step.skipped && "text-muted-foreground line-through"]}>
+              <span
+                data-skipped={step.skip?}
+                class={["font-medium", step.skip? && "text-muted-foreground line-through"]}
+              >
                 {step.number}. {step.name}
               </span>
               <span class="ml-2 text-xs text-muted-foreground">
                 {from(step.from)}{if step.skipped, do: ", agents skip it"}
               </span>
-              <span class="mt-1 block text-sm text-muted-foreground">{step.instructions}</span>
+              <span data-base class="mt-1 block text-sm text-muted-foreground">
+                {step.instructions}
+              </span>
+              <span
+                :for={file <- step.files}
+                data-file={file.path}
+                class="mt-2 block border-l-2 pl-3 text-sm text-muted-foreground"
+              >
+                <code class="text-xs break-all text-foreground">{file.path}</code>
+                <span :if={file.part != ""} class="text-xs">only for {file.part}</span>
+                <span class="block break-words whitespace-pre-line">{file.text}</span>
+              </span>
             </summary>
             <form phx-submit="save" class="mt-3 space-y-3">
               <input type="hidden" name="number" value={step.number} />

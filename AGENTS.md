@@ -11,6 +11,9 @@ Koba uses the delivery model of [Atode](https://github.com/NakamaDevs/atode).
 - Commit and push to `main`. No pull requests, and no CI on each push.
 - `mise run verify` is the gate. The `pre-push` hook runs it. Install the hook
   with `mise run git-hooks:install`.
+- The rules for a spec, for a plan, and for each step are in `.koba/spec.md`, `.koba/plan.md`, and
+  `.koba/steps/`. A part of a repository can have the same files, for example
+  `apps/web/.koba/steps/07.md`. The later text wins, and the file of a part applies only to it.
 - Write a short spec in `docs/specs/` first, then a test that fails, then the
   code. Keep the evidence in `evidence/`.
 - Add a line under `## [Unreleased]` in `CHANGELOG.md` for each change. Release

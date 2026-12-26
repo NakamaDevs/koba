@@ -48,6 +48,9 @@ defmodule Koba.Instructions do
   @doc "The children with these names. A name comes from a ticket, so it can be wrong."
   def parts(children, names), do: Enum.filter(children, &(&1.name in names))
 
+  @doc "The path of the file for a step, in the repository or in a part."
+  def path(number), do: ".koba/steps/#{number |> to_string() |> String.pad_leading(2, "0")}.md"
+
   # `git grep` leaves out links, binary files, and empty files. Status 1 means no files.
   defp paths(folder, ref) do
     patterns = [":(glob)**/.koba/*.md", ":(glob)**/.koba/steps/*.md"]

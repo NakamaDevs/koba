@@ -18,6 +18,7 @@ defmodule Koba.WorkTest do
         title: "Search: all links, now!",
         url: "https://example.test/7",
         work: [],
+        parts: [],
         step: %{number: 3}
       },
       changes
@@ -195,6 +196,190 @@ defmodule Koba.WorkTest do
     assert Steps.get("example/other", 5).from == :all
     :ok = Steps.reset("example/repo", 7)
     assert Steps.get("example/repo", 7).from == :koba
+  end
+
+  defp prompt(root, ticket) do
+    {:ok, run} = Work.start(ticket, %{"place" => "headless"})
+    run = wait_for(run.id, &(&1.state == "waits"))
+    {run, read(root, "claude.prompt")}
+  end
+
+  # Each text comes after the one before it.
+  defp in_order?(prompt, texts) do
+    Enum.reduce_while(texts, prompt, fn text, rest ->
+      case String.split(rest, text, parts: 2) do
+        [_, rest] -> {:cont, rest}
+        _ -> {:halt, nil}
+      end
+    end) != nil
+  end
+
+  test "K19-AC1 without files the prompt has the texts of Koba and nothing about files", %{
+    root: root
+  } do
+    {_run, prompt} = prompt(root, ticket(%{parts: ["apps/web"]}))
+
+    for step <- Steps.list(),
+        do: assert(prompt =~ "\n#{step.number}. #{step.name}: #{step.instructions}\n")
+
+    refute prompt =~ ".koba/steps"
+    refute prompt =~ "later text wins"
+  end
+
+  test "K19-AC2 K19-AC3 K19-AC6 the parent and the child of the ticket", %{root: root} do
+    instructions!(root, %{
+      ".koba/steps/07.md" => "Test first\n\n- Use synthetic data",
+      "apps/web/.koba/steps/07.md" => "Test the page",
+      "apps/api/.koba/steps/07.md" => "Test the protocol"
+    })
+
+    {run, prompt} = prompt(root, ticket(%{parts: ["apps/web"]}))
+    assert run.parts == ["apps/web"]
+
+    texts = [
+      "7. Tests and code:",
+      "text of Koba",
+      Steps.default(7),
+      ".koba/steps/07.md",
+      "Test first",
+      "Use synthetic data",
+      "apps/web/.koba/steps/07.md",
+      "Test the page",
+      "8. Committed on a branch: #{Steps.default(8)}"
+    ]
+
+    assert in_order?(prompt, texts)
+    assert prompt =~ "the later text wins"
+    refute prompt =~ "Test the protocol"
+    refute prompt =~ "apps/api"
+
+    assert :ok = Work.say(run, "7", "Blue")
+    wait_for(run.id, &(&1.cost == 0.5))
+    message = read(root, "claude.prompt")
+
+    assert in_order?(message, [
+             "Go to step 7, Tests and code",
+             Steps.default(7),
+             "Test first",
+             "Test the page",
+             "the later text wins",
+             "Blue"
+           ])
+
+    refute message =~ "Test the protocol"
+  end
+
+  test "K19-AC4 a ticket without parts gets the list of the parts", %{root: root} do
+    instructions!(root, %{
+      ".koba/steps/07.md" => "Test first",
+      "apps/web/.koba/steps/07.md" => "Test the page",
+      "apps/api/.koba/steps/09.md" => "Run the checks of the protocol"
+    })
+
+    {run, prompt} = prompt(root, ticket())
+    assert run.parts == []
+    assert prompt =~ "Test first"
+    assert prompt =~ "`apps/api`, `apps/web`"
+    assert prompt =~ "Before you change a part, read"
+    refute prompt =~ "Test the page"
+
+    assert :ok = Work.say(run, "7", nil)
+    wait_for(run.id, &(&1.cost == 0.5))
+    message = read(root, "claude.prompt")
+    assert message =~ "Test first"
+    assert message =~ "`apps/web/.koba/steps/07.md`"
+    refute message =~ "apps/api"
+  end
+
+  test "K19-AC5 a part that does not exist is not in the prompt", %{root: root} do
+    instructions!(root, %{"apps/web/.koba/steps/07.md" => "Test the page"})
+    {run, prompt} = prompt(root, ticket(%{parts: ["../other", "no/such"]}))
+    assert run.parts == []
+    refute prompt =~ "../other"
+    refute prompt =~ "no/such"
+    assert prompt =~ "`apps/web`"
+  end
+
+  test "K19-AC7 a text of the database comes before the file, and stays", %{root: root} do
+    :ok = Steps.save("example/repo", 7, "Test in the evening", false)
+    instructions!(root, %{".koba/steps/07.md" => "Test first"})
+    {_run, prompt} = prompt(root, ticket())
+    assert in_order?(prompt, ["Test in the evening", ".koba/steps/07.md", "Test first"])
+
+    assert %{instructions: "Test in the evening", from: :repository} =
+             Steps.get("example/repo", 7)
+  end
+
+  test "K19-AC8 a file skips a step, and a later file makes it active for its part", %{root: root} do
+    :ok = Steps.save("example/repo", 5, "No plan", true)
+
+    instructions!(root, %{
+      ".koba/steps/05.md" => "Plan in three lines",
+      ".koba/steps/17.md" => "Skip this step.",
+      ".koba/steps/18.md" => "Skip this step.\n",
+      "apps/web/.koba/steps/18.md" => "Ask the store",
+      "apps/web/.koba/steps/09.md" => "Skip this step."
+    })
+
+    {run, prompt} = prompt(root, ticket())
+    assert prompt =~ "17. Deploy: skip this step.\n"
+    assert prompt =~ "18. Store approval: skip this step.\n"
+    assert prompt =~ "Plan in three lines"
+    refute prompt =~ "5. Plan: skip"
+    assert prompt =~ "9. Local checks: #{Steps.default(9)}"
+
+    # The order of the owner wins.
+    assert :ok = Work.say(run, "18", nil)
+    wait_for(run.id, &(&1.cost == 0.5))
+    message = read(root, "claude.prompt")
+    assert message =~ Steps.default(18)
+    refute message =~ "Skip this step"
+
+    {_run, prompt} = prompt(root, ticket(%{number: 8, parts: ["apps/web"]}))
+    assert prompt =~ "17. Deploy: skip this step.\n"
+    refute prompt =~ "18. Store approval: skip"
+
+    assert in_order?(prompt, [
+             "18. Store approval:",
+             ".koba/steps/18.md",
+             "Skip this step.",
+             "Ask the store"
+           ])
+
+    refute prompt =~ "9. Local checks: skip"
+    assert in_order?(prompt, [Steps.default(9), "apps/web/.koba/steps/09.md", "Skip this step."])
+  end
+
+  test "K19-AC9 a long file starts no agent and sends no message", %{root: root} do
+    {:ok, run} = Work.start(ticket(), %{"place" => "headless"})
+    run = wait_for(run.id, &(&1.state == "waits"))
+
+    instructions!(root, %{".koba/steps/07.md" => String.duplicate("a", 4_001)})
+    assert {:error, message} = Work.start(ticket(%{number: 8}), %{"place" => "headless"})
+    assert message =~ ".koba/steps/07.md"
+    assert message =~ "4,000 bytes"
+    assert Work.runs("example/repo", 8) == []
+
+    assert {:error, ^message} = Work.say(run, "7", "Blue")
+    # A message without a step needs no file.
+    assert :ok = Work.say(run, nil, "Blue")
+    wait_for(run.id, &(&1.cost == 0.5))
+  end
+
+  test "K19 without a default branch the agent reads the files itself", %{root: root} do
+    clone = Path.join(root, "workspace/repo")
+    # The worktree exists, because Koba cannot make one without the default branch.
+    Koba.GitFixture.git!(clone, ~w(worktree add -q -b fix/7-old .worktrees/old))
+    Koba.GitFixture.git!(clone, ~w(update-ref -d refs/remotes/origin/main))
+    work = [%{"folder" => ".worktrees/old", "branch" => "fix/7-old"}]
+
+    {run, prompt} = prompt(root, ticket(%{work: work}))
+    assert prompt =~ "Koba could not read the files"
+    assert prompt =~ "`.koba/steps/07.md`"
+
+    assert :ok = Work.say(run, "7", nil)
+    wait_for(run.id, &(&1.cost == 0.5))
+    assert read(root, "claude.prompt") =~ "Koba could not read the files"
   end
 
   test "K17-AC8 an error of the program ends the run", %{root: root} do

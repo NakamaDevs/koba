@@ -1,0 +1,4 @@
+- Start with the spec, then a test that fails, then the code.
+- Name the modules and functions that change, and the test for each step.
+- Use a SaladUI component before a new one. Plan a look at the page in a real browser.
+- End with the evidence in `evidence/`, a line in `CHANGELOG.md`, and `mise run verify`.

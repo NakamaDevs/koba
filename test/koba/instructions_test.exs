@@ -84,6 +84,19 @@ defmodule Koba.InstructionsTest do
     assert {:ok, %{parent: nil, children: [], note: "The clone has no" <> _}} = read()
   end
 
+  test "K19-AC11 Koba can use its own files, and AGENTS.md names them", %{root: root} do
+    paths = Path.wildcard(".koba/**/*.md", match_dot: true)
+    instructions!(root, Map.new(paths, &{&1, File.read!(&1)}))
+    assert {:ok, %{parent: parent, children: []}} = read()
+
+    used = [parent.spec, parent.plan | Map.values(parent.steps)]
+    assert used |> Enum.map(& &1.path) |> Enum.sort() == Enum.sort(paths)
+
+    agents = File.read!("AGENTS.md")
+    for name <- [".koba/spec.md", ".koba/plan.md", ".koba/steps/"], do: assert(agents =~ name)
+    assert agents =~ "apps/web/.koba/steps/07.md"
+  end
+
   test "K19-AC5 only the named parts that exist" do
     children = [%{name: "apps/api"}, %{name: "apps/web"}]
 

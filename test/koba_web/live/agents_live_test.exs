@@ -119,6 +119,62 @@ defmodule KobaWeb.AgentsLiveTest do
     assert has_element?(view, "#step-example-repo-7", "text of Koba")
   end
 
+  test "K19-AC10 each step shows its base text and its files", %{conn: conn, root: root} do
+    :ok = Work.Steps.save("example/repo", 7, "Test in the evening", false)
+
+    instructions!(root, %{
+      ".koba/steps/07.md" => "Test first",
+      ".koba/steps/18.md" => "Skip this step.",
+      "apps/web/.koba/steps/07.md" => "Test the <b>page</b>"
+    })
+
+    {:ok, view, _} = live(conn, ~p"/steps?repo=example/repo")
+    step = "#step-example-repo-7"
+    assert has_element?(view, "#{step} [data-base]", "Test in the evening")
+    assert has_element?(view, step, "yours, for this repository, only in Koba")
+    assert has_element?(view, "#{step} [data-file='.koba/steps/07.md']", "Test first")
+
+    child = "#{step} [data-file='apps/web/.koba/steps/07.md']"
+    assert has_element?(view, child, "apps/web/.koba/steps/07.md")
+    assert has_element?(view, child, "Test the <b>page</b>")
+    assert has_element?(view, "#step-example-repo-18 [data-skipped]")
+    refute has_element?(view, "#{step} [data-skipped]")
+    refute has_element?(view, "#step-example-repo-8 [data-file]")
+
+    # The form changes only the text in Koba.
+    view |> form("#{step} form", text: "Test at noon") |> render_submit()
+    assert has_element?(view, "#{step} [data-base]", "Test at noon")
+    assert has_element?(view, "#{step} [data-file='.koba/steps/07.md']", "Test first")
+    view |> element("#{step} button", "Remove my text") |> render_click()
+    assert has_element?(view, "#{step} [data-file='.koba/steps/07.md']", "Test first")
+
+    {:ok, view, _} = live(conn, ~p"/steps")
+    refute has_element?(view, "[data-file]")
+  end
+
+  test "K19-AC9 the page shows the error of a file, and the texts of Koba", %{
+    conn: conn,
+    root: root
+  } do
+    instructions!(root, %{".koba/steps/07.md" => String.duplicate("a", 4_001)})
+    {:ok, view, _} = live(conn, ~p"/steps?repo=example/repo")
+    assert has_element?(view, "#steps-error", ".koba/steps/07.md is too long")
+    assert has_element?(view, "#step-example-repo-7 [data-base]", Work.Steps.default(7))
+
+    {:ok, view, _} = live(conn, ~p"/tickets/example/repo/1")
+    view |> element("button", "Start") |> render_click()
+    view |> form("#start-work-form", start: %{place: "headless"}) |> render_submit()
+    assert has_element?(view, "#start-work", ".koba/steps/07.md is too long")
+    assert Work.runs("example/repo", 1) == []
+  end
+
+  test "K19 the page says why it has no files", %{conn: conn, root: root} do
+    clone = Path.join(root, "workspace/repo")
+    Koba.GitFixture.git!(clone, ~w(update-ref -d refs/remotes/origin/main))
+    {:ok, view, _} = live(conn, ~p"/steps?repo=example/repo")
+    assert has_element?(view, "#steps-note", "no default branch")
+  end
+
   test "K17-AC7 a device without a person starts nothing", %{conn: conn} do
     device = fn conn, headers ->
       conn = %{conn | host: "mac.example.ts.net"}

@@ -5,7 +5,7 @@ defmodule Koba.Work do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Koba.{Config, Repo, Workspace}
+  alias Koba.{Config, Instructions, Repo, Workspace}
   alias Koba.Work.{Rex, Run, Server, Setting, Steps}
 
   @topic "work"
@@ -87,8 +87,10 @@ defmodule Koba.Work do
     now = now()
 
     with true <- place in ~w(headless rex) || {:error, "Koba does not know this place"},
-         {:ok, clone} <- clone(ticket.repository, server, setting) do
+         {:ok, clone} <- clone(ticket.repository, server, setting),
+         {:ok, instructions} <- Instructions.read(ticket.repository) do
       {folder, branch} = worktree(ticket, kind)
+      parts = Instructions.parts(instructions.children, ticket.parts)
 
       %Run{
         id: Ecto.UUID.generate(),
@@ -100,7 +102,9 @@ defmodule Koba.Work do
         clone: clone,
         folder: folder,
         branch: branch,
-        prompt: prompt(ticket, step(options["step"]), blank(options["text"])),
+        prompt:
+          prompt(ticket, step(options["step"]), blank(options["text"]), instructions, parts),
+        parts: Enum.map(parts, & &1.name),
         may_push: options["may_push"] == "true",
         started_at: now,
         changed_at: now
@@ -121,14 +125,17 @@ defmodule Koba.Work do
 
   @doc "Sends a message, a step, or both to the agent. An agent that ended continues its conversation."
   def say(run, step, text) do
-    case message(run.repository, step(step), blank(text)) do
-      nil ->
+    case message(run, step(step), blank(text)) do
+      {:ok, nil} ->
         if talked?(run),
           do: {:error, "Write a message, or select a step"},
           else: Server.say(run, "")
 
-      message ->
+      {:ok, message} ->
         Server.say(run, message)
+
+      error ->
+        error
     end
   end
 
@@ -198,9 +205,8 @@ defmodule Koba.Work do
   @doc "The name of the session."
   def label(run), do: Path.basename(run.folder)
 
-  @doc false
-  def prompt(ticket, step, text) do
-    steps = Steps.list(ticket.repository)
+  defp prompt(ticket, step, text, instructions, parts) do
+    steps = Steps.list(ticket.repository, List.wrap(instructions.parent) ++ parts)
     step = step || (ticket.step && ticket.step.number) || 1
 
     """
@@ -214,7 +220,7 @@ defmodule Koba.Work do
     through the steps, and leave out a step that this repository does not have.
 
     #{Enum.map_join(steps, "\n", &line/1)}
-
+    #{about_files(steps, instructions, parts)}
     Rules:
     - Do not merge, release, deploy, or send a message to other people without a yes of the
       owner for that action. #{push_rule()}
@@ -227,15 +233,91 @@ defmodule Koba.Work do
 
   defp push_rule, do: "Push only when the owner permitted it. A refused command is an answer."
 
-  defp line(%{skipped: true} = step), do: "#{step.number}. #{step.name}: skip this step."
-  defp line(step), do: "#{step.number}. #{step.name}: #{step.instructions}"
+  defp line(%{skip?: true} = step), do: "#{step.number}. #{step.name}: skip this step."
+  defp line(%{files: []} = step), do: "#{step.number}. #{step.name}: #{step.instructions}"
 
-  defp message(_repository, nil, text), do: text
-
-  defp message(repository, number, text) do
-    step = Steps.get(repository, number)
-    "Go to step #{step.number}, #{step.name}. #{step.instructions}\n\n#{text}" |> String.trim()
+  defp line(step) do
+    base = if step.skipped, do: "Skip this step.", else: step.instructions
+    "#{step.number}. #{step.name}:\n#{texts(step, base, step.files)}"
   end
+
+  defp texts(step, base, files) do
+    own = "   - #{Steps.source(step.from)}: #{base}"
+
+    files =
+      for file <- files do
+        part = if file.part != "", do: ", only for the part `#{file.part}`"
+        "   - `#{file.path}`#{part}: #{String.replace(file.text, "\n", "\n     ")}"
+      end
+
+    Enum.join([own | files], "\n")
+  end
+
+  @order "Each text of a step adds to the text before it, and the later text wins in a conflict. " <>
+           "A text for a part applies only to the changes in this part."
+
+  @unread "Koba could not read the files with instructions of this repository. Read them in your " <>
+            "worktree when they exist, at the root and in each part that you change, for example"
+
+  # What the agent must know about the files in `.koba`. Without files, it is an empty line.
+  defp about_files(steps, instructions, parts) do
+    order = if Enum.any?(steps, &(&1.files != [])), do: @order
+
+    more =
+      cond do
+        instructions.note ->
+          "#{@unread} `.koba/steps/07.md` for step 7. They come after the texts above, and win in a conflict."
+
+        parts == [] and instructions.children != [] ->
+          "These parts of the repository have their own instructions: " <>
+            Enum.map_join(instructions.children, ", ", &"`#{&1.name}`") <>
+            ". Before you change a part, read the files in its `.koba` folder, for example " <>
+            "`#{hd(instructions.children).name}/.koba/steps/07.md` for step 7. " <>
+            "They come after the texts above, win in a conflict, and apply only to their part."
+
+        true ->
+          nil
+      end
+
+    case Enum.reject([order, more], &is_nil/1) do
+      [] -> ""
+      texts -> "\n#{Enum.join(texts, "\n\n")}\n"
+    end
+  end
+
+  defp message(_run, nil, text), do: {:ok, text}
+
+  defp message(run, number, text) do
+    with {:ok, instructions} <- Instructions.read(run.repository) do
+      parts = Instructions.parts(instructions.children, run.parts)
+      step = Steps.get(run.repository, number, List.wrap(instructions.parent) ++ parts)
+      # The owner asks for this step, so a file cannot skip all of it.
+      files = if step.skip?, do: Enum.reject(step.files, & &1.skipped), else: step.files
+
+      own =
+        if files == [],
+          do: "Go to step #{number}, #{step.name}. #{step.instructions}",
+          else:
+            "Go to step #{number}, #{step.name}.\n#{texts(step, step.instructions, files)}\n#{@order}"
+
+      {:ok,
+       [own, more(number, instructions, parts), text]
+       |> Enum.reject(&is_nil/1)
+       |> Enum.join("\n\n")}
+    end
+  end
+
+  defp more(number, %{note: note}, _parts) when note != nil,
+    do: "#{@unread} `#{Instructions.path(number)}`."
+
+  defp more(number, %{children: children}, []) do
+    case for %{steps: %{^number => file}} <- children, do: "`#{file.path}`" do
+      [] -> nil
+      paths -> "Before you change one of these parts, read its file: #{Enum.join(paths, ", ")}."
+    end
+  end
+
+  defp more(_number, _instructions, _parts), do: nil
 
   # The worktree and the branch that exist, or new names.
   defp worktree(ticket, kind) do

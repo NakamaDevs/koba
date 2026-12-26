@@ -19,6 +19,8 @@ defmodule Koba.Work.Run do
     # The first message, to start again when the program ended before it read it.
     field :prompt, :string, default: ""
     field :may_push, :boolean, default: false
+    # The parts of the repository that the ticket names, for the files in `.koba`.
+    field :parts, {:array, :string}, default: []
     field :state, :string, default: "starting"
     field :step, :integer
     field :step_text, :string

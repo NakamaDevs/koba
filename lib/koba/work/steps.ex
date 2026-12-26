@@ -10,6 +10,9 @@ defmodule Koba.Work.Steps do
   alias Koba.Tickets.Progress
   alias Koba.Work.Step
 
+  # A file with only this line skips the step.
+  @skip "Skip this step."
+
   @defaults %{
     1 => "Read the ticket and its comments. Look for a ticket that already covers it.",
     2 =>
@@ -48,8 +51,12 @@ defmodule Koba.Work.Steps do
   @doc """
   Each step with its instructions. `from` says who wrote them: Koba, the owner for all
   repositories, or the owner for this one.
+
+  `parts` are the parent and the children from `Koba.Instructions`, in this order. Their texts
+  are in `files`, and they come after the instructions. `skip?` is true when no part has work in
+  this step.
   """
-  def list(repository \\ "") do
+  def list(repository \\ "", parts \\ []) do
     name = String.downcase(repository)
     saved = Repo.all(from(s in Step, where: s.repository in ^Enum.uniq(["", name])))
     saved = Map.new(saved, &{{&1.repository, &1.number}, &1})
@@ -65,17 +72,34 @@ defmodule Koba.Work.Steps do
           true -> {%{instructions: default(number), skipped: false}, :koba}
         end
 
+      files = files(parts, number)
+
       %{
         number: number,
         name: title,
         instructions: step.instructions,
         skipped: step.skipped,
-        from: from
+        from: from,
+        files: files,
+        skip?: skip?(step.skipped, files)
       }
     end
   end
 
-  def get(repository, number), do: repository |> list() |> Enum.find(&(&1.number == number))
+  def get(repository, number, parts \\ []),
+    do: repository |> list(parts) |> Enum.find(&(&1.number == number))
+
+  defp files(parts, number) do
+    for %{name: name, steps: %{^number => file}} <- parts,
+        do: %{part: name, path: file.path, text: file.text, skipped: file.text == @skip}
+  end
+
+  # The parent decides for the repository, and a child only for its part.
+  defp skip?(skipped, files) do
+    {parent, children} = Enum.split_with(files, &(&1.part == ""))
+    skipped = Enum.reduce(parent, skipped, fn file, _ -> file.skipped end)
+    skipped and Enum.all?(children, & &1.skipped)
+  end
 
   def save(repository, number, instructions, skipped?) when number in 1..20 do
     case String.trim(instructions) do
@@ -100,6 +124,11 @@ defmodule Koba.Work.Steps do
         :ok
     end
   end
+
+  @doc "The words for `from`."
+  def source(:koba), do: "text of Koba"
+  def source(:all), do: "text of the owner, for all repositories"
+  def source(:repository), do: "text of the owner, for this repository"
 
   @doc "Removes the text of the owner, so that the more general one applies."
   def reset(repository, number) do

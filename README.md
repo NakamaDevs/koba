@@ -102,6 +102,10 @@ always starts by hand. It sends a report through Oshaberi after you confirm it, 
 Koba then asks 1Password at each start, and no file has the token) and [the threads](docs/specs/k15-step-by-hand.md) in
 `koba.json`.
 
+A repository can add to the instructions of an agent with files such as `.koba/steps/07.md`, and a
+part of it with `apps/web/.koba/steps/07.md`. A ticket names its parts in a line
+`Parts: apps/web`. See [the rules](docs/specs/k19-instruction-files.md).
+
 For Linear, set `LINEAR_API_KEY` in `mise.local.toml`. A key with read access is
 sufficient. `LINEAR_API_KEY_EXAMPLE` is for the workspace `example` only.
 

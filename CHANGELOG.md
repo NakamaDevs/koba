@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- A repository keeps the instructions of the steps in `.koba/steps/`, and a part of a monorepo can
+  add its own. An agent gets them after the text of Koba, and the later text wins. The line
+  `Parts: apps/web` in a ticket names the parts.
+- The Steps page shows each text with its source, and the files of the selected repository.
+
 ## [0.15.0] - 2026-12-26
 
 ## [0.14.2] - 2026-12-26
