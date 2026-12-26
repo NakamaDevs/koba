@@ -1,6 +1,6 @@
 # K26: Agent sessions from local Entire checkpoints
 
-Issue: #37. Release: not yet. State: built. The owner must still prove K26-AC27.
+Issue: #37. Release: `v0.21.0`. State: built. The owner must still prove K26-AC27.
 The issue has the number K22 in its text. That number belongs to
 [another spec](k22-repository-setup.md), so each criterion has the number K26 here.
 

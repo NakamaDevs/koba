@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-26
+
 ### Added
 
 - The page "Sessions" shows the agent sessions in local Entire checkpoints, by day, with the title, the agent,
