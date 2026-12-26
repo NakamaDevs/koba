@@ -55,6 +55,9 @@ defmodule Koba.Work.Next do
         stuck?(last) and stuck_before?(last, counted) ->
           {:ask, :failure, last.step, "Step #{last.step} did not end two times. #{last.message}"}
 
+        match?(%{"refused" => true}, last.proof) ->
+          {:ask, :refused, last.step, "A rule stops step #{last.step}. #{last.message}"}
+
         last.kind == "fix" ->
           after_fix(last)
 

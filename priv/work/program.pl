@@ -11,7 +11,8 @@
 #   KOBA_REPORT   the file for a longer text, only for the owner
 #
 # Status 0: done. 10: waits for another person or a check. 12: the branch needs the newest base.
-# 20: Claude must do this step. Each other status is a failure.
+# 13: a rule forbids it, and no correction helps, so Koba asks the owner at once. 20: Claude must do this
+# step. Each other status is a failure.
 #
 # Steps 12, 16, and 17 act outside the worktree, so gate.pl first checks the evidence for them.
 # result.json then also has its `proof`.
@@ -24,7 +25,7 @@ use File::Basename;
 use File::Path qw(remove_tree);
 use Text::Wrap ();
 
-use constant { WAITS => 10, CLAUDE => 20, OUTPUT => 6000, REPORT => 20_000 };
+use constant { WAITS => 10, REFUSED => 13, CLAUDE => 20, OUTPUT => 6000, REPORT => 20_000 };
 
 $| = 1;
 my $self = abs_path($0);
@@ -116,8 +117,9 @@ sub start {
     my @command = ('sh', '-c', $text);
     if ($text =~ /\Akoba:(\S+)(?:\s+(without-approval))?\z/) {
         my ($name, $alone) = ($1, $2);
-        return (1, "Koba does not know $text\n") if $alone && $name ne 'pull-request';
-        return (1, "Koba starts $text only after the check of the evidence\n")
+        # The word is from the default branch, so no change in the worktree corrects it.
+        return (REFUSED, "Koba does not know $text\n") if $alone && $name ne 'pull-request';
+        return (REFUSED, "Koba starts $text only after the check of the evidence\n")
             unless $programs{$name} || $acts && $actions{$name};
         ($acts, @command) = $actions{$name} ? (1, action($name, $alone)) : (0, $^X, $self, $name);
         # The action is not possible yet, and nothing started.
@@ -185,7 +187,8 @@ sub made {
     my ($last) = $output =~ /([^\n]*\S[^\n]*)\s*\z/;
     return {
         result  => $status ? 'failed' : 'done',
-        summary => $status
+        summary => $status == REFUSED && $last ? line($last, 400)
+            : $status
             ? line("$done[-1]{program} ended with status $status. " . ($last // ''), 400)
             : line("$names ended with status 0.", 400),
         evidence => $status ? [] : [map { { command => line($_->{program}, 300) } } @done],

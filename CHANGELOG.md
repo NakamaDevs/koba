@@ -12,6 +12,8 @@
   recommendations.
 - Koba merges a pull request without an approval only when `.nakama/delivery.json` says `solo` or `agent`,
   or when `.koba/steps/12.md` says `Program: koba:pull-request without-approval`.
+- A program that ends with status 13 says that a rule forbids its action. Koba then asks at once, and
+  starts no correction. After an error of a push, Koba looks if the server has the commit.
 - The first line of a step file can name a program, for example `Program: mise run verify`. The next
   line can give it more than 60 minutes, for example `Limit: 120 minutes`.
 - No step hangs for ever. Koba ends a silent session after 15 minutes, a command or a program after 60

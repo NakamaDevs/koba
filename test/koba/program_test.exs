@@ -56,7 +56,7 @@ defmodule Koba.ProgramTest do
 
     test "K23-AC15 cannot start an action of Koba without the check", context do
       result = run(context, "koba:push-main")
-      assert result["status"] == 1
+      assert result["status"] == 13
       assert result["output"] =~ "only after the check of the evidence"
     end
 
@@ -130,8 +130,16 @@ defmodule Koba.ProgramTest do
       # The false GitHub gives no pull request, so the action did start.
       assert result["output"] =~ "GitHub shows no pull request"
       word = "koba:push-main without-approval"
-      assert %{"status" => 1} = result = act(context, 12, word, word)
+      # No session can correct the word of the default branch.
+      assert %{"status" => 13} = result = act(context, 12, word, word)
       assert result["output"] =~ "Koba does not know"
+    end
+
+    test "K23-AC45 a rule of the repository has its own status and only its reason", context do
+      text = "echo 'The rule needs an approval'; exit 13"
+      assert %{"status" => 13} = result = act(context, 12, text, text)
+      assert summary(result) == "The rule needs an approval"
+      assert %{"status" => 13} = run(context, text)
     end
 
     test "a release needs a version in the changelog that the server does not have", context do

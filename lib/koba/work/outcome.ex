@@ -164,6 +164,10 @@ defmodule Koba.Work.Outcome do
       status == 12 and step in [12, 16] ->
         done(Map.put(changes, :state, "base"))
 
+      # A rule forbids it, so a correction does not help.
+      status == 13 ->
+        done(%{changes | proof: Map.put(proof, "refused", true)} |> Map.put(:state, "failed"))
+
       status == 20 ->
         done(Map.put(changes, :state, "handed_over"))
 

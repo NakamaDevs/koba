@@ -7,7 +7,8 @@
 #   sh action.sh release DEFAULT_BRANCH VERSION NOTES_FILE
 #
 # Status 0: done. 10: waits for another person or a check. 11: a person asks for changes.
-# 12: the branch needs the newest base. The last line of the output is JSON for the handoff.
+# 12: the branch needs the newest base. 13: a rule forbids it, so no correction helps. The last line of
+# the output is JSON for the handoff, or the reason.
 set -eu
 commit=${KOBA_COMMIT:?Only gate.pl starts this}
 action=$1 main=$2
@@ -16,6 +17,32 @@ shift 2
 say() { echo "$1" >&2; }
 fetch() { git fetch -q origin "+refs/heads/$main:refs/remotes/origin/$main"; }
 on_main() { git merge-base --is-ancestor "$commit" "refs/remotes/origin/$main"; }
+
+# A `pre-push` hook can work longer than a silent SSH connection lives. Without a command of the owner,
+# Git uses `ssh`, and only then this adds a sign of life each 30 seconds.
+if [ -z "${GIT_SSH_COMMAND:-}${GIT_SSH:-}" ] && ! git config --get core.sshCommand > /dev/null; then
+  export GIT_SSH_COMMAND='ssh -o ServerAliveInterval=30'
+fi
+log=$(mktemp -d)
+trap 'rm -rf "$log"' EXIT
+
+# Pushes the commit to this name on the server. The connection can end with an error after the server
+# took the commit, so the server decides. Status 13: a rule of the server forbids the push.
+push() {
+  { git push -q origin "$commit:$1" 2>&1 || : > "$log/failed"; } | tee "$log/push" >&2
+  [ -e "$log/failed" ] || return 0
+  rm -f "$log/failed"
+  if git ls-remote origin "$1" | grep -qxF "$commit	$1"; then
+    say "The push ended with an error, but the server has the commit"
+    return 0
+  fi
+  # The words in the brackets are from the server, so Git does not translate them.
+  if grep -qE '^ ! \[.*\((.*hook declined|push declined due to repository rule violations)\)' "$log/push"; then
+    say "A rule of the server does not permit this push to ${1#refs/*/}"
+    return 13
+  fi
+  return 1
+}
 
 # The route of the repository, from the server: "alone" for `solo` and `agent`, "none" without the
 # file, and "approval" for each other value and for a broken file.
@@ -52,14 +79,16 @@ push_main() {
   # A repository that names this program permits the push, but its route is stronger.
   [ "$(route)" != approval ] || {
     say "Koba does not push to $main: .nakama/delivery.json asks for a pull request with an approval"
-    exit 1; }
+    exit 13; }
   git merge-base --is-ancestor "refs/remotes/origin/$main" "$commit" || {
     say "The server has newer commits on $main"; exit 12; }
-  git push -q origin "$commit:refs/heads/$main" >&2 || {
-    # Another push can be first, and then the branch needs a new base.
+  push "refs/heads/$main" || {
+    status=$?
+    # Another push can be first, and then the branch needs a new base. It can also have this commit.
     fetch
-    git merge-base --is-ancestor "refs/remotes/origin/$main" "$commit" || exit 12
-    exit 1
+    on_main || {
+      git merge-base --is-ancestor "refs/remotes/origin/$main" "$commit" || exit 12
+      exit "$status"; }
   }
   fetch
   on_main || { say "The server does not show the commit on $main"; exit 1; }
@@ -78,7 +107,7 @@ pull-request)
   number=$(gh pr list --head "$branch" --base "$main" --state all --json number,state,headRefOid \
     --jq "map(select(.state == \"OPEN\" or (.state == \"MERGED\" and .headRefOid == \"$commit\"))) | .[0].number // \"\"")
   if [ -z "$number" ] || [ "$(field state)" != MERGED ]; then
-    git push -q origin "$commit:refs/heads/$branch" >&2
+    push "refs/heads/$branch"
     if [ -z "$number" ]; then
       gh pr create --head "$branch" --base "$main" --title "$title" --body-file "$body" >&2
       number=$(gh pr list --head "$branch" --base "$main" --state open --json number --jq '.[0].number // ""')
@@ -123,7 +152,7 @@ release)
     esac
   fi
   push_main
-  [ -n "$known" ] || git push -q origin "$commit:refs/tags/$tag" >&2
+  [ -n "$known" ] || push "refs/tags/$tag"
   if gh release view "$tag" > /dev/null 2>&1; then
     say "The release $tag already exists"
   else

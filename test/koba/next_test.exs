@@ -74,6 +74,13 @@ defmodule Koba.NextTest do
     end
   end
 
+  test "K23-AC45 a rule stops the step, so Koba asks at once" do
+    [last] = attempts([{12, "failed", "program"}])
+    last = %{last | proof: %{"refused" => true}, message: "The route needs an approval."}
+    assert {:ask, :refused, 12, text} = Next.after_last([last])
+    assert text == "A rule stops step 12. The route needs an approval."
+  end
+
   test "a Claude step that failed starts one more time" do
     assert next([{7, "failed"}]) == {:start, 7}
     assert {:ask, :failure, 7, _} = next([{7, "failed"}, {7, "failed"}])

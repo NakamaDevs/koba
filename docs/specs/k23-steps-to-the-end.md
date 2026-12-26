@@ -264,7 +264,7 @@ The owner saw these two defects in a real run.
     it has a value that is not `APPROVED`. A new commit needs a new approval.
 81. **A repository without the file can permit the merge** with this first line in `.koba/steps/12.md`:
     `Program: koba:pull-request without-approval`. The file `.nakama/delivery.json` is stronger than this word.
-82. **`koba:push-main` and the push of `koba:release` stop with status 1** when the file asks for an
+82. **`koba:push-main` and the push of `koba:release` stop with status 13** when the file asks for an
     approval, or when it is broken. Without the file they work, because the repository names them itself.
 
 83. **A watch looks at each open attempt, on Rex and headless.** It counts the seconds without a new
@@ -295,6 +295,17 @@ The owner saw these two defects in a real run.
 92. **A background command keeps the turn open.** The hook `Stop` names the commands and timers that still work, and
     Claude Code starts the next turn when they end. Until then no handoff is missing. The limit is the one of a
     tool. Headless, Claude Code itself waits for them, now also for 60 minutes and not for 10.
+93. **A long push keeps its connection.** A `pre-push` hook can work longer than a silent SSH connection
+    lives, so Koba pushes with `ssh -o ServerAliveInterval=30`. When the owner configured an SSH command
+    (`GIT_SSH_COMMAND`, `GIT_SSH`, or `core.sshCommand`), Koba does not change it.
+94. **After an error of a push, the server decides.** This is true for a push to the main branch, to the
+    branch of a pull request, and for a tag. When the server has exactly this commit, the push is done.
+95. **Status 13 means that a rule forbids the action.** No session of Claude can help, so Koba starts no
+    correction and asks at once, with the last line of the program as the reason. "Go on" starts the step
+    again, after the owner changed the rule or the program. No answer goes around the rule. A program of a
+    repository can also end with 13. Koba uses it for a route that asks for an approval, for a server that
+    refuses a push by a rule or a hook, and for a `koba:` name that is wrong. This corrects decision 82,
+    which had status 1 before.
 
 What waits, what ends it, and the longest time:
 
@@ -540,4 +551,13 @@ Scenario: K23-AC42 Background command
 Scenario: K23-AC43 Another person
   Given a program that waits for a person for more than 24 hours
   Then the page says it, the owner gets one notification without a text of the ticket, and nothing fails
+
+Scenario: K23-AC44 Long push
+  Given a push that ends with an error after the server took the commit
+  Then the push is done, for a branch and for a tag
+  And the connection has a sign of life, but an SSH command of the owner stays as it is
+
+Scenario: K23-AC45 A rule
+  Given a program that a rule stops, for example a push to main in a repository that asks for an approval
+  Then Koba asks at once with the reason, and no session of Claude starts
 ```

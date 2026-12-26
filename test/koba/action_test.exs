@@ -125,9 +125,60 @@ defmodule Koba.ActionTest do
     File.write!(hook, "#!/bin/sh\necho 'protected branch'; exit 1\n")
     File.chmod!(hook, 0o755)
     before = main(context)
-    assert {1, output} = action(context, ~w(push-main main))
+    assert {13, output} = action(context, ~w(push-main main))
     assert output =~ "protected branch"
+    assert output |> String.trim() |> String.split("\n") |> List.last() =~ "A rule of the server"
     assert main(context) == before
+  end
+
+  # A program with the name `ssh` that works without a network. The file `lost` ends the connection
+  # with an error after the server took the push, as after a long `pre-push` hook.
+  defp ssh!(context, folder) do
+    File.mkdir_p!(folder)
+    path = Path.join(folder, "ssh")
+
+    File.write!(path, """
+    #!/bin/sh
+    printf '%s\\n' "$0 $*" >> "#{context.root}/ssh.log"
+    for last; do :; done
+    sh -c "$last"
+    status=$?
+    case "$last" in *receive-pack*) [ -e "#{context.root}/lost" ] && exit 255 ;; esac
+    exit $status
+    """)
+
+    File.chmod!(path, 0o755)
+    git!(context.work, ["remote", "set-url", "origin", "ssh://example.test" <> context.server])
+    path
+  end
+
+  defp ssh_log(context), do: File.read!(Path.join(context.root, "ssh.log"))
+
+  test "K23-AC44 a long push keeps its connection", context do
+    ssh!(context, context.bin)
+    assert {0, _} = action(context, ~w(push-main main))
+    assert ssh_log(context) =~ ~r/ServerAliveInterval=\d+ .*receive-pack/
+  end
+
+  test "K23-AC44 the SSH command of the owner stays", context do
+    own = ssh!(context, Path.join(context.root, "own"))
+    git!(context.work, ["config", "core.sshCommand", own])
+    assert {0, _} = action(context, ~w(push-main main))
+    assert ssh_log(context) =~ own
+    refute ssh_log(context) =~ "ServerAliveInterval"
+  end
+
+  test "K23-AC44 a push that ended with an error, but the server has the commit", context do
+    delivery(context, ~s({"mode":"solo"}))
+    ssh!(context, context.bin)
+    File.write!(Path.join(context.root, "lost"), "")
+    assert {0, output} = pull_request(context)
+    assert output =~ "the server has the commit"
+    assert git!(context.server, ~w(rev-parse feat/GH-7)) == head(context.work)
+    assert {0, _} = action(context, ~w(push-main main))
+    assert main(context) == head(context.work)
+    assert {0, _} = release(context)
+    assert git!(context.server, ~w(rev-parse v1.0.0)) == head(context.work)
   end
 
   # The file is on the default branch of the server, and not in the branch of the ticket.
@@ -213,10 +264,10 @@ defmodule Koba.ActionTest do
     for text <- [~s({"mode":"collaborative"}), "{broken"] do
       delivery(context, text)
       before = main(context)
-      assert {1, output} = action(context, ~w(push-main main))
+      assert {13, output} = action(context, ~w(push-main main))
       assert output =~ ".nakama/delivery.json"
       assert output =~ "pull request"
-      assert {1, _} = release(context)
+      assert {13, _} = release(context)
       assert main(context) == before
     end
 

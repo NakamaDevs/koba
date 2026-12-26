@@ -172,8 +172,8 @@ defmodule Koba.Work.Runner do
 
   defp act({:ask, kind, step, text}, run, attempts, _) do
     last = List.last(attempts)
-    kind = if kind == :evidence, do: "evidence", else: "limit"
-    Questions.ask_koba(run, last, kind, step, parts(kind, run, last, step, text))
+    reason = if kind == :evidence, do: "evidence", else: "limit"
+    Questions.ask_koba(run, last, reason, step, parts(kind, run, last, step, text))
     Work.update(run, state: "waits", message: text)
     :ok
   end
@@ -249,21 +249,34 @@ defmodule Koba.Work.Runner do
     data? = missing["reason"] == "destroys_data"
 
     {question, yes, reason} =
-      if kind == "evidence",
-        do:
+      case kind do
+        :evidence ->
           {"May Koba do this action without the evidence?",
            %{
              "name" => "Do it",
              "result" => "Koba does this action one time, for exactly this commit.",
              "can_undo" => false
-           }, "The evidence is not complete, so look at the change first."},
-        else:
+           }, "The evidence is not complete, so look at the change first."}
+
+        # Koba never goes around a rule, so no answer permits this.
+        :refused ->
+          {"A rule does not permit step #{step}. What does Koba do now?",
+           %{
+             "name" => "Go on",
+             "result" =>
+               "Koba starts the step again. This helps only after a change of the rule, or of " <>
+                 "the program in `.koba/steps/#{pad(step)}.md` on the default branch.",
+             "can_undo" => true
+           }, "Change the rule or the program first. Then this goes on, and it undoes nothing."}
+
+        _ ->
           {"May Koba go on with step #{step}?",
            %{
              "name" => "Go on",
              "result" => "Koba tries again, and counts its limits from the start.",
              "can_undo" => true
            }, "Koba can correct more, and this undoes nothing."}
+      end
 
     again =
       if missing["step"],
@@ -284,7 +297,7 @@ defmodule Koba.Work.Runner do
 
     recommended =
       cond do
-        kind == "limit" -> "Go on"
+        kind != :evidence -> "Go on"
         again != [] and not data? -> "Try again"
         true -> "Stop"
       end
@@ -357,6 +370,8 @@ defmodule Koba.Work.Runner do
       "continues" => "Nothing. Koba waits for your answer."
     }
   end
+
+  defp pad(step), do: step |> to_string() |> String.pad_leading(2, "0")
 
   defp short(text, size) do
     text = text |> String.replace(~r/\s+/, " ") |> String.trim()

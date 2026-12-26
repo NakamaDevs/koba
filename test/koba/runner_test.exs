@@ -344,6 +344,26 @@ defmodule Koba.RunnerTest do
     assert {12, "program", "done"} = run |> ended() |> steps() |> List.last()
   end
 
+  test "K23-AC45 a rule of the repository stops the push, and no session starts for it",
+       context do
+    run = middle!(context.root, "headless")
+    instructions!(context.root, %{".nakama/delivery.json" => ~s({"mode":"collaborative"})})
+    before = main(context.source)
+    run = run |> launch!() |> waits()
+
+    assert {12, "program", "failed"} = List.last(steps(run))
+    refute Enum.any?(steps(run), &match?({12, "fix", _}, &1))
+    assert main(context.source) == before
+    assert [question] = Questions.open(run)
+    assert question.parts["question"] =~ "A rule does not permit step 12"
+    assert question.parts["why_now"] =~ "asks for a pull request with an approval"
+
+    # Without a change of the rule, the same question comes again.
+    assert :ok = Work.answer(question.id, "Go on")
+    run = wait_for(run.id, &(&1.state == "waits" and Questions.open(&1) != []))
+    assert Enum.count(steps(run), &match?({12, _, _}, &1)) == 2
+  end
+
   test "K23-AC10 a missing criterion goes back to step 7, and then Koba asks", context do
     %{root: root, source: source} = context
     run = middle!(root, "headless")
