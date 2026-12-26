@@ -40,6 +40,10 @@ if config_env() != :test do
     config :koba, session_prefix: prefix
   end
 
+  if access = System.get_env("KOBA_TRANSCRIPT_ACCESS") do
+    config :koba, transcript_access: access
+  end
+
   if owners = System.get_env("KOBA_OWNERS") do
     config :koba, owners: String.split(owners, ",", trim: true)
   end

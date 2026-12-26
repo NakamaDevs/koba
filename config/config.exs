@@ -13,6 +13,10 @@ config :koba, workspace: Path.expand("../..", __DIR__)
 # The GitHub accounts whose repositories Koba reads. It does not write to them.
 config :koba, owners: ["NakamaDevs", "hectorddmx"]
 
+# Who can open the agent sessions: "local" for this computer only, or "person" to also permit a
+# person that Tailscale names. Another value works as "local". See docs/specs/k26-sessions.md.
+config :koba, transcript_access: "local"
+
 # Folders that more than one worktree uses. Koba shows their size.
 config :koba,
   shared_caches: [
