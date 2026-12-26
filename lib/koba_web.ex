@@ -84,6 +84,7 @@ defmodule KobaWeb do
       # Flash messages and the ticket badge
       import KobaWeb.CoreComponents
       import KobaWeb.WorkComponents
+      import KobaWeb.StoryComponents
       import KobaWeb.QuestionComponents
 
       # Common modules used in templates

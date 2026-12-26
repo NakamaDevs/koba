@@ -56,7 +56,7 @@ defmodule KobaWeb.WorkHook do
       if ticket = socket.assigns[:ticket],
         do:
           socket
-          |> assign(:runs, Work.runs(ticket.repository, ticket.number))
+          |> load_runs(ticket)
           |> show_question(),
         else: socket
 
@@ -82,10 +82,10 @@ defmodule KobaWeb.WorkHook do
         form = %{
           "place" => setting.place,
           "server" => setting.server || "",
-          "step" => to_string((ticket.step && ticket.step.number) || 1),
+          # The later steps need what the earlier ones found, also when Git shows more.
+          "step" => "1",
           "kind" => "feat",
-          "text" => "",
-          "may_push" => "false"
+          "text" => ""
         }
 
         {:halt, socket |> put(start: %{ticket: ticket, form: form, error: nil}) |> load_servers()}
@@ -105,12 +105,12 @@ defmodule KobaWeb.WorkHook do
   defp event("work-start", %{"start" => form}, %{assigns: %{work: %{start: %{}}}} = socket) do
     start = socket.assigns.work.start
 
-    case Work.start(start.ticket, form) do
+    case Work.start(start.ticket, Map.put(form, "mode", "steps")) do
       {:ok, run} ->
         {:halt,
          socket
          |> put(start: nil)
-         |> put_flash(:info, "The agent starts in #{run.folder}")
+         |> put_flash(:info, "Koba starts the steps in #{run.folder}")
          |> push_navigate(to: "/tickets/#{run.repository}/#{run.number}")}
 
       {:error, message} ->
@@ -128,7 +128,7 @@ defmodule KobaWeb.WorkHook do
       :ok ->
         # The callout goes away in this same change. A later one moves the card, and the browser
         # then drops the focus.
-        {:halt, socket |> clear_flash(:error) |> changed() |> focus("agent-state")}
+        {:halt, socket |> clear_flash(:error) |> changed() |> focus_next()}
 
       {:ok, :selected} ->
         {:halt, socket |> clear_flash(:error) |> focus(params["button"] || "decision")}
@@ -137,6 +137,12 @@ defmodule KobaWeb.WorkHook do
         # The question can be gone, because another page was first.
         {:halt, socket |> changed() |> error(error) |> focus(params["button"] || "decision")}
     end
+  end
+
+  defp event("work-accept", %{"id" => id}, socket) do
+    result = Work.accept(Work.get(id))
+    socket = if result == :ok, do: clear_flash(socket, :error), else: error(socket, result)
+    {:halt, socket |> changed() |> focus_next()}
   end
 
   # Only what a question in a terminal needs.
@@ -173,6 +179,18 @@ defmodule KobaWeb.WorkHook do
   end
 
   defp event(_name, _params, socket), do: {:cont, socket}
+
+  @doc "The agents of the ticket on the page, and the steps of the newest one."
+  def load_runs(socket, ticket) do
+    runs = Work.runs(ticket.repository, ticket.number)
+    assign(socket, runs: runs, story: Work.Story.read(List.first(runs)))
+  end
+
+  # In a run with steps, each answer counts at once, and another question can stay.
+  defp focus_next(socket) do
+    open? = match?(%{questions: [_ | _]}, socket.assigns[:story])
+    focus(socket, if(open?, do: "decision", else: "agent-state"))
+  end
 
   @doc "Shows the terminal when it has a question."
   def show_question(socket) do

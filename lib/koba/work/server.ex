@@ -121,7 +121,7 @@ defmodule Koba.Work.Server do
       run.finished_at == nil and text == nil ->
         {:reply, {:error, "Write a message, or select a step"}, state}
 
-      match?(%{step: 20, state: "done"}, List.last(attempts)) ->
+      run.state == "waits" and run.step == 20 and questions == [] ->
         {:reply, {:error, "All steps are done. Select the step that Koba does again."}, state}
 
       true ->

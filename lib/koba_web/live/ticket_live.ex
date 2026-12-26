@@ -10,11 +10,9 @@ defmodule KobaWeb.TicketLive do
 
     with {:ok, ticket} <- Koba.Board.ticket("#{owner}/#{name}", number) do
       {:ok,
-       assign(socket,
-         ticket: ticket,
-         runs: Work.runs(ticket.repository, ticket.number),
-         page_title: "#{name} #{number(number)}"
-       )
+       socket
+       |> assign(ticket: ticket, page_title: "#{name} #{number(number)}")
+       |> KobaWeb.WorkHook.load_runs(ticket)
        |> KobaWeb.WorkHook.show_question()}
     else
       _ ->
@@ -22,19 +20,32 @@ defmodule KobaWeb.TicketLive do
     end
   end
 
+  defp early([run | _], %{questions: [_ | _] = questions}),
+    do: %{run: run, questions: questions, texts: Enum.map(questions, & &1.parts["question"])}
+
+  defp early(_runs, _story), do: nil
+
   @impl true
   def render(assigns) do
     asking = Work.of(assigns.work.asking, assigns.ticket)
+    active = Work.of(assigns.work.active, assigns.ticket)
+
+    finding = Koba.Board.with_agent(assigns.ticket, assigns.work).finding
 
     assigns =
       assign(assigns,
         # Not a new `ticket`: LiveView would compare it with the saved one, and not with the last
         # one on the page.
-        finding: Koba.Board.with_agent(assigns.ticket, assigns.work).finding,
+        finding: finding,
         step: Work.step(assigns.work.active, assigns.ticket),
         asking: asking,
+        # The page shows a question also when Koba still works on the steps before it.
+        callout: asking || early(assigns.runs, assigns.story),
+        # Then the steps are in the card of the agent. A closed ticket is at step 20, also when its
+        # agent stopped before.
+        steps?: assigns.story != nil and (active != nil or finding.state != :done),
         # The callout says it. Without an active agent, the button starts one, so it stays.
-        decides?: asking != nil and Work.of(assigns.work.active, assigns.ticket) != nil
+        decides?: asking != nil and active != nil
       )
 
     ~H"""
@@ -77,13 +88,16 @@ defmodule KobaWeb.TicketLive do
         </div>
       </div>
 
-      <.decision :if={@asking} asking={@asking} work={@work} />
+      <.decision :if={@callout} asking={@callout} work={@work} />
 
       <.card :if={@runs != []} id="agent">
         <.card_header>
           <.card_title class="text-lg">Agent</.card_title>
           <.card_description>
-            The agent says its own step. Below, Git, the pull requests, and the board also count.
+            <span :if={@story}>Koba does one step after the other, and decides by itself.</span>
+            <span :if={!@story}>
+              The agent says its own step. Below, Git, the pull requests, and the board also count.
+            </span>
             <.link
               navigate={~p"/steps?#{[repo: @ticket.repository]}"}
               class="underline underline-offset-4"
@@ -93,7 +107,8 @@ defmodule KobaWeb.TicketLive do
           </.card_description>
         </.card_header>
         <.card_content class="space-y-6">
-          <.work_run run={hd(@runs)} work={@work} asking={@asking} />
+          <.story_run :if={@story} run={hd(@runs)} story={@story} work={@work} asking={@asking} />
+          <.work_run :if={!@story} run={hd(@runs)} work={@work} asking={@asking} />
           <details :if={tl(@runs) != []} id="earlier-agents">
             <summary class="cursor-pointer text-sm">Earlier agents ({length(@runs) - 1})</summary>
             <ul class="mt-2 divide-y text-sm">
@@ -109,7 +124,7 @@ defmodule KobaWeb.TicketLive do
         </.card_content>
       </.card>
 
-      <.card :if={@step}>
+      <.card :if={@step && !@steps?}>
         <.card_header>
           <.card_title class="text-lg">
             Step {@step.number} of 20: {@step.name}

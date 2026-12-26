@@ -29,5 +29,32 @@ false `claude`, `gh`, and `mise` programs. No tracker and no GitHub took part.
   was off. The tests did not show this, because Erlang ignores the signal for its programs. Now a
   test in `program_test.exs` has the signal as in a terminal.
 
-Not tested: the real Claude Code, a remote Rex server, and a page in a browser. The real Rex did not
+Not tested: the real Claude Code and a remote Rex server. The real Rex did not
 get a restart of Koba or a closed tab. `runner_test.exs` tests both with a false `rex`.
+
+## The pages in a real browser, 2026-12-26
+
+Chromium 139 through Playwright, with the code of this change. The server had its own port, its own
+database, no reads of a tracker, and only synthetic tickets. The server and the database are gone.
+
+- **All pages** (six states of a ticket, the form, Agents, tickets, and Home) at 375 and 1280 pixels, in
+  light and dark mode: no horizontal scroll, no double ID, no error in the console, and no request
+  to another server.
+- **Keyboard:** Enter on the recommended answer closed the question. The focus went to the state of the
+  agent, and step 4 showed the answer.
+- **Defects that this look found, now corrected:** the line of the proof ended with "truefalse", and a
+  stopped run had a second list that said "Step 1 of 20".
+
+| Picture | What it shows |
+|---|---|
+| [working-375-light](working-375-light.png), [working-1280-dark](working-1280-dark.png) | Step 7 works |
+| [question-375-light](question-375-light.png), [question-1280-dark](question-1280-dark.png) | Koba waits for two answers |
+| [early-1280-light](early-1280-light.png) | A question that does not stop the work yet |
+| [answered-375-light](answered-375-light.png) | The same ticket after the answer |
+| [person-open-1280-dark](person-open-1280-dark.png), [person-open-375-light](person-open-375-light.png) | The proof, the tries, and a wait for another person |
+| [failed-375-dark](failed-375-dark.png) | An error, with "Go on" |
+| [done-1280-light](done-1280-light.png), [done-375-dark](done-375-dark.png) | The end, with the report |
+| [start-375-light](start-375-light.png), [start-1280-dark](start-1280-dark.png) | The form |
+| [agents-1280-dark](agents-1280-dark.png) | The list of agents |
+
+Not tested: a real ticket from these pages, a screen reader, and `mise run verify` as one command.

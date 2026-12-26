@@ -39,17 +39,21 @@ defmodule Koba.Work do
 
   @doc """
   The step of a ticket. The word of an active agent counts when it is further than what Git and
-  the board show, because Koba reads them only at times.
+  the board show, because Koba reads them only at times. In a run with steps, Koba itself knows the
+  step, also when it goes back.
   """
   def step(active, ticket) do
     run = of(active, ticket)
     known = (ticket.step && ticket.step.number) || 0
 
-    if run && run.step && run.step > known,
+    if run && run.step && (run.step > known or run.mode == "steps"),
       do:
         Koba.Tickets.Progress.step(
           run.step,
-          "The agent says this. Git and the board do not show it yet."
+          if(run.mode == "steps",
+            do: "Koba takes the ticket through the steps.",
+            else: "The agent says this. Git and the board do not show it yet."
+          )
         ),
       else: ticket.step
   end
@@ -170,6 +174,18 @@ defmodule Koba.Work do
       _ -> {:error, "Koba does not know this question"}
     end
   end
+
+  @doc "Gives the recommended answer to each open question of a run with steps."
+  def accept(%{mode: "steps"} = run) do
+    Enum.reduce_while(Questions.open(run), :ok, fn question, _ ->
+      case answer(question.id, question.parts["recommended"]["answer"]) do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  def accept(_run), do: {:error, "Koba does not know this question"}
 
   @doc """
   What waits for a decision of the owner, by ticket: the run, its open questions, and the text of
@@ -416,7 +432,18 @@ defmodule Koba.Work do
 
   # An agent with one conversation for all steps runs the program by itself.
   defp with_program(%{program: nil, text: text}), do: text
-  defp with_program(file), do: String.trim("Run `#{file.program}`.\n#{file.text}")
+  defp with_program(file), do: String.trim("#{by_hand(file.program)}\n#{file.text}")
+
+  # An action of Koba itself is not a program that this agent has.
+  defp by_hand("koba:push-main"),
+    do: "Push to the main branch after the yes of the owner. Do not make a pull request."
+
+  defp by_hand("koba:pull-request"), do: "Make a pull request after the yes of the owner."
+
+  defp by_hand("koba:release"),
+    do: "Make the tag and the release of the new version after the yes of the owner."
+
+  defp by_hand(program), do: "Run `#{program}`."
 
   defp indent(text), do: String.replace(text, "\n", "\n     ")
 

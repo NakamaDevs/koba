@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Added
+
+- Koba takes a ticket through steps 1 to 20 by itself. Each step is a program or a new, small Claude
+  session, in Rex with one tab for each step. Koba pushes and releases only with complete evidence,
+  and asks only when the ticket does not answer something.
+- The ticket page shows which step works, what each finished step did and decided, and the proof of each
+  push and release. A question says before which step Koba waits, and one button accepts all
+  recommendations.
+- The first line of a step file can name a program, for example `Program: mise run verify`.
+
+### Changed
+
+- The form to start an agent has no "May push", and starts at step 1. An active agent from before this
+  version keeps its conversation and its rules.
+
 ### Fixed
 
 - An agent that stopped without a question shows "finished its turn" and not "your turn". The page

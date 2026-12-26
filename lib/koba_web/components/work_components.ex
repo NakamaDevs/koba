@@ -117,7 +117,9 @@ defmodule KobaWeb.WorkComponents do
         <.dialog_header>
           <.dialog_title>Start work on {number(@start.ticket.number)}</.dialog_title>
           <.dialog_description>
-            {@start.ticket.title}. The agent works in the worktree of this ticket.
+            {@start.ticket.title}. Koba does all 20 steps by itself, in the worktree of this ticket. It
+            pushes and releases only with complete evidence, and asks you only when the ticket does
+            not answer something.
           </.dialog_description>
         </.dialog_header>
         <form id="start-work-form" phx-change="work-change" phx-submit="work-start" class="space-y-4">
@@ -134,7 +136,7 @@ defmodule KobaWeb.WorkComponents do
               <span>
                 Headless
                 <span class="block text-xs text-muted-foreground">
-                  Koba runs the agent on this computer, and you answer on this page.
+                  Koba runs each step on this computer, and you see it on this page.
                 </span>
               </span>
             </label>
@@ -149,7 +151,7 @@ defmodule KobaWeb.WorkComponents do
               <span>
                 Rex
                 <span class="block text-xs text-muted-foreground">
-                  A new session that you can open in Rex, also from another computer.
+                  A new session with one tab for each step, also from another computer.
                 </span>
               </span>
             </label>
@@ -183,23 +185,6 @@ defmodule KobaWeb.WorkComponents do
           <label class="block space-y-1 text-sm">
             <span class="font-medium">Message for the agent (optional)</span>
             <.textarea name="start[text]" value={@start.form["text"]} rows="3" />
-          </label>
-
-          <label class="flex items-start gap-2 text-sm">
-            <input type="hidden" name="start[may_push]" value="false" />
-            <input
-              type="checkbox"
-              name="start[may_push]"
-              value="true"
-              checked={@start.form["may_push"] == "true"}
-              class="mt-1"
-            />
-            <span>
-              May push and open a pull request
-              <span class="block text-xs text-muted-foreground">
-                A merge, a release, and a deployment always need you.
-              </span>
-            </span>
           </label>
 
           <p :if={@start.error} role="alert" class="text-sm text-red-700 dark:text-red-400">
@@ -238,9 +223,10 @@ defmodule KobaWeb.WorkComponents do
   defp named(nil, value), do: [%{label: value, reachable?: true}]
   defp named(servers, _value), do: Enum.filter(servers, & &1.label)
 
+  @doc "The steps, for a list of the form."
   attr :value, :string, default: nil
 
-  defp step_options(assigns) do
+  def step_options(assigns) do
     ~H"""
     <option
       :for={{number, name} <- Progress.steps()}
@@ -265,8 +251,7 @@ defmodule KobaWeb.WorkComponents do
       assign(assigns,
         phase: Work.phase(run, questions),
         open?: questions != [],
-        answers: Work.Questions.answers(run),
-        events: run.events |> Enum.reverse() |> Enum.take(12)
+        answers: Work.Questions.answers(run)
       )
 
     ~H"""
@@ -316,7 +301,12 @@ defmodule KobaWeb.WorkComponents do
         <span :if={@run.cost > 0}>· ${:erlang.float_to_binary(@run.cost, decimals: 2)} at API prices</span>
       </p>
 
-      <.message :if={@run.message && @run.state != "asks"} run={@run} phase={@phase} open?={@open?} />
+      <.agent_message
+        :if={@run.message && @run.state != "asks"}
+        run={@run}
+        phase={@phase}
+        open?={@open?}
+      />
       <.terminal :if={@run.state != "asks"} run={@run} work={@work} />
 
       <details
@@ -331,19 +321,31 @@ defmodule KobaWeb.WorkComponents do
 
       <details id={"events-" <> @run.id} phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}>
         <summary class="cursor-pointer text-sm">What the agent did</summary>
-        <ol class="mt-2 space-y-1 text-xs">
-          <li :for={event <- @events} class="flex gap-3">
-            <time class="shrink-0 text-muted-foreground tabular-nums">{clock(event["at"])}</time>
-            <span class="shrink-0 font-medium">{event_name(event)}</span>
-            <span class="min-w-0 truncate text-muted-foreground">{event["text"]}</span>
-          </li>
-        </ol>
-        <p class="mt-3 text-xs wrap-anywhere text-muted-foreground">
-          To continue in a terminal, stop the agent, and then run in its worktree:
-          <code>claude --resume {@run.id}</code>
-        </p>
+        <div class="mt-2"><.agent_events run={@run} conversation={@run.id} /></div>
       </details>
     </div>
+    """
+  end
+
+  @doc "The last events of an agent, and how to continue its conversation in a terminal."
+  attr :run, :map, required: true
+  attr :conversation, :string, default: nil
+
+  def agent_events(assigns) do
+    assigns = assign(assigns, :events, assigns.run.events |> Enum.reverse() |> Enum.take(12))
+
+    ~H"""
+    <ol class="space-y-1 text-xs">
+      <li :for={event <- @events} class="flex gap-3">
+        <time class="shrink-0 text-muted-foreground tabular-nums">{clock(event["at"])}</time>
+        <span class="shrink-0 font-medium">{event_name(event)}</span>
+        <span class="min-w-0 truncate text-muted-foreground">{event["text"]}</span>
+      </li>
+    </ol>
+    <p :if={@conversation} class="mt-3 text-xs wrap-anywhere text-muted-foreground">
+      To continue in a terminal, stop the agent, and then run in its worktree:
+      <code>claude --resume {@conversation}</code>
+    </p>
     """
   end
 
@@ -355,11 +357,12 @@ defmodule KobaWeb.WorkComponents do
 
   defp time(at), do: at |> local_time() |> String.slice(-5, 5)
 
+  @doc "The last words of the agent: an error, a test, a report, or a message."
   attr :run, :map, required: true
   attr :phase, :atom, required: true
   attr :open?, :boolean, required: true
 
-  defp message(%{run: %{state: "failed"}} = assigns) do
+  def agent_message(%{run: %{state: "failed"}} = assigns) do
     ~H"""
     <.alert id="agent-error" variant="destructive">
       <.lucide name="lucide-circle-x" />
@@ -371,7 +374,7 @@ defmodule KobaWeb.WorkComponents do
     """
   end
 
-  defp message(%{open?: true} = assigns) do
+  def agent_message(%{open?: true} = assigns) do
     ~H"""
     <details id="agent-message" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}>
       <summary class="cursor-pointer text-sm">Message of the agent</summary>
@@ -382,7 +385,7 @@ defmodule KobaWeb.WorkComponents do
     """
   end
 
-  defp message(assigns) do
+  def agent_message(assigns) do
     ~H"""
     <section aria-labelledby="agent-message-title" class="space-y-2">
       <h4 id="agent-message-title" class="text-sm font-semibold">

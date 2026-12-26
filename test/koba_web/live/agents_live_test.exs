@@ -32,14 +32,34 @@ defmodule KobaWeb.AgentsLiveTest do
     view |> element("#ticket-example-repo-1 button", "Start") |> render_click()
     assert has_element?(view, "#start-work", "Synthetic")
 
+    # Only a program of Koba pushes, so the form does not have "May push".
+    assert has_element?(view, "#start-work-form option[value='1'][selected]")
+    refute has_element?(view, "#start-work-form [name='start[may_push]']")
+    File.write!(Path.join(root, "hold"), "")
+
     {:error, {:live_redirect, %{to: to}}} =
       view |> form("#start-work-form", start: %{place: "headless", step: "3"}) |> render_submit()
 
     assert to == "/tickets/example/repo/1"
     [run] = Work.runs("example/repo", 1)
-    wait_for(run.id, &(&1.state == "waits"))
+    assert run.mode == "steps"
+    wait_until(fn -> File.exists?(Path.join(root, "claude.steps")) end)
 
     {:ok, view, _} = live(conn, to)
+    assert has_element?(view, "#agent [data-agent-step='3']", "Requirements and spec")
+    assert has_element?(view, "#run-step-3[data-step-state=working]", "works now")
+    refute has_element?(view, "#agent button", "May push")
+    view |> element("#agent button", "Stop the agent") |> render_click()
+    assert has_element?(view, "#agent [data-work-state=stopped]")
+  end
+
+  test "K23-AC26 an agent from before the steps keeps its page", %{conn: conn, root: root} do
+    {:ok, ticket} = Koba.Board.ticket("example/repo", 1)
+    {:ok, run} = Work.start(ticket, %{"place" => "headless", "step" => "3"})
+    wait_for(run.id, &(&1.state == "waits"))
+
+    {:ok, view, _} = live(conn, ~p"/tickets/example/repo/1")
+    assert has_element?(view, "#agent button", "May push")
     assert has_element?(view, "#agent [data-work-state=waits]", "finished its turn")
     assert has_element?(view, "#agent [data-agent-step='7']", "Tests and code")
     assert has_element?(view, "#agent [data-agent-message]", "Which color?")
@@ -81,10 +101,11 @@ defmodule KobaWeb.AgentsLiveTest do
     view |> element("button", "Start") |> render_click()
     assert has_element?(view, "#start-work-form input[value=rex][checked]")
     assert has_element?(view, "#start-work-form option[value=mini][selected]")
-    view |> form("#start-work-form") |> render_submit()
+    File.write!(Path.join(root, "nosession"), "")
+    view |> form("#start-work-form", start: %{step: "2"}) |> render_submit()
 
     [run] = Work.runs("example/repo", 1)
-    wait_for(run.id, & &1.session)
+    wait_for(run.id, & &1.block)
     {:ok, view, _} = live(conn, ~p"/tickets/example/repo/1")
     view |> element("#agent button", "Show the terminal") |> render_click()
     wait_until(fn -> has_element?(view, "[data-screen]", "1. Yes") end)

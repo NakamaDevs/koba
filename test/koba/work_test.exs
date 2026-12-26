@@ -25,9 +25,26 @@ defmodule Koba.WorkTest do
     )
   end
 
+  test "K23-AC26 an agent with one conversation gets words for an action of Koba", %{root: root} do
+    instructions!(root, %{
+      ".koba/steps/09.md" => "Program: mise run verify",
+      ".koba/steps/12.md" => "Program: koba:push-main",
+      ".koba/steps/16.md" => "Program: koba:release\nChange the version."
+    })
+
+    {:ok, run} = Work.start(ticket(), %{"place" => "headless"})
+    wait_for(run.id, &(&1.cost > 0))
+    prompt = read(root, "claude.prompt")
+    assert prompt =~ "Run `mise run verify`."
+    assert prompt =~ "Push to the main branch after the yes of the owner."
+    assert prompt =~ "after the yes of the owner.\n     Change the version."
+    refute prompt =~ "koba:"
+  end
+
   test "K17-AC1 a headless agent works in a new worktree", %{root: root} do
     {:ok, run} = Work.start(ticket(), %{"place" => "headless", "text" => "Be quick"})
-    run = wait_for(run.id, &(&1.state == "waits"))
+    # The cost comes at the end of the program, after the last message.
+    run = wait_for(run.id, &(&1.state == "waits" and &1.cost > 0))
 
     assert run.folder == ".worktrees/GH-7-search-all-links-now"
     assert run.branch == "feat/GH-7-search-all-links-now"

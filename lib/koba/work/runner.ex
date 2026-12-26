@@ -177,7 +177,12 @@ defmodule Koba.Work.Runner do
 
   defp act({:wait, _}, _run, _, _), do: :ok
 
-  defp act(:done, run, attempts, _), do: stop(run, "waits", List.last(attempts).message)
+  # The run stays the agent of the ticket, as an agent with one conversation, so the ticket is "done".
+  defp act(:done, run, attempts, _) do
+    message = List.last(attempts).message
+    Work.update(run, state: "waits", step: 20, step_text: nil, message: message)
+    :ok
+  end
 
   defp claude(run, attempts, step, kind, instructions) do
     prompt =

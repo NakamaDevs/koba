@@ -226,6 +226,33 @@ The owner saw these two defects in a real run.
 70. **A step does not need Koba to be on.** `event.pl` ignores a closed connection. Without this, step 9
     broke in a real tab when Koba was off, and each hook gave an error.
 
+### The pages, added on 2026-12-26
+
+71. **Each new agent of the pages is a run with steps.** The form has no "May push", and starts at step 1,
+    also when Git shows a later step, because the later steps need what the earlier ones found. The
+    owner can select another step.
+72. **The ticket page answers three questions, in this order:** if Koba needs an answer, which step works,
+    and what each step did and decided. Each step shows its summary and at most 3 decisions. The
+    reasons, the other options, the evidence, the proof, and the tries are one click away. The later
+    steps are one line.
+73. **A question that does not stop the work yet has another title.** The page says "Koba has a question",
+    and before which step Koba waits. The badge stays "works", and Home and "Waiting for you" show the
+    question only when Koba waits for it.
+74. **Each answer counts at once,** and not only with the last one, as it does for an agent with one
+    conversation. With two or more questions, one button accepts all recommendations.
+75. **At the end the run stays the agent of the ticket.** So the ticket shows "done" at step 20, as decision
+    8 of [K1](k1-observe.md) says, also when the issue is still open. "Close this agent" ends it. This
+    corrects the first code, which ended the run and lost the state.
+76. **In a run with steps, the step of Koba is the step of the ticket,** also when Git shows a later one.
+    Koba can go back, and the word of an old agent counts only when it is further. The other card with
+    20 steps is then not on the page. It comes back for a closed ticket.
+77. **"Go on" is one button** after an error, a stop, or a closed tab. "Start this step again" is behind a
+    click, because it drops the later results.
+78. **The step files of Koba name their programs:** `mise run verify`, `koba:push-main`, and
+    `koba:release`. The text about `mix precommit` and the browser is now in `.koba/steps/07.md`,
+    because step 9 has no Claude session when all is good. An agent with one conversation gets
+    words in place of the `koba:` names, with the yes of the owner, because it has no such program.
+
 ## Not included
 
 - Tabs for servers and tests that an agent starts. The item "Run servers and long commands of an agent in named tabs" has this.
@@ -387,4 +414,35 @@ Scenario: K23-AC27 A command that only reads
 Scenario: K23-AC28 Finished its turn
   Given an agent that stops at step 11 without a question
   Then no page says "your turn", and the page says that nothing is necessary
+
+Scenario: K23-AC29 Which step works
+  Given a run at step 7
+  When the owner opens the ticket
+  Then the page shows step 7, who does it, and that nothing is necessary
+  And each finished step shows its summary and its decisions
+
+Scenario: K23-AC30 An early question
+  Given an open question that step 7 needs, and a run at step 5
+  Then the page shows the question and "before step 7", and the badge stays "works"
+
+Scenario: K23-AC31 All recommendations
+  Given two open questions
+  When the owner answers one, it counts at once and the other one stays
+  And one button gives the recommended answer to all open questions
+
+Scenario: K23-AC32 Proof and tries
+  Given a step 12 that waits for an approval, after a try that Koba sent back
+  Then the page says "waits for another person", and shows the conditions of the proof and each try
+
+Scenario: K23-AC33 The end
+  Given a run with all steps done
+  Then the page and the list show "done", with the report
+
+Scenario: K23-AC34 Back to an earlier step
+  Given a run that goes from step 12 back to step 3
+  Then the page and the list show step 3
+
+Scenario: K23-AC35 Another device
+  Given a visitor that Koba does not know
+  Then the page shows the question, and no button and no event gives an answer
 ```

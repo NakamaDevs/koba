@@ -18,13 +18,21 @@ defmodule KobaWeb.QuestionComponents do
   attr :work, :map, required: true
 
   def decision(assigns) do
-    questions = assigns.asking.questions
+    %{run: run, questions: questions} = assigns.asking
+    steps? = run.mode == "steps"
 
     assigns =
       assign(assigns,
-        run: assigns.asking.run,
+        run: run,
         questions: questions,
-        many?: length(questions) > 1,
+        # In a run with steps, each answer counts at once.
+        many?: length(questions) > 1 and not steps?,
+        all?: length(questions) > 1 and steps?,
+        # The first step that needs an answer, when Koba still works on an earlier one.
+        until:
+          if(steps? and run.state in ~w(starting working),
+            do: questions |> Enum.map(& &1.needed_step) |> Enum.min(fn -> nil end)
+          ),
         ready: Enum.count(questions, & &1.selected)
       )
 
@@ -42,7 +50,7 @@ defmodule KobaWeb.QuestionComponents do
           class="flex items-center gap-2 text-base text-amber-900 dark:text-amber-200"
         >
           <.lucide name="lucide-circle-question-mark" class="size-5 shrink-0" />
-          Your decision is needed
+          {if @until, do: "Koba has a question", else: "Your decision is needed"}
         </.card_title>
       </.card_header>
       <.card_content class="space-y-6 p-4 sm:p-6">
@@ -50,6 +58,22 @@ defmodule KobaWeb.QuestionComponents do
           {@ready} of {length(@questions)} questions have an answer. Koba sends all answers with the
           last one.
         </p>
+        <p :if={@until} id="decision-until" class="text-sm">
+          Koba still works. It waits for your answer only before step {@until}.
+        </p>
+        <div :if={@all?} class="flex flex-wrap items-center gap-3">
+          <.button
+            :if={@work.allowed?}
+            id="accept-all"
+            phx-click="work-accept"
+            phx-value-id={@run.id}
+          >
+            <.lucide name="lucide-check" class="mr-2" /> Accept all recommendations
+          </.button>
+          <span class="text-sm text-muted-foreground">
+            {length(@questions)} questions. Each answer counts at once.
+          </span>
+        </div>
         <.question
           :for={question <- @questions}
           :key={question.id}
@@ -285,7 +309,7 @@ defmodule KobaWeb.QuestionComponents do
     >
       {@fact["file"] || URI.parse(@url).host}
     </a>
-    <span :if={!@url} class="text-muted-foreground">
+    <span :if={!@url && @fact["file"]} class="text-muted-foreground">
       <code>{@fact["file"]}</code>, only in the worktree
     </span>
     """
@@ -296,7 +320,9 @@ defmodule KobaWeb.QuestionComponents do
     "https://github.com/#{repository}/blob/#{commit}/#{path}"
   end
 
-  defp address(fact, _repository), do: fact["url"]
+  # A question of Koba itself is about this page, and its address has no host.
+  defp address(%{"url" => "https://" <> _ = url}, _repository), do: url
+  defp address(_fact, _repository), do: nil
 
   # The words of Claude Code are in the terminal, and Koba has only a short text about them.
   attr :run, :map, required: true

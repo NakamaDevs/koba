@@ -150,7 +150,10 @@ defmodule Koba.RunnerTest do
   end
 
   defp steps(run), do: for(a <- Attempts.list(run), do: {a.step, a.kind, a.state})
-  defp ended(run), do: wait_for(run.id, &(&1.finished_at != nil))
+  # The last step is done, or something stopped the run.
+  defp ended(run),
+    do: wait_for(run.id, &(&1.finished_at != nil or (&1.state == "waits" and &1.step == 20)))
+
   defp waits(run), do: wait_for(run.id, &(&1.state == "waits"))
   defp main(source), do: git!(source, ~w(rev-parse main))
 
@@ -200,6 +203,8 @@ defmodule Koba.RunnerTest do
 
     assert {run.state, run.step} == {"waits", 20}
     assert Work.phase(run, []) == :done
+    # The run stays the agent of the ticket, so the ticket shows "done".
+    assert Work.of(Work.active(), run).id == run.id
     assert run.message =~ "# Report for #7"
     assert run.cost == 0.25 * 7
     assert Questions.all(run) == []

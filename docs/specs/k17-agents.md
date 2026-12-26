@@ -39,7 +39,8 @@ forward, also when I am at another computer.
    step can be skipped. The names and the numbers stay, because the evidence uses them.
    The files of a repository add to this text: see [K19](k19-instruction-files.md).
 8. **An agent does not push, merge, or release without a yes.** Headless, these commands are
-   refused. In Rex, the terminal asks. "May push" in the form permits a push and a pull request.
+   refused. In Rex, the terminal asks. "May push" permits a push and a pull request. New agents do
+   not have it ([K23](k23-steps-to-the-end.md)).
    A merge, a release, and a deployment always need the owner. For a run with steps,
    [K23](k23-steps-to-the-end.md) changes this: the evidence gives the permission, and only a
    program of Koba acts.
