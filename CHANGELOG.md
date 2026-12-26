@@ -6,6 +6,9 @@
 
 - Koba can read the agent sessions in local Entire checkpoints, without the network and without a change
   of the repository. No page shows them yet.
+- Koba can read the prompts, the responses, the tool calls, and the subagents of these sessions.
+- `KOBA_TRANSCRIPT_ACCESS` says who can open the agent sessions. The default, `local`, permits only this
+  computer.
 
 ## [0.20.1] - 2026-12-26
 

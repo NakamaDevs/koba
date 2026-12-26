@@ -1,7 +1,7 @@
 # K26: Agent sessions from local Entire checkpoints
 
-Issue: #37. Release: not yet. State: in work. The reader of the Git data is built. The transcript, the
-index, and the pages are not. The issue has the number K22 in its text. That number belongs to
+Issue: #37. Release: not yet. State: in work. The reader of the Git data, the reader of the
+transcript, and the access check are built. The index and the pages are not. The issue has the number K22 in its text. That number belongs to
 [another spec](k22-repository-setup.md), so each criterion has the number K26 here.
 
 ## Goal
@@ -45,6 +45,10 @@ gave these facts. It read names of fields, types, and counts only.
 | Subagents | The newest checkpoint has the older subagents in only 1 of 15 sessions |
 | `checkpoint_remote` | In `strategy_options` of `.entire/settings.json`: `{"provider": "github", "repo": "owner/name"}` |
 | Trailer | `Entire-Checkpoint: <ULID>` in a commit. Some of these IDs have no local ref |
+
+| Thinking | Most `thinking` blocks have an empty text. 3,560 of the 5,023 responses with a text also have such an empty block |
+| Prompts during work | A prompt that a person writes while the agent works is only in an `attachment` record of the type `queued_command`. 161 of 600 prompts are there |
+| Record types | 23 types. Only `user`, `assistant`, `ai-title`, and `queued_command` have something to show |
 
 The real data had no checkpoint with two sessions, no ID in lower case, no legacy branch, and one
 agent only. The synthetic data covers the first three.
@@ -171,6 +175,32 @@ agent only. The synthetic data covers the first three.
 39. **Git gets only the variables of `Koba.Command.kept/0`.** So it gets no key of Koba, and a variable such
     as `GIT_DIR` or `GIT_ALLOW_PROTOCOL` cannot change the read. Koba drops the error text of Git, because it
     can have a path or an ID.
+40. **An empty thinking block is not thinking.** So rule 19 makes a step only from a response with thinking
+    that has a text, or from a response without a text. Without this, the default filters would hide 71% of
+    the answers, and there would be no thinking to read in them.
+41. **A `queued_command` counts as a user record,** with the same rules for its group. Without it, the page
+    would lose 27% of the prompts.
+42. **Rule 4 of the prompts also has** `<command-args>`, each `<local-command-...>`, `<bash-input>`,
+    `<bash-stdout>`, `<bash-stderr>`, and the text `[Request interrupted by user`. Claude Code writes all of
+    them. Another tag is normal text, because a person can write about HTML.
+43. **The lines left out are the broken ones, those of an unknown type, and those of a sidechain.** Koba has a
+    list of the types that it knows and does not show, and does not count them. If not, the number would be
+    some thousands in each session, and would say nothing. A sidechain is the work of a subagent that an old
+    version wrote between the lines of the session.
+44. **`Task` is also a subagent.** It is the old name of `Agent`.
+45. **A checkpoint starts where the checkpoint before it ended.** So without a good
+    `checkpoint_transcript_start`, its place is the first entry after the `created_at` of the checkpoint before
+    it. In the real data, this place was at most 20 lines from the real start in 567 of 715 cases, and the
+    own `created_at` of the checkpoint in only 132. The compact transcript always uses the time, because the
+    start counts the lines of the full one.
+46. **An absent part in the middle is an error, `broken`.** A text with a hole would look complete.
+47. **An entry has the places of its lines, and no text.** So the index needs no raw text, and the page
+    decodes only the entries that it shows.
+48. **`KobaWeb.Access` keeps the origin of each request in the session cookie:** `local`, `person`, or `other`.
+    Each request sets it again, and the live connection compares it with the setting. A cookie without it is
+    refused. `person` needs the same signs as K17, and also a loopback peer.
+49. **A refused live connection goes to Home,** because a load of the same page could repeat without end. A
+    refused request gets the page with the reason and the status 403.
 
 ## Limits
 
@@ -182,6 +212,8 @@ agent only. The synthetic data covers the first three.
 - There is no protection from a raw tunnel, such as SSH or `tailscale serve --tcp`. It adds no header, so a
   client can look like this computer. The README must say this.
 - Koba does not read `.entire/settings.local.json`.
+- The compact transcript does not say who wrote a message. So a runtime message without a known tag counts as
+  a prompt there.
 
 ## Criteria
 
@@ -343,6 +375,8 @@ Scenario: K26-AC27 A real browser
 ## Proof
 
 The tests have the identifiers in their names. The reader of the Git data has tests for its part of
-K26-AC1, AC4, AC9 to AC11, and AC21 to AC23. The pages must prove the rest of these criteria.
+K26-AC1, AC4, AC9 to AC11, and AC21 to AC23. The reader of the transcript has tests for its part of AC3, AC5 to
+AC8, AC12, AC14, and AC16, and the access check for AC19 and AC20. The pages must prove the rest of these
+criteria.
 
 The owner proves K26-AC27. The evidence has the result in words, and screenshots with synthetic data only.

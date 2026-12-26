@@ -16,3 +16,18 @@ Koba read one real clone. These are only counts and times:
 - The two tests of K26-AC22 fail when `protocol.allow=never` and `GIT_NO_LAZY_FETCH` are absent. So they
   prove that these options stop the network.
 - The limits of decision 17 are not measured yet. They need the index and the pages.
+
+## The reader of the transcript, 2026-12-26
+
+Koba read the newest transcript of each session in the same clone. A separate script counted the records in
+another way, and gave the same numbers for prompts, tool calls, subagents, and responses with a text.
+
+| What | Result |
+|---|---|
+| Sessions, all with a title | 50 |
+| Prompts, also those during work | 600 |
+| Responses, and the intermediate steps in them | 13,667 and 8,644 |
+| Tool calls, and subagents | 13,545 and 132 |
+| Lines left out | 0 |
+| The largest transcript, 60 MB, from Git to entries | 0.9 s |
+| All 50 transcripts | 7.4 s |
