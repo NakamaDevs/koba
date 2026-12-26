@@ -7,9 +7,12 @@ defmodule Koba.Work.Events do
   @kept 60
   # What is only noise for a person.
   @hidden ~w(PostToolUse PostToolUseFailure PermissionDenied SessionStart SessionEnd review again)
+  # In a step, the lines of `claude.pl` already say this.
+  @step ~w(Stop StopFailure)
 
   @doc """
-  Gives the changes of the run, or nil when there is no new line.
+  Gives the changes of the run, or nil when there is no new line. The place `step` is for the session
+  of one step, on Rex and headless: only its line `result` ends a turn.
 
   `:questions` is not a field of the run. It has what occurs to the questions, in order:
   `{:ask, line, step, parts}` and `{:close, line, text}`.
@@ -24,7 +27,7 @@ defmodule Koba.Work.Events do
         Enum.reduce(new, %{state: run.state}, &apply_event(&1, &2, run.place)),
         %{
           seen: length(events),
-          events: events |> shown() |> Enum.take(-@kept),
+          events: events |> shown(run.place) |> Enum.take(-@kept),
           questions: questions(new, run)
         }
       )
@@ -56,9 +59,12 @@ defmodule Koba.Work.Events do
     found
   end
 
-  defp shown(events) do
+  defp shown(events, place) do
+    hidden = if place == "step", do: @hidden ++ @step, else: @hidden
+
     for event <- events,
-        event["event"] not in @hidden,
+        event["event"] not in hidden,
+        event["event"] == "refused" or event["tool"] != "StructuredOutput",
         do: Map.drop(event, ~w(questions handoff result review id agent))
   end
 
@@ -104,7 +110,7 @@ defmodule Koba.Work.Events do
           "Stop" ->
             %{nil => {if(event["background"], do: [:background], else: []), true}}
 
-          name when name in ~w(StopFailure UserPromptSubmit SessionStart) ->
+          name when name in ~w(result UserPromptSubmit SessionStart) ->
             %{}
 
           _ ->
@@ -133,12 +139,12 @@ defmodule Koba.Work.Events do
     events =
       events
       |> Enum.reject(& &1["agent"])
-      |> Enum.filter(&(&1["event"] in ~w(Stop StopFailure PostToolUse UserPromptSubmit)))
+      |> Enum.filter(&(&1["event"] in ~w(result PostToolUse UserPromptSubmit)))
       |> Enum.reverse()
 
-    with [%{"event" => "StopFailure"} = event | _] <- events do
-      turns = Enum.take_while(events, &(&1["event"] in ~w(StopFailure UserPromptSubmit)))
-      Map.put(event, "count", Enum.count(turns, &(&1["event"] == "StopFailure")))
+    with [%{"event" => "result", "error" => _} = event | _] <- events do
+      turns = Enum.take_while(events, &(&1["event"] in ~w(result UserPromptSubmit)))
+      Map.put(event, "count", Enum.count(turns, &(&1["event"] == "result")))
     else
       _ -> nil
     end
@@ -149,6 +155,11 @@ defmodule Koba.Work.Events do
 
   defp apply_event(%{"event" => "failed"} = event, changes, _place),
     do: Map.merge(changes, %{state: "failed", message: event["text"]})
+
+  defp apply_event(%{"event" => "result"} = event, changes, "step"),
+    do: Map.merge(changes, %{state: "waits", message: event["text"]})
+
+  defp apply_event(%{"event" => event}, changes, "step") when event in @step, do: changes
 
   defp apply_event(%{"event" => event} = data, changes, _place)
        when event in ~w(Stop StopFailure) and not is_map_key(data, "agent"),

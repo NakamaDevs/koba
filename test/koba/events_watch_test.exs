@@ -34,18 +34,19 @@ defmodule Koba.EventsWatchTest do
     refute Events.busy?([call, tool("PreToolUse", "d", agent), tool("PostToolUse", "d", agent)])
     assert Events.busy?([call, tool("PreToolUse", "d", agent), a, tool("PostToolUse", "a")])
     refute Events.busy?([a, event("Stop")])
+    refute Events.busy?([a, event("Stop", %{"background" => true}), event("result")])
     assert Events.busy?([a, event("Stop", %{"background" => true})])
   end
 
-  defp read(events, place \\ "rex") do
+  defp read(events) do
     text = Enum.map_join(events, &(Jason.encode!(&1) <> "\n"))
     attempt = %Koba.Work.Attempt{kind: "claude", step: 2, state: "working"}
-    {changes, now} = Outcome.read(text, attempt, place)
+    {changes, now} = Outcome.read(text, attempt)
     Map.put(changes, :now, now)
   end
 
   defp failure(error, more \\ %{}),
-    do: event("StopFailure", Map.merge(%{"error" => error, "text" => "Error."}, more))
+    do: event("result", Map.merge(%{"error" => error, "text" => "Error."}, more))
 
   test "K23-AC40 a limit and an overload are not a failure of the step" do
     assert %{state: "waits", resume_at: at} = read([failure("rate_limit", %{"resets" => 5000})])
@@ -74,20 +75,42 @@ defmodule Koba.EventsWatchTest do
     assert %{state: "stopped", message: text} = read([failure("authentication_failed")])
     assert text =~ "`claude auth login`"
     assert %{state: "stopped"} = read([failure("billing_error")])
-    assert %{state: "failed"} = read([failure("invalid_request")])
+    assert %{state: "stopped", message: "Error."} = read([failure("not_trusted")])
+
+    for error <- ~w(invalid_request max_output_tokens session ended),
+        do: assert(%{state: "failed"} = read([failure(error)]))
+
     # An error of a subagent is not the end of the turn.
     assert %{state: "working"} =
              read([event("UserPromptSubmit"), failure("rate_limit", %{"agent" => "x"})])
   end
 
-  test "K23-AC42 a command in the background is not a missing handoff" do
-    stop = event("Stop", %{"background" => true})
-    assert %{state: "working", now: nil} = read([stop])
-    assert %{now: :remind} = read([stop, event("UserPromptSubmit"), event("Stop")])
-    # The headless program ended, so nothing starts the next turn.
-    assert %{now: :remind} = read([stop], "headless")
-    handoff = event("handoff", %{"handoff" => %{"result" => "done", "summary" => "Good."}})
-    assert %{state: "done"} = read([handoff, stop])
+  test "K23-AC42 K23-AC51 only the end of the program can miss a handoff" do
+    # Claude Code calls this hook also before it asks for the structured output.
+    for stop <- [event("Stop"), event("Stop", %{"background" => true}), event("SessionEnd")],
+        do: assert(%{state: "working", now: nil} = read([event("UserPromptSubmit"), stop]))
+
+    assert %{state: "working", now: :remind, reminded: true} = read([event("result")])
+    handoff = %{"result" => "done", "summary" => "Good."}
+    result = event("result", %{"handoff" => handoff, "cost" => 0.5})
+    assert %{state: "done", cost: 0.5} = read([event("result", %{"cost" => 0.2}), result])
+    assert %{state: "failed", message: text} = read([event("result", %{"handoff" => %{}})])
+    assert text =~ "result is missing"
+  end
+
+  test "K23-AC54 the page gets the words of the agent and its tools" do
+    events = [
+      tool("PreToolUse", "a", %{"text" => "Run the tests"}),
+      tool("PostToolUse", "a"),
+      event("say", %{"text" => "All good."}),
+      event("Stop", %{"text" => "All good."}),
+      event("PreToolUse", %{"tool" => "StructuredOutput"}),
+      event("result", %{"text" => "Good.", "handoff" => %{"result" => "done"}})
+    ]
+
+    assert [tool, say, result] = read(events).events
+    assert {tool["text"], say["text"], result["text"]} == {"Run the tests", "All good.", "Good."}
+    refute Map.has_key?(result, "handoff")
   end
 
   test "K23-AC43 since when a program waits" do

@@ -80,7 +80,7 @@ A ticket has one Rex session, with one tab for each step that starts. A step is 
 23. **Review and corrections.** Findings in step 10 start step 11, then 8, 9, and 10 again. After 3 reviews with findings, Koba asks the owner.
 24. **Limit for all.** Koba starts at most 40 attempts in one run by itself. Then it asks the owner.
 25. **Go back.** The owner can start an earlier step again, with a message. The later attempts stay readable, but Koba does not use their handoffs and proofs.
-26. **Talk.** The owner can write in the tab of an earlier Claude step. This does not start another step.
+26. **Talk.** The owner can continue the conversation of an earlier Claude step with `claude --resume ID`. This does not start another step. (Changed by 109.)
 27. **Old agents.** A run from before the update keeps its one conversation, its May push, and its rules until it ends.
 
 ### What each step gets from earlier steps
@@ -134,7 +134,7 @@ The owner saw these two defects in a real run.
 32. **The review has one digest for each file.** The patch ID of Git is for the whole change, so it
     cannot leave out the version files of a release. The digest also stays the same on a new base.
 33. **The agent saves its handoff with the program that also takes its questions,** `event.pl`, and
-    not with a second one. The check of a question is then in one place.
+    not with a second one. The check of a question is then in one place. (Changed by 103: the hook does it.)
 34. **Claude Code does not change the name of a tab.** It writes a title to the terminal by itself.
     Koba starts each Claude step with `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`, which turns this off.
 35. **One program runs all others:** `priv/work/program.pl`. It has the programs of Koba for steps 1,
@@ -164,7 +164,7 @@ The owner saw these two defects in a real run.
     Koba removes it after them.
 42. **Two titles are almost the same when they share 4 of 5 words.**
 43. **Each Claude attempt has its own folder,** `~/.koba/runs/RUN/ATTEMPT/`, with its settings,
-    its events, and its program `handoff`. The file `ticket.md` is in the folder of the run. Only
+    its schema, and its events. The file `ticket.md` is in the folder of the run. Only
     steps 1 to 3 get its path. The later steps have the criteria, and the number of the ticket.
 44. **A hook also refuses the actions,** because a rule sees only the start of a command. It finds
     `git -C app push`, `sh -c "git push"`, and the tools of an MCP server that push or merge. It
@@ -174,7 +174,7 @@ The owner saw these two defects in a real run.
     parts, also when the ticket does not name the part. In the same way, `gh workflow run` and a
     `gh api` call that writes are not permitted, because they can deploy or merge.
 46. **No question stays in the terminal of a step.** Koba refuses each question of Claude Code about
-    permission. The question about the trust in the repository is not one of these, and stays for the owner.
+    permission. The question about the trust in the repository is not one of these, and stays for the owner (108).
 47. **A Claude step does not commit.** Its handoff names its files, and step 8 commits them. Only a
     correction of a program and steps 6, 8, and 16 commit, because no step 8 comes directly after
     them.
@@ -187,7 +187,7 @@ The owner saw these two defects in a real run.
 51. **`Work.start` gets `"mode" => "steps"` for a run with steps.** Without it, a run is a single
     session as before. The form of the pages sends this value only when the pages can show the steps.
 52. **The run shows its current attempt.** Session, tab, state, step, message, and the sum of the cost
-    are also in the run, so the pages, the keys, and the question about trust work as before.
+    are also in the run, so the pages work as before.
 53. **`program.pl` starts `gate.pl` for steps 12, 16, and 17,** also for a program of the repository.
 54. **The next step starts one time.** A lock on the run and unique positions of the attempts prevent a
     second start, also when a hook, the clock, and a new start of Koba come together.
@@ -320,11 +320,53 @@ The owner saw these two defects in a real run.
     12 and asks, and how to prevent this. It is true when step 9 has no program of the repository, and Koba
     knows no task `checks` there. Koba looks again before each step, because the owner can add checks.
 
+### Structured steps, added on 2026-12-26
+
+A test with real sessions of the smallest model (Claude Code 2.1.358, 0.08 dollars) came first. The results are in
+`evidence/k23/NOTES.md`. The refusals of `event.pl` work in this mode, so it is safe.
+
+101. **Each Claude step runs with `claude --print --output-format stream-json --json-schema`,** on Rex and headless.
+    `claude.pl` starts it, reads its events, prints readable text, and tells Koba the result. On Rex it works in the
+    tab of the step. Koba does not use `--bare`, because it has no hooks and no sign-in of the subscription.
+102. **One schema for each step, from one source:** `Koba.Work.Schema`. Its descriptions tell the agent what the later
+    steps need, so the prompt has no example of the JSON. Step 3 must give `criteria`, step 10 `findings` and `data`,
+    and steps 5, 7, 11, 16, and a correction must give `files`. Other documents point to this module, and copy nothing.
+103. **The structured output is the handoff.** The program `handoff` of a session is gone. A schema cannot say all rules,
+    for example "exactly one of test and command". So a hook checks the output before Claude Code takes it. It
+    refuses a wrong one with the name of each wrong part, and the agent corrects it at once. Koba checks it again.
+104. **Only the result of the program ends a turn.** Claude Code calls the hook `Stop` also before the structured output, and
+    then it asks the agent for this output. So `Stop` says nothing about the end of a step. `claude.pl` writes one line
+    `result`, after its Claude ended, because the next step uses the same worktree.
+105. **`is_error` and a missing output are two different things.** A session that never gives a correct output ends with
+    status 0 and without `is_error`. Then Koba asks one time, in the same conversation. An error has a name in the
+    stream: Koba waits after a limit or an overload (89), stops after an error of the account (91), and each other
+    error is a failure of the step. A Claude that ended without a result is also a failure.
+106. **The reset time of a limit is a number in `rate_limit_event`.** Koba uses it when the event says `rejected`, and reads
+    the text of Claude Code only when there is no number. No test saw a real limit.
+107. **On Rex, `claude.pl` waits for the next message after a turn without a handoff.** Koba writes it there with the keys of
+    Rex, as before, so this also works on another computer. A text that a person typed during the turn is dropped,
+    because it could mix with the message of Koba. After a handoff, or an error that no message can correct, it ends.
+108. **Koba looks if the owner trusts the repository.** With `--print`, Claude Code does not ask, and works also in a folder
+    without trust. But the files of a repository can run code, and only the owner may trust them. So `claude.pl` looks in
+    `.claude.json` of Claude Code for the worktree, the clone, and the folders above them. Without trust, or when it
+    cannot read this file, no session starts, and the run stops with the command that the owner must run one time. This is
+    true on Rex and headless.
+109. **The owner cannot write into a step that works.** "Write to Koba" gives the text to the next step, or says that the
+    agent works now. The tab and the page show `claude --resume ID` for the conversation after the step.
+110. **The page shows the same events live:** each text of Claude, each tool, each new try after an error of the server, and the
+    result. The commands, the content of files, and the raw stream stay out of the files of Koba, because they can have a
+    secret. Claude Code keeps the full conversation itself. The tab shows the start of each command. The current step
+    shows the last 3 events, and "Details of this run" shows more. The page has no keys for such a tab.
+111. **A sign of life of a tool is not a new line for the watch.** Claude Code sends one each 30 seconds, also for a command that
+    hangs. So the limits of 84 stay.
+112. **The cost of a step is the last total of its conversation,** now also on Rex. The total of Claude Code has the earlier
+    turns of a resumed conversation, so Koba does not add them.
+
 What waits, what ends it, and the longest time:
 
 | State | What ends it | Longest time | What the owner sees |
 |---|---|---|---|
-| Claude works | A handoff, or the watch | 15 minutes without a line, 4 hours in all | The last events |
+| Claude works | The end of its program with a result, or the watch | 15 minutes without a line, 4 hours in all | The last events |
 | Claude uses a tool, or has a background command | The end of the tool, or the watch | 60 minutes without a line, 4 hours in all | The last events |
 | A program works | Its status, or the watch | 60 minutes or its `Limit:` | The name of the step |
 | Headless, no place in the queue | The end of another agent | The limits of the agents before it | "starting" |
@@ -332,7 +374,8 @@ What waits, what ends it, and the longest time:
 | Overload of Claude | The next try | 12 tries, 1 hour | The error, and when Koba tries again |
 | Status 10, another person or a check | This person or check | No limit. After 24 hours one notification | What it waits for |
 | A question of Koba or of a step | The answer of the owner | No limit | The question, and one notification |
-| The terminal asks for trust | The owner | No limit | "The terminal asks something", and one notification |
+| No handoff after a turn | One more message of Koba, and then a failure of the step | As "Claude works" | The last events |
+| No trust in the repository | The owner runs `claude` one time, and then "Go on" | No limit | The command, and one notification |
 | Rex does not answer | Rex answers again | No limit, because the program can still work | After 5 minutes "Rex does not answer" |
 | A run that stopped with an error | "Go on" of the owner | No limit | The error, and one notification |
 
@@ -350,7 +393,7 @@ What waits, what ends it, and the longest time:
 - An agent has the same user account as Koba. The rules stop a mistake and not an attack, as in K17.
 - The question of Claude Code about the trust in a repository still needs the owner, one time for each repository.
 - A repository without checks has no evidence. Koba asks the owner before its first push.
-- An idle Claude program stays in each finished Claude tab, so that the owner can talk to it. This uses memory.
+- `.claude.json` is a file of Claude Code without a promise about its form. When the form changes, Koba finds no trust, and each run stops with this text.
 
 ## Criteria
 
@@ -586,4 +629,29 @@ Scenario: K23-AC47 Notifications
 Scenario: K23-AC48 No checks
   Given a repository without checks and without a program for step 9
   Then the form and the page say before step 12 that Koba will ask
+
+Scenario: K23-AC49 Structured result
+  Given a Claude step on Rex or headless
+  When its session ends with a structured output
+  Then this output is the handoff, and the tab shows readable text and no JSON
+
+Scenario: K23-AC50 A wrong output
+  Given a structured output that the schema permits and Koba does not
+  Then the hook refuses it with the name of each wrong part, and Koba does not get it
+
+Scenario: K23-AC51 No output
+  Given a session that ends without an error and without a structured output
+  Then Koba asks one time in the same conversation, and then the step fails
+
+Scenario: K23-AC52 One schema
+  Given each step from 1 to 20
+  Then its schema permits only what the check of Koba knows, and asks for what the later steps need
+
+Scenario: K23-AC53 Trust
+  Given a repository without the trust of the owner
+  Then no session starts, and the run stops with the command that asks for the trust
+
+Scenario: K23-AC54 Live events
+  Given a session that works
+  Then the page shows its texts and its tools, and no command and no content of a file
 ```

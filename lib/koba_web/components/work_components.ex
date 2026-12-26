@@ -349,9 +349,11 @@ defmodule KobaWeb.WorkComponents do
   @doc "The last events of an agent, and how to continue its conversation in a terminal."
   attr :run, :map, required: true
   attr :conversation, :string, default: nil
+  attr :last, :integer, default: 12
 
   def agent_events(assigns) do
-    assigns = assign(assigns, :events, assigns.run.events |> Enum.reverse() |> Enum.take(12))
+    events = assigns.run.events |> Enum.reverse() |> Enum.take(assigns.last)
+    assigns = assign(assigns, :events, events)
 
     ~H"""
     <ol class="space-y-1 text-xs">
@@ -452,7 +454,11 @@ defmodule KobaWeb.WorkComponents do
       <.button variant="outline" size="sm" phx-click="work-show" phx-value-id={@run.id}>
         <.lucide name="lucide-app-window" class="mr-2" /> Open in the Rex app
       </.button>
-      <span :if={@screen} class="flex flex-wrap items-center gap-1 text-xs">
+      <%!-- The session of a step takes no keys. --%>
+      <span
+        :if={@screen && @run.mode == "single"}
+        class="flex flex-wrap items-center gap-1 text-xs"
+      >
         Send a key:
         <.button
           :for={key <- ~w(1 2 3 4 up down enter escape)}
@@ -564,6 +570,11 @@ defmodule KobaWeb.WorkComponents do
   defp event_name(%{"event" => "PermissionRequest", "tool" => tool}), do: "Asks for #{tool}"
   defp event_name(%{"event" => "note"}), do: "Note"
   defp event_name(%{"event" => "failed"}), do: "Error"
+  defp event_name(%{"event" => "say"}), do: "Claude"
+  defp event_name(%{"event" => "retry"}), do: "No answer"
+  defp event_name(%{"event" => "result", "error" => _}), do: "Error"
+  defp event_name(%{"event" => "result"}), do: "Result"
+  defp event_name(%{"event" => "refused", "tool" => "StructuredOutput"}), do: "Wrong result"
   defp event_name(%{"tool" => tool}), do: tool
   defp event_name(%{"event" => event}), do: event
 end

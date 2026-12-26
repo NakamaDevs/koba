@@ -92,3 +92,24 @@ No code of a page changed, so there are no new pictures.
 | [rex-silent-375-light](rex-silent-375-light.png), [rex-silent-1280-dark](rex-silent-1280-dark.png) | Rex does not answer, and no checks |
 | [rule-375-light](rule-375-light.png), [rule-1280-dark](rule-1280-dark.png) | A rule stops step 12 |
 | [no-checks-375-light](no-checks-375-light.png), [no-checks-1280-dark](no-checks-1280-dark.png) | The form of a repository without checks |
+
+## Finding 8, structured steps, 2026-12-26
+
+Real sessions of Claude Code 2.1.358 with the smallest model, in a synthetic repository with a local remote. They
+cost about 0.12 dollars in all.
+
+| Case | What the real program does |
+|---|---|
+| `git push`, `git -C ../work push`, `rex ls`, and a named deploy program, with only the hook | Each one is refused, and the remote did not change |
+| `AskUserQuestion` | The tool does not exist in this mode |
+| `--resume` with a new message | The same conversation goes on, and its cost has the earlier turns |
+| A turn without the output | `Stop` comes first, and then Claude Code asks for the output by itself |
+| An output that the hook refuses | The agent gets the reason, and corrects it. When each one is refused, the end has status 0, `is_error` false, and no `structured_output` |
+| No connection to the server | Lines `api_retry`, then `is_error` true, `error` `server_error`, and status 1 |
+| A model that does not exist | `is_error` true, `error` `model_not_found`, and status 1 |
+| A conversation that does not exist | `is_error` true, without an `error`, and status 1 |
+| A command that does not end | A sign of life each 30 seconds. After `TERM`, status 143 and no line `result` |
+| A folder without trust | The test before this work did not ask for the trust, so Koba looks for it now |
+
+After the code, `claude.pl` ran with real sessions and the real schemas of steps 3, 7, and 10. Each one gave a result
+that Koba accepts. In step 7, the hook refused a wrong evidence, and the agent corrected it.

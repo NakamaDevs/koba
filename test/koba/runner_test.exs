@@ -557,15 +557,6 @@ defmodule Koba.RunnerTest do
     assert List.last(steps(run)) == {6, "program", "failed"}
   end
 
-  test "K17-AC8 the question about the trust shows in the page", %{root: root} do
-    run = middle!(root, "rex")
-    File.write!(Path.join(root, "silent"), "")
-    launch!(run)
-    run = look_for(run.id, &(&1.state == "asks"))
-    assert run.step == 7
-    assert run.block == Repo.get_by!(Attempt, run_id: run.id, step: 7).block
-  end
-
   test "the owner tests what no program can test", %{root: root} do
     run = middle!(root, "headless")
     third = run |> Attempts.list() |> Enum.at(2)

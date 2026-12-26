@@ -124,6 +124,28 @@ defmodule KobaWeb.StoryLiveTest do
     refute has_element?(view, "#decision")
   end
 
+  test "K23-AC54 the page shows what the session does now", %{conn: conn} do
+    events =
+      for {event, more} <- [
+            {"UserPromptSubmit", %{"text" => "Do the step"}},
+            {"say", %{"text" => "I read the spec."}},
+            {"PreToolUse", %{"tool" => "Bash", "text" => "Run the tests"}},
+            {"retry", %{"text" => "Claude does not answer (server_error). Try 1 of 10."}}
+          ],
+          do: Map.merge(%{"event" => event, "at" => 1_798_279_200}, more)
+
+    run = run!(%{step: 7, events: events}, [{7, "claude", "working", []}])
+    view = open(conn)
+    assert has_element?(view, "#live-events li:first-child", "Try 1 of 10.")
+    assert has_element?(view, "#live-events li", "Run the tests")
+    assert has_element?(view, "#live-events li", "I read the spec.")
+    refute has_element?(view, "#live-events li", "Do the step")
+
+    result = %{"event" => "result", "at" => 1_798_279_300, "text" => "All good."}
+    Work.update(run, events: events ++ [result])
+    assert has_element?(view, "#live-events li:first-child", "Result")
+  end
+
   test "K23-AC30 a question that does not stop the work yet", %{conn: conn} do
     run =
       run!(%{step: 5}, [{3, "claude", "done", said("Good.")}, {5, "claude", "working", []}])

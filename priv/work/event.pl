@@ -3,7 +3,8 @@
 #   perl event.pl            a hook
 #   perl event.pl step 7 …   the step that the agent works on
 #   perl event.pl ask FILE   questions for the owner, as docs/specs/k21-questions.md says
-#   perl event.pl handoff FILE  the result of a step, as docs/specs/k23-steps-to-the-end.md says
+#   perl event.pl result FILE   the end of a turn of a step, from claude.pl
+#   perl event.pl say|retry TEXT  what claude.pl read in the stream
 #   perl event.pl program FILE  the result of program.pl
 #   perl event.pl review FILE   the digests of the changed files, from gate.pl
 #   perl event.pl note|failed TEXT
@@ -33,9 +34,11 @@ if ($kind) {
         $line{questions} = questions(@words);
         $line{text} = join(' ', map { $_->{question} } @{ $line{questions} });
     }
-    if ($kind eq 'handoff') {
-        $line{handoff} = handoff(@words);
-        $line{text} = $line{handoff}{summary};
+    if ($kind eq 'result') {
+        open(my $in, '<:raw', $words[0] // '') or die "Koba cannot read the result\n";
+        %line = (%line, %{ JSON::PP->new->utf8->decode(do { local $/; <$in> }) });
+        my $resets = ($line{error} // '') eq 'rate_limit' && !$line{resets} && resets($line{text});
+        $line{resets} = $resets if $resets;
     }
     if ($kind eq 'program') {
         $line{result} = program(@words);
@@ -80,9 +83,10 @@ else {
     my $tool = $data->{tool_name} // '';
     my $steps = -e dirname($0) . '/refused';
     my $reason = $steps && ($data->{hook_event_name} // '') eq 'PreToolUse'
-        && refused($tool, $input->{command});
+        && ($tool eq 'StructuredOutput' ? wrong($input) : refused($tool, $input->{command}));
     if ($reason) {
         $line{event} = 'refused';
+        $line{text} = $reason if $tool eq 'StructuredOutput';
         $answer = {
             hookSpecificOutput => {
                 hookEventName            => 'PreToolUse',
@@ -117,7 +121,6 @@ print JSON::PP->new->ascii->canonical->encode($answer) if $answer;
 open(my $file, '>>', dirname($0) . '/events.jsonl') or exit 0;
 syswrite($file, JSON::PP->new->ascii->canonical->encode(\%line) . "\n");
 print "Koba has the question. Now stop, so that the owner can answer.\n" if ($kind // '') eq 'ask';
-print "Koba has the handoff. Now stop, because this step is done.\n" if ($kind // '') eq 'handoff';
 
 close $file;
 
@@ -347,23 +350,17 @@ sub git {
     return @lines;
 }
 
-# The check of a handoff. Koba.Work.Handoff does the same one, with the same words.
-sub handoff {
-    my ($path) = @_;
-    die "Usage: handoff FILE\n" unless defined $path && @_ == 1;
-    open(my $in, '<:raw', $path) or die "Koba cannot read $path\n";
-    my $text = do { local $/; <$in> } // '';
+# The parts of a structured output that the schema permits and Koba does not. Koba.Work.Handoff does
+# the same check, with the same words.
+sub wrong {
+    my ($data) = @_;
     my $step = 0;
-    if (open(my $number, '<', dirname($0) . '/step-number')) { $step = (<$number> // 0) + 0 }
-    my $data = eval { JSON::PP->new->utf8->allow_nonref->decode($text) };
-    my @errors =
-          length $text > 6000 ? 'the file has more than 6,000 bytes'
-        : $@                  ? 'the file is not JSON'
-        : ref $data ne 'HASH' ? 'the file is not an object'
-        :                       handoff_errors($data, $step);
-    die join('', map { "$_\n" } @errors,
-        'Koba got no handoff. Correct the file, and call handoff again.') if @errors;
-    return $data;
+    if (open(my $number, '<', dirname($0) . '/step-number')) {
+        local $/ = "\n";
+        $step = (<$number> // 0) + 0;
+    }
+    my @errors = handoff_errors($data, $step);
+    return @errors && join("\n", @errors, 'Koba did not take the result. Correct it, and give it again.');
 }
 
 # A program cannot correct its handoff, so a wrong one makes the step fail.
@@ -374,7 +371,6 @@ sub program {
     my $result = JSON::PP->new->utf8->decode(do { local $/; <$in> });
     my $data = $result->{handoff};
     my @errors = ref $data ne 'HASH' ? 'the file is not an object'
-        : length JSON::PP->new->utf8->encode($data) > 6000 ? 'the file has more than 6,000 bytes'
         : handoff_errors($data, $result->{step} // 0);
     if (@errors) {
         my $text = "The handoff of the program is wrong: $errors[0]";
@@ -388,6 +384,7 @@ sub program {
 
 sub handoff_errors {
     my ($data, $step) = @_;
+    return 'the handoff has more than 6,000 bytes' if length JSON::PP->new->utf8->encode($data) > 6000;
     my @results = qw(done nothing_to_do changes_needed failed);
     my $result = $data->{result};
     my @errors =

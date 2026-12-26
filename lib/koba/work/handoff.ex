@@ -80,26 +80,16 @@ defmodule Koba.Work.Handoff do
   # These sources exist only after a return or a correction, so their absence is not news.
   @sometimes [{8, 11}, {10, 10}, {10, 11}, {12, 11}, {16, 11}]
 
-  def limit, do: @limit
   def reasons, do: @reasons
   def needs, do: @needs
 
-  @doc "Reads the text of a handoff."
-  def parse(text, step) when byte_size(text) <= @limit do
-    case Jason.decode(text) do
-      {:ok, data} -> check(data, step)
-      {:error, _} -> {:error, ["the file is not JSON"]}
-    end
-  end
-
-  def parse(_text, _step), do: {:error, ["the file has more than 6,000 bytes"]}
-
   @doc "Gives only the parts that Koba knows, or each wrong part."
-  def check(%{} = data, step) do
-    data = Map.merge(Map.new(@lists, &{&1, []}), data)
+  def check(%{} = given, step) do
+    data = Map.merge(Map.new(@lists, &{&1, []}), given)
 
     errors =
-      result(data["result"], step) ++
+      size(given) ++
+        result(data["result"], step) ++
         summary(data["summary"]) ++
         list(data["decisions"], "decisions", 20, &decision/2) ++
         list(data["files"], "files", 100, &file/2) ++
@@ -140,6 +130,13 @@ defmodule Koba.Work.Handoff do
     do: %{handoff | "decisions" => Enum.map(decisions, &Map.take(&1, ~w(text evidence)))}
 
   defp short(handoff), do: handoff
+
+  defp size(data),
+    do:
+      if(byte_size(Jason.encode!(data)) > @limit,
+        do: ["the handoff has more than 6,000 bytes"],
+        else: []
+      )
 
   defp result(nil, _step), do: ["result is missing"]
   defp result("changes_needed", 10), do: []

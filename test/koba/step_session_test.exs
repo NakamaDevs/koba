@@ -5,7 +5,7 @@ defmodule Koba.StepSessionTest do
   import Koba.AgentFixture
 
   alias Koba.{Command, Repo, Work}
-  alias Koba.Work.{Attempt, Attempts, Handoff, Run}
+  alias Koba.Work.{Attempt, Attempts, Handoff, Run, Schema}
 
   setup do
     %{root: agents!()}
@@ -100,10 +100,10 @@ defmodule Koba.StepSessionTest do
       assert prompt =~ "Read the ticket and its comments first"
     end
 
-    test "each example of a handoff is right" do
+    test "K23-AC49 the result is the structured output, and the schema describes it" do
       {:ok, prompt} = Work.step_prompt(run!(), 7, [])
-      [example] = Regex.run(~r/^\{"result".*?\}\]\}$/ms, prompt)
-      assert {:ok, %{"questions" => [%{"needed_step" => 7}]}} = Handoff.parse(example, 7)
+      assert prompt =~ "give your result with the tool StructuredOutput"
+      refute prompt =~ ~s("result")
     end
 
     test "K23-AC10 names the missing condition until the step is done" do
@@ -191,25 +191,138 @@ defmodule Koba.StepSessionTest do
 
     prompt = read(root, "claude.prompt")
     assert prompt =~ "Do the step"
-    assert prompt =~ "#{started.folder}/handoff FILE"
-    refute prompt =~ "/ask FILE"
+    refute prompt =~ " FILE"
 
     assert File.read!(Path.join(started.folder, "step-number")) == "7\n"
-    refute File.exists?(Path.join(started.folder, "ask"))
+    for name <- ~w(ask handoff), do: refute(File.exists?(Path.join(started.folder, name)))
+    schema = started.folder |> Path.join("schema.json") |> File.read!() |> Jason.decode!()
+    assert schema == Schema.of(7)
+    assert args =~ "--output-format\nstream-json\n"
+    assert args =~ "--permission-prompts\nnone\n"
     refute File.exists?(Path.join(Path.dirname(started.folder), "events.jsonl"))
     assert File.read!(Path.join(started.folder, "events.jsonl")) =~ "UserPromptSubmit"
     assert File.read!(Path.join(started.folder, "koba")) =~ " #{started.run.id}\n"
   end
 
-  test "the program of the attempt takes the handoff of its step", %{root: root} do
-    for {step, right?} <- [{10, true}, {7, false}] do
-      %{folder: folder} = start!(root, step, %{number: "#{step}"})
-      file = Path.join(root, "handoff.json")
-      File.write!(file, Jason.encode!(%{result: "changes_needed", summary: "One defect"}))
-      {output, status} = Command.run([Path.join(folder, "handoff"), file])
-      assert status == 0 == right?, output
-      assert output =~ "Koba has the handoff" == right?
+  defp events(folder) do
+    for line <-
+          folder |> Path.join("events.jsonl") |> File.read!() |> String.split("\n", trim: true),
+        do: Jason.decode!(line)
+  end
+
+  defp stream!(root, step, lines),
+    do:
+      File.write!(
+        Path.join(root, "stream.#{step}"),
+        Enum.map(lines, &(Jason.encode!(&1) <> "\n"))
+      )
+
+  defp says(parts, more \\ %{}),
+    do: Map.merge(%{type: "assistant", message: %{content: List.wrap(parts)}}, more)
+
+  for place <- ~w(rex headless) do
+    test "K23-AC49 K23-AC54 the terminal has text, and Koba gets the result, #{place}",
+         %{root: root} do
+      stream!(root, 7, [
+        %{type: "system", subtype: "init"},
+        says(%{type: "text", text: "I read \e]0;title\athe spec ✓"}),
+        says(%{
+          type: "tool_use",
+          name: "Bash",
+          input: %{command: "echo SECRET", description: "Say"}
+        }),
+        %{
+          type: "user",
+          message: %{content: [%{type: "tool_result", is_error: false, content: "CONTENT"}]}
+        },
+        %{
+          type: "user",
+          message: %{content: [%{type: "tool_result", is_error: true, content: "Not\nfound"}]}
+        },
+        says(%{type: "text", text: "INSIDE"}, %{parent_tool_use_id: "a"}),
+        %{
+          type: "system",
+          subtype: "api_retry",
+          error: "server_error",
+          attempt: 1,
+          max_retries: 10
+        }
+      ])
+
+      started = start!(root, 7, %{place: unquote(place)})
+      assert started.status == 0, started.output
+      assert started.output =~ "I read ]0;titlethe spec ✓"
+      assert started.output =~ "→ Bash echo SECRET"
+      assert started.output =~ "✗ Not found"
+      assert started.output =~ "Result: done. Good."
+      assert started.output =~ "claude --resume #{started.attempt.id}"
+      for text <- ["CONTENT", "INSIDE", "{\"", "\e"], do: refute(started.output =~ text)
+
+      events = events(started.folder)
+      assert [%{"text" => "I read" <> _}] = Enum.filter(events, &(&1["event"] == "say"))
+      assert [%{"text" => text}] = Enum.filter(events, &(&1["event"] == "retry"))
+      assert text == "Claude does not answer (server_error). Try 1 of 10."
+
+      assert %{"event" => "result", "handoff" => %{"result" => "done"}, "cost" => 0.25} =
+               List.last(events)
+
+      refute File.read!(Path.join(started.folder, "events.jsonl")) =~ ~r/SECRET|CONTENT|INSIDE/
     end
+  end
+
+  test "K23-AC50 the hook refuses a wrong output, and Koba does not get it", %{root: root} do
+    File.write!(Path.join(root, "handoff.7"), ~s({"result":"changes_needed","summary":"One"}))
+    %{folder: folder, status: status} = start!(root, 7)
+    assert status == 1
+    assert read(root, "handoff.log") =~ "result can be changes_needed only in step 10"
+    result = List.last(events(folder))
+    assert result["event"] == "result"
+    refute Map.has_key?(result, "handoff") or Map.has_key?(result, "error")
+    assert start!(root, 10, %{number: "10"}).status == 0
+  end
+
+  test "K23-AC51 on Rex the next message goes into the same conversation", %{root: root} do
+    run = run!(%{clone: Path.join(root, "workspace/repo"), place: "rex"})
+    {:ok, attempt} = Attempts.start(run, [], 7, "claude")
+    {:ok, command} = Work.step_command(run, attempt, "start", "Do the step")
+    File.write!(Path.join(root, "forget"), "")
+    input = Path.join(root, "input")
+    File.write!(input, "\nGive your result now\nAnother line\n")
+    assert {output, 0} = Command.run(command, env: Work.environment(), input: input)
+    assert output =~ "Koba writes the next message here."
+    assert read(root, "claude.args") =~ "--resume\n#{attempt.id}\n"
+    assert read(root, "claude.prompt") == "Give your result now\n"
+    folder = Path.join(root, "home/.koba/runs/#{run.id}/#{attempt.id}")
+    results = Enum.filter(events(folder), &(&1["event"] == "result"))
+    assert Enum.map(results, &Map.has_key?(&1, "handoff")) == [false, true]
+
+    # Koba ends the attempt after two turns without a result, so its program ends too.
+    File.write!(Path.join(root, "mute"), "")
+    File.write!(input, "One\nTwo\nThree\n")
+    File.write!(Path.join(root, "turns"), "")
+    assert {_, 1} = Command.run(command, env: Work.environment(), input: input)
+    assert read(root, "turns") == "x\nx\n"
+  end
+
+  test "K23-AC40 the number of the reset wins, and a broken program has an error", %{root: root} do
+    limit = %{status: "rejected", resetsAt: 1_900_000_000}
+
+    stream!(root, 7, [
+      %{type: "rate_limit_event", rate_limit_info: limit},
+      says([], %{error: "rate_limit"}),
+      %{type: "result", is_error: true, result: "Limit · resets 3pm"}
+    ])
+
+    File.write!(Path.join(root, "break"), "")
+    %{folder: folder, status: 1} = start!(root, 7)
+
+    assert %{"error" => "rate_limit", "resets" => 1_900_000_000, "text" => "Limit" <> _} =
+             List.last(events(folder))
+
+    File.rm!(Path.join(root, "stream.7"))
+    %{folder: folder, status: 1} = start!(root, 7, %{number: "8"})
+    assert %{"error" => "ended", "text" => text} = List.last(events(folder))
+    assert text =~ "ended with the status 1 and without a result. It broke"
   end
 
   test "only steps 1 to 3 get the file of the ticket", %{root: root} do
@@ -252,7 +365,7 @@ defmodule Koba.StepSessionTest do
         settings = started.folder |> Path.join("settings.json") |> File.read!() |> Jason.decode!()
         permissions = settings["permissions"]
         assert Map.keys(permissions) == ~w(allow deny)
-        assert permissions["allow"] == ["Bash(#{started.folder}/handoff:*)"]
+        assert permissions["allow"] == []
 
         for rule <- [
               "Bash(git push:*)",

@@ -1,11 +1,12 @@
 # Starts an agent for a ticket, on the computer that has the repository. Koba puts the text of
-# event.pl and worktree.sh into it, and for step 10 also gate.pl.
+# event.pl, claude.pl, and worktree.sh into it, and for step 10 also gate.pl.
 #
 #   sh -c "$(cat start.sh)" koba ID CLONE FOLDER BRANCH PLACE START|RESUME MAY_PUSH NAME PROMPT PORT \
-#     DEFAULT_BRANCH [ATTEMPT STEP PROGRAMS FIRST_BASE]
+#     DEFAULT_BRANCH [ATTEMPT STEP PROGRAMS FIRST_BASE SCHEMA]
 #
-# A run with steps gives the last four. ATTEMPT is also the ID of the conversation. PROGRAMS has one
+# A run with steps gives the last five. ATTEMPT is also the ID of the conversation. PROGRAMS has one
 # line for each program that only Koba starts. FIRST_BASE is where the branch started before a push.
+# SCHEMA is the form of the result.
 set -eu
 id=$1 clone=$2 folder=$3 branch=$4 place=$5 how=$6 may_push=$7 name=$8 prompt=$9 port=${10}
 default=${11} attempt=${12:-} step=${13:-} programs=${14:-} first=${15:-}
@@ -19,14 +20,16 @@ cat > "$run/event.pl" <<'KOBA_EVENT'
 KOBA_EVENT
 words='step ask'
 if [ -n "$attempt" ]; then
-  words=handoff
+  words=
   echo "$step" > "$run/step-number"
   # This file also tells event.pl that only Koba pushes, releases, and deploys.
   printf '%s\n' "$programs" > "$run/refused"
-  # Headless, a command in the background has the same time as another command.
+  printf '%s\n' "${16}" > "$run/schema.json"
+  cat > "$run/claude.pl" <<'KOBA_CLAUDE'
+@CLAUDE@
+KOBA_CLAUDE
+  # With --print, a command in the background has the same time as another command.
   export CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=3600000
-  # The tab keeps the name that Koba gave it.
-  export CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1
 fi
 for word in $words; do
   printf '#!/bin/sh\nexec perl "%s/event.pl" %s "$@"\n' "$run" "$word" > "$run/$word"
@@ -62,7 +65,7 @@ done
 allow='"Bash('$run'/step:*)","Bash('$run'/ask:*)"'
 if [ -n "$attempt" ]; then
   rule=deny
-  allow='"Bash('$run'/handoff:*)"'
+  allow=
   rules=$rules',"Bash(rex:*)","Bash(gh workflow run:*)","AskUserQuestion"'
   # A strange character can make the settings wrong. event.pl refuses all of these programs.
   rules=$rules$(sed -n 's/^[A-Za-z0-9_.\/: -]\{1,\}$/,"Bash(&:*)"/p' "$run/refused" | tr -d '\n')
@@ -83,11 +86,6 @@ if [ "$how" = start ] && [ -n "$attempt" ]; then
 
 The ticket with its comments is in $all/ticket.md" ;;
   esac
-  prompt="$prompt
-
-Give the file of the handoff to Koba:
-$run/handoff FILE"
-  set -- --session-id "$attempt"
 elif [ "$how" = start ]; then
   cat > "$run/ask.txt" <<KOBA_ASK
 When you need a decision of the owner, write a JSON file in your scratch folder, and give it to Koba:
@@ -121,7 +119,12 @@ $run/step 7 \"Write the tests\"
 $(cat "$run/ask.txt")"
   set -- --session-id "$id"
 else
-  set -- --resume "${attempt:-$id}"
+  set -- --resume "$id"
+fi
+
+if [ -n "$attempt" ]; then
+  printf '%s\n' "$prompt" > "$run/prompt"
+  exec perl "$run/claude.pl" "$place" "$attempt" "$how" "$name" "$clone"
 fi
 set -- "$@" --settings "$run/settings.json" --name "$name"
 

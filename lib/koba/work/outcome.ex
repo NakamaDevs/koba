@@ -9,8 +9,8 @@ defmodule Koba.Work.Outcome do
   # Claude Code ends a turn with these errors, and another try of the step does not help.
   @account ~w(authentication_failed oauth_org_not_allowed account_on_hold billing_error
               model_not_found cloud_credential_error)
-  # The step itself caused these.
-  @step ~w(invalid_request max_output_tokens)
+  # The same conversation goes on after these. `claude.pl` has the same list.
+  @again ~w(rate_limit overloaded server_error unknown)
   # Minutes until the next turn, without a reset time.
   @limited 30
   @overloaded 5
@@ -18,11 +18,10 @@ defmodule Koba.Work.Outcome do
 
   @doc """
   Gives nil when there is no new line. Otherwise it gives the changes of the attempt, and what is
-  necessary now: nil, `:remind` when the handoff is missing, or `:asks` when the terminal has a
-  question. An attempt that ended has `finished_at`.
+  necessary now: nil, or `:remind` when the handoff is missing. An attempt that ended has `finished_at`.
   """
-  def read(text, attempt, place) do
-    known = %{seen: attempt.seen, state: attempt.state, step: attempt.step, place: place}
+  def read(text, attempt) do
+    known = %{seen: attempt.seen, state: attempt.state, step: attempt.step, place: "step"}
 
     with %{} = found <- Events.changes(text, known) do
       changes = Map.take(found, [:events, :seen, :message])
@@ -32,7 +31,7 @@ defmodule Koba.Work.Outcome do
       {more, now} =
         if found.state == "failed",
           do: {failed(found.message), nil},
-          else: outcome(attempt, found, text, place)
+          else: outcome(attempt, found, text)
 
       proof = Map.merge(proof, more[:proof] || %{})
       more = if proof == %{}, do: more, else: Map.put(more, :proof, proof)
@@ -44,33 +43,41 @@ defmodule Koba.Work.Outcome do
   def failed(message),
     do: %{state: "failed", message: message, finished_at: DateTime.utc_now(:second)}
 
-  defp outcome(%{kind: "program"} = attempt, _found, text, _place) do
+  defp outcome(%{kind: "program"} = attempt, _found, text) do
     case Events.last(text, "program") do
       nil -> {%{state: "working"}, nil}
       event -> {program(event["result"], attempt.step), nil}
     end
   end
 
-  defp outcome(attempt, %{state: state}, text, place) when state in ~w(waits ended) do
-    handoff = Events.last(text, "handoff")
+  defp outcome(attempt, %{state: "waits"}, text) do
     events = Events.all(text)
-    trouble = state == "waits" && Events.trouble(events)
+    handoff = Events.last(text, "result")["handoff"]
+    trouble = Events.trouble(events)
+    cost = events |> Enum.map(&(&1["cost"] || 0)) |> Enum.max()
 
-    cond do
-      handoff -> {claude(handoff["handoff"], attempt.step), nil}
-      trouble -> {trouble(trouble), nil}
-      # The end of the command starts the next turn. A headless program that ended has no such turn.
-      state == "waits" and place == "rex" and Events.busy?(events) -> {working(), nil}
-      state == "ended" -> {failed("The session ended without a handoff."), nil}
-      attempt.reminded -> {failed("The agent gave no handoff, also after a second request."), nil}
-      true -> {Map.put(working(), :reminded, true), :remind}
-    end
+    {changes, now} =
+      cond do
+        handoff ->
+          {claude(handoff, attempt.step), nil}
+
+        trouble ->
+          {trouble(trouble), nil}
+
+        attempt.reminded ->
+          {failed("The agent gave no handoff, also after a second request."), nil}
+
+        true ->
+          {Map.put(working(), :reminded, true), :remind}
+      end
+
+    # The total of Claude Code has all turns of the conversation.
+    {Map.put(changes, :cost, max(cost, attempt.cost)), now}
   end
 
-  defp outcome(_attempt, %{state: "asks"}, _text, _place), do: {working(), :asks}
   # A note of the start is not a word of the agent.
-  defp outcome(_attempt, %{state: "starting"}, _text, _place), do: {%{}, nil}
-  defp outcome(_attempt, _found, _text, _place), do: {working(), nil}
+  defp outcome(_attempt, %{state: "starting"}, _text), do: {%{}, nil}
+  defp outcome(_attempt, _found, _text), do: {working(), nil}
 
   # A new turn started, so Koba does not start one.
   defp working, do: %{state: "working", resume_at: nil}
@@ -82,10 +89,14 @@ defmodule Koba.Work.Outcome do
           "The sign-in of Claude Code ended. Run `claude auth login`, and then go on. #{text}"
         )
 
+      # The text has the command for the owner.
+      error == "not_trusted" ->
+        stopped(text)
+
       error in @account ->
         stopped("Claude Code cannot work with this account or model. #{text}")
 
-      error in @step or event["count"] >= @turns ->
+      error not in @again or event["count"] >= @turns ->
         failed(text)
 
       event["resets"] ->

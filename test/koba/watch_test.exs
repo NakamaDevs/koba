@@ -48,7 +48,7 @@ defmodule Koba.WatchTest do
   end
 
   defp json(line), do: Jason.encode!(line)
-  defp hook(name, more \\ %{}), do: Map.put(more, :hook_event_name, name)
+  defp hook(name, more), do: Map.put(more, :hook_event_name, name)
   defp error(name, text), do: hook("StopFailure", %{error: name, last_assistant_message: text})
   defp tool(name, id), do: hook(name, %{tool_name: "Bash", tool_use_id: id})
   defp attempts(run), do: Attempts.list(run)
@@ -153,9 +153,8 @@ defmodule Koba.WatchTest do
 
   test "K23-AC40 a headless session goes on by itself after the limit", %{root: root} do
     at = System.os_time(:second) - 120
-    line = %{event: "StopFailure", error: "rate_limit", text: "limit", at: at, resets: at + 62}
+    line = %{event: "result", error: "rate_limit", text: "limit", at: at, resets: at + 62}
     # This line comes directly, because a text has no seconds.
-    File.write!(Path.join(root, "do.2"), "")
     hang!(root, [[error("server_error", "API Error: 529 Overloaded")]])
     File.write!(Path.join(root, "exits"), "")
     run = start!("headless")
@@ -168,6 +167,7 @@ defmodule Koba.WatchTest do
     Attempts.update(attempt, resume_at: DateTime.utc_now(:second))
     Repo.get!(Work.Run, run.id)
     wait_until(fn -> Process.whereis(Koba.Work.Server) != nil end)
+    File.rm!(Path.join(root, "exits"))
     look_for(run.id, fn run -> hd(attempts(run)).state == "done" end)
     assert read(root, "prompt.2") =~ "Claude works again"
     assert hd(attempts(run)).attempt == 1
@@ -181,16 +181,15 @@ defmodule Koba.WatchTest do
     assert [%{state: "working", reminded: false}] = stays(run)
     refute read(root, "rex.log") =~ "Koba has no handoff of this step"
 
-    # The end of the command starts the next turn, and now a missing handoff counts.
+    # The end of the command starts the next turn, and the program ends without a result.
     [attempt] = attempts(run)
     folder = Path.join(root, "home/.koba/runs/#{run.id}/#{attempt.id}")
+    File.write!(Path.join(folder, "result.json"), json(%{text: "Done"}))
 
-    for line <- [hook("UserPromptSubmit"), hook("Stop", %{background_tasks: []})] do
-      File.write!(Path.join(root, "line"), json(line))
-      System.shell("perl '#{folder}/event.pl' < '#{root}/line'")
-    end
+    System.cmd("perl", [Path.join(folder, "event.pl"), "result", Path.join(folder, "result.json")])
 
     look_for(run.id, fn run -> hd(attempts(run)).reminded end)
+    assert read(root, "rex.log") =~ "Koba has no handoff of this step"
   end
 
   defp program!(root, name, text) do
@@ -296,11 +295,21 @@ defmodule Koba.WatchTest do
     told(run, "Step 2 needs your answer.")
   end
 
-  test "K23-AC47 one notification when the terminal asks", %{root: root} do
-    touch!(root, "silent")
-    run = start!("rex")
-    look_for(run.id, &(&1.state == "asks"))
-    told(run, "The terminal of step 2 asks something.")
+  for place <- ~w(rex headless) do
+    test "K23-AC53 without the trust of the owner no session starts, #{place}", %{root: root} do
+      File.rm!(Path.join(root, "home/.claude.json"))
+      run = start!(unquote(place))
+      run = look_for(run.id, & &1.finished_at)
+      assert run.message =~ "Run `claude` one time in #{Path.join(root, "workspace/repo")}"
+      assert [%{state: "stopped"}] = attempts(run)
+      refute File.exists?(Path.join(root, "turns"))
+      told(run, "Step 2 stopped with an error.")
+
+      trust = %{projects: %{Path.join(root, "workspace/repo") => %{hasTrustDialogAccepted: true}}}
+      File.write!(Path.join(root, "home/.claude.json"), json(trust))
+      :ok = Work.say(run, nil, "Go on")
+      look_for(run.id, fn run -> Enum.any?(attempts(run), &(&1.state == "done")) end)
+    end
   end
 
   test "K23-AC47 one notification when the run failed, and when it is done", %{root: root} do

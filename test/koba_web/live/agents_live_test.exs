@@ -121,6 +121,10 @@ defmodule KobaWeb.AgentsLiveTest do
     {:ok, view, _} = live(conn, ~p"/tickets/example/repo/1")
     view |> element("#agent button", "Show the terminal") |> render_click()
     wait_until(fn -> has_element?(view, "[data-screen]", "1. Yes") end)
+    # The session of a step takes no keys, but an agent with one conversation does.
+    refute has_element?(view, "#agent button[phx-value-key]")
+    Work.update(Work.get(run.id), mode: "single")
+    wait_until(fn -> has_element?(view, "#agent button[phx-value-key='1']") end)
     view |> element("#agent button[phx-value-key='1']") |> render_click()
     assert read(root, "rex.log") =~ "-S mini send-key -s session:1 -b block:1 1\n"
   end

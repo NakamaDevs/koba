@@ -115,10 +115,6 @@ defmodule Koba.Work.Server do
       text != nil and koba != nil ->
         answered(state, koba, text)
 
-      open != nil and text != nil and open.kind != "program" and run.place == "rex" and
-          open.block != nil ->
-        {:reply, Rex.send_text(run, text), state}
-
       open != nil ->
         {:reply, {:error, "The agent works now. Stop it, or wait for its answer."}, state}
 

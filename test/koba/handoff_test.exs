@@ -1,7 +1,7 @@
 defmodule Koba.HandoffTest do
   use ExUnit.Case, async: true
 
-  alias Koba.Work.Handoff
+  alias Koba.Work.{Handoff, Schema}
 
   @base %{"result" => "done", "summary" => "The export works."}
   @examples "test/support/handoffs.json" |> File.read!() |> Jason.decode!()
@@ -24,52 +24,103 @@ defmodule Koba.HandoffTest do
     @base |> Map.put("questions", questions) |> Map.merge(example["change"])
   end
 
-  defp perl(folder, text, step) do
+  # The hook that Claude Code calls before it takes the structured output.
+  defp hook(folder, data, step) do
     File.write!(Path.join(folder, "step-number"), "#{step}\n")
-    File.write!(Path.join(folder, "handoff.json"), text)
-    program = Path.join(folder, "event.pl")
-    Koba.Command.run(["perl", program, "handoff", Path.join(folder, "handoff.json")])
+    File.write!(Path.join(folder, "refused"), "")
+    input = %{hook_event_name: "PreToolUse", tool_name: "StructuredOutput", tool_input: data}
+    File.write!(Path.join(folder, "hook.json"), Jason.encode!(input))
+
+    {output, 0} =
+      Koba.Command.run(["perl", Path.join(folder, "event.pl")],
+        input: Path.join(folder, "hook.json")
+      )
+
+    if output == "" do
+      []
+    else
+      %{"permissionDecision" => "deny", "permissionDecisionReason" => reason} =
+        Jason.decode!(output)["hookSpecificOutput"]
+
+      assert reason =~ "Correct it, and give it again."
+      reason |> String.split("\n") |> Enum.drop(-1)
+    end
   end
 
-  test "K23-AC14 K23-AC16 both programs find the same errors", %{folder: folder} do
+  test "K23-AC14 K23-AC16 K23-AC50 both programs find the same errors", %{folder: folder} do
     for %{"name" => name, "step" => step, "errors" => errors} = example <- @examples do
-      text = Jason.encode!(data(example))
-      {output, status} = perl(folder, text, step)
+      data = data(example)
+      assert {name, hook(folder, data, step)} == {name, errors}
 
-      case Handoff.parse(text, step) do
-        {:ok, _} ->
-          assert {name, errors} == {name, []}
-          assert {name, status} == {name, 0}
+      case Handoff.check(data, step) do
+        {:ok, _} -> assert {name, errors} == {name, []}
+        {:error, found} -> assert {name, found} == {name, errors}
+      end
+    end
+  end
 
-        {:error, found} ->
-          assert {name, found} == {name, errors}
-          assert status != 0
+  test "K23-AC50 the limit is 6,000 bytes", %{folder: folder} do
+    text = &%{"text" => String.duplicate("é", &1)}
+    evidence = List.duplicate(text.(140), 19)
+    base = Map.put(@base, "evidence", evidence)
+    left = 6_000 - byte_size(Jason.encode!(base))
+    good = Map.put(base, "order", String.duplicate("a", left - 11))
+    assert byte_size(Jason.encode!(good)) == 6_000
+    assert {:ok, _} = Handoff.check(good, 7)
+    assert hook(folder, good, 7) == []
 
-          assert {name, output |> String.split("\n", trim: true) |> Enum.drop(-1)} ==
-                   {name, errors}
+    long = Map.update!(good, "order", &(&1 <> "a"))
+    assert Handoff.check(long, 7) == {:error, ["the handoff has more than 6,000 bytes"]}
+    assert hook(folder, long, 7) == ["the handoff has more than 6,000 bytes"]
+  end
+
+  describe "K23-AC52 the schema" do
+    @known ~w(result summary decisions files evidence criteria findings data questions)
+
+    test "permits only what Koba knows, and asks for what the later steps need" do
+      for step <- 1..20 do
+        schema = Schema.of(step)
+        names = Map.keys(schema["properties"])
+        assert names -- @known == []
+        assert schema["required"] -- names == []
+        assert "criteria" in names == (step == 3)
+        assert "findings" in names == (step == 10)
+        assert "changes_needed" in schema["properties"]["result"]["enum"] == (step == 10)
+      end
+
+      assert Schema.of(3)["required"] == ~w(result summary criteria files)
+      assert Schema.of(9, "fix")["required"] == ~w(result summary files)
+    end
+
+    test "has the limits of the check" do
+      # Each text with the longest size that the schema permits, and each list with its most parts.
+      for step <- [3, 7, 10], {path, schema} <- parts(Schema.of(step), []) do
+        max = schema["maxLength"] || schema["maxItems"]
+        errors = check(step, put(path, value(schema, max + 1)))
+        assert Enum.any?(errors, &(&1 =~ "#{max}")), "#{inspect(path)}: #{inspect(errors)}"
       end
     end
 
-    # Only a good handoff becomes a line for Koba.
-    lines = folder |> Path.join("events.jsonl") |> File.read!() |> String.split("\n", trim: true)
-    assert length(lines) == Enum.count(@examples, &(&1["errors"] == []))
-    assert %{"event" => "handoff", "handoff" => %{"result" => "done"}} = Jason.decode!(hd(lines))
-  end
+    # The texts and the lists of a schema, with their places.
+    defp parts(%{"properties" => properties}, path),
+      do: Enum.flat_map(properties, fn {name, schema} -> parts(schema, path ++ [name]) end)
 
-  test "the limit is 6,000 bytes, and the file must be JSON", %{folder: folder} do
-    base = Jason.encode!(@base)
-    good = base <> String.duplicate(" ", 6_000 - byte_size(base))
-    assert {:ok, _} = Handoff.parse(good, 7)
-    assert {_, 0} = perl(folder, good, 7)
+    defp parts(%{"items" => items} = schema, path),
+      do: [{path, schema} | parts(items, path ++ [0])]
 
-    for {text, error} <- [
-          {good <> " ", "the file has more than 6,000 bytes"},
-          {"{", "the file is not JSON"},
-          {"[]", "the file is not an object"}
-        ] do
-      assert Handoff.parse(text, 7) == {:error, [error]}
-      assert {output, status} = perl(folder, text, 7)
-      assert status != 0 and output =~ error
+    defp parts(%{"maxLength" => _} = schema, path), do: [{path, schema}]
+    defp parts(_, _path), do: []
+
+    defp value(%{"type" => "string"}, size), do: String.duplicate("a", size)
+    defp value(_, size), do: List.duplicate("a", size)
+
+    defp put([], value), do: value
+    defp put([0 | path], value), do: List.duplicate(put(path, value), 2)
+    defp put([name | path], value), do: %{name => put(path, value)}
+
+    defp check(step, data) do
+      {:error, errors} = Handoff.check(data, step)
+      errors
     end
   end
 

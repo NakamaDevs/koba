@@ -114,6 +114,13 @@ defmodule KobaWeb.StoryComponents do
           Koba waits for your answer before step {@story.needed_step}.
         </p>
         <.progress value={@run.step * 5} class="h-2" aria-label="Steps" />
+        <div
+          :if={@run.state == "working" && @run.events != [] && session?(@story.current)}
+          id="live-events"
+          class="pt-1"
+        >
+          <.agent_events run={@run} last={3} />
+        </div>
       </section>
 
       <.agent_message
@@ -213,6 +220,8 @@ defmodule KobaWeb.StoryComponents do
     </div>
     """
   end
+
+  defp session?(attempt), do: attempt != nil and attempt.kind in ~w(claude fix)
 
   defp sentence(:works, step) when is_integer(step),
     do: "Koba goes on without your answer until step #{step}."

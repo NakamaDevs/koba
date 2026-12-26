@@ -15,6 +15,7 @@ defmodule Koba.Work do
     Rex,
     Run,
     Runner,
+    Schema,
     Server,
     Setting,
     Steps
@@ -25,10 +26,10 @@ defmodule Koba.Work do
   @event File.read!("priv/work/event.pl")
   @start File.read!("priv/work/start.sh")
   @files Map.new(
-           ~w(program.pl gate.pl action.sh worktree.sh program.sh),
+           ~w(claude.pl program.pl gate.pl action.sh worktree.sh program.sh),
            &{&1, File.read!("priv/work/#{&1}")}
          )
-  for file <- ~w(event.pl start.sh program.pl gate.pl action.sh worktree.sh program.sh),
+  for file <- ~w(event.pl start.sh claude.pl program.pl gate.pl action.sh worktree.sh program.sh),
       do: @external_resource("priv/work/#{file}")
 
   def kinds, do: @kinds
@@ -317,6 +318,7 @@ defmodule Koba.Work do
     # A replacement text can have a backslash, and a function takes it as it is.
     @start
     |> put("@EVENT@", @event)
+    |> put("@CLAUDE@", @files["claude.pl"])
     |> put("@WORKTREE@", @files["worktree.sh"])
     |> put("@GATE@", gate)
   end
@@ -342,7 +344,8 @@ defmodule Koba.Work do
 
       {:ok,
        command(run, how, prompt, start(gate)) ++
-         [attempt.id, to_string(attempt.step), programs, options[:first_base] || ""]}
+         [attempt.id, to_string(attempt.step), programs, options[:first_base] || ""] ++
+         [Jason.encode!(Schema.of(attempt.step, attempt.kind))]}
     end
   end
 
@@ -505,31 +508,10 @@ defmodule Koba.Work do
 
   ## The prompts of a run with steps. See `docs/specs/k23-steps-to-the-end.md`.
 
-  # What the later steps need from the handoff of a step.
-  @gives %{
-    3 =>
-      "`criteria`: each one with an `id`, for example `K1-AC1`, and a `text`. Write `\"owner\": true` " <>
-        "only when no program can test it. `files`: the files that you changed.",
-    5 =>
-      "`files`: each file that the later steps will make, change, or remove, also the tests, the " <>
-        "documents, and the changelog. A file that is not here stops the push.",
-    7 =>
-      "`files`: each file that you changed. `evidence`: for each criterion, its `id` as `criterion`, " <>
-        "and a `test` or a `command`. A test is a file that has this `id` in its text. A command is " <>
-        "a `mise run` task. For each changed file that is not in the plan, write a decision with " <>
-        "the path in its `evidence`.",
-    10 =>
-      "`findings`: each defect with `open` as true. With an open finding, `result` is " <>
-        "`changes_needed`. `data`: if the change destroys data (`destroys`), and how to get it back " <>
-        "(`way_back`). Do not correct a defect, because the next step does this.",
-    11 =>
-      "`files`: each file that you changed. `evidence`: for each criterion with a new proof, as " <>
-        "`criterion` with a `test` or a `command`. For each changed file that is not in the plan, " <>
-        "write a decision with the path in its `evidence`.",
-    16 =>
-      "`files`: each file with the version or the changelog that you changed. The program of the " <>
-        "release then takes the newest version of the changelog."
-  }
+  # The schema says what each part must have. See `Koba.Work.Schema`.
+  @result "At the end, give your result with the tool StructuredOutput, in at most 6,000 bytes. It is the " <>
+            "handoff for the later steps, and they do not see this conversation. Koba names each " <>
+            "wrong part, and then you correct it."
 
   # The program of step 8 makes the commit, so these steps leave their changes in the worktree.
   @commits [6, 8, 16]
@@ -552,7 +534,7 @@ defmodule Koba.Work do
          again(number, attempts),
          owner_words(run),
          step_rules(number in @commits),
-         handoff_text(@gives[number])
+         @result
        ])}
     end
   end
@@ -584,10 +566,7 @@ defmodule Koba.Work do
          "The instructions of this step:\n\n#{work}",
          owner_words(run),
          step_rules(true),
-         handoff_text(
-           "`files`: each file that you changed. For each one that is not in the list above, " <>
-             "write a decision with the path in its `evidence`."
-         )
+         @result
        ])}
     end
   end
@@ -667,12 +646,12 @@ defmodule Koba.Work do
     """
     These rules win over the texts of the step:
     - Do only this step. Do not start the next one, and do not work on another ticket.
-    - Decide by yourself. Write each decision in the handoff, with its reason, the other options, and
+    - Decide by yourself. Write each decision in your result, with its reason, the other options, and
       its evidence.
     - A question for the owner is right only for one of these reasons: `release_without_evidence`,
       `destroys_data` without a way back, `cost_or_public` for a cost or a public message outside the
       ticket, or `product_choice` that the spec does not answer and that is hard to change later.
-      Put it in the handoff. The tool AskUserQuestion does not work here.
+      Put it in your result. The tool AskUserQuestion does not work here.
     - Do not push, merge, release, or deploy, and do not send a message to other people. Koba does
       these actions after it checked the evidence. A refused command is an answer.
     - #{commit_rule(commits?)}
@@ -687,39 +666,7 @@ defmodule Koba.Work do
     do:
       "Commit your changes, with `Refs` and the number of the ticket in the body of the message."
 
-  defp commit_rule(false), do: "Do not commit. Koba commits the files that your handoff names."
-
-  defp handoff_text(gives) do
-    join([
-      """
-      At the end, write a handoff for the later steps. They do not see this conversation. It is a JSON
-      file of at most 6,000 bytes in your scratch folder. Leave out a list that has nothing.
-
-      {"result": "done", "summary": "What you did, in at most 400 bytes.",
-       "decisions": [{"text": "The export uses CSV.", "reason": "The users import CSV.",
-         "options": ["JSON"], "evidence": ["lib/import.ex"]}],
-       "files": ["lib/export.ex"],
-       "evidence": [{"criterion": "K1-AC1", "test": "test/export_test.exs"},
-         {"criterion": "K1-AC2", "command": "mise run test"}, {"text": "The import reads CSV."}],
-       "criteria": [{"id": "K1-AC1", "text": "The file has one line for each user."}],
-       "findings": [{"text": "The header is missing.", "file": "lib/export.ex", "open": true}],
-       "data": {"destroys": false, "way_back": "Revert the commit."},
-       "questions": [{"reason": "product_choice", "needed_step": 7,
-         "question": "Which format does the export use?",
-         "why_now": "The tests need one format before the code starts.",
-         "facts": [{"text": "The import reads CSV.", "file": "lib/import.ex"}],
-         "answers": [{"name": "CSV", "result": "Opens in each spreadsheet.", "can_undo": true},
-           {"name": "JSON", "result": "Keeps the types.", "can_undo": true}],
-         "recommended": {"answer": "CSV", "reason": "The users already import CSV."},
-         "waits": "The code of the export.", "continues": "The plan."}]}
-
-      `result` is `done`, `nothing_to_do`, `failed`, or, only in a review, `changes_needed`. The
-      `needed_step` is the first step that needs the answer.\
-      """,
-      gives && "The later steps need this from you. #{gives}",
-      "The program that takes the file names each wrong part. After it took the file, stop."
-    ])
-  end
+  defp commit_rule(false), do: "Do not commit. Koba commits the files that your result names."
 
   # The output of a program can have the marks of a code block.
   defp quoted(text), do: text |> String.trim() |> String.replace(~r/^/m, "    ")

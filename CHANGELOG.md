@@ -14,6 +14,9 @@
   or when `.koba/steps/12.md` says `Program: koba:pull-request without-approval`.
 - A program that ends with status 13 says that a rule forbids its action. Koba then asks at once, and
   starts no correction. After an error of a push, Koba looks if the server has the commit.
+- A Claude step gives a structured result, and Koba refuses a wrong one at once. The tab shows readable
+  text, and the ticket page shows what the session does now. The program of a finished step ends.
+- Koba starts no session of a step when Claude Code does not have the trust of the owner for the repository.
 - One notification says when a run with steps needs an answer, failed, or is done.
   `KOBA_NOTIFICATIONS=off` turns all notifications off.
 - The page says when Rex does not answer for 5 minutes. The form and the page say at the start when a

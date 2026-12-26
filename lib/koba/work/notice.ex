@@ -10,7 +10,7 @@ defmodule Koba.Work.Notice do
   alias Koba.Tasks.Watcher
   alias Koba.Work.{Attempts, Question, Run}
 
-  @doc "`kind` is `:question`, `:asks` for a question in the terminal, `:failed`, or `:done`."
+  @doc "`kind` is `:question`, `:failed`, or `:done`."
   def stopped(run, kind) do
     # An answer to one of two questions leaves the same stop, and it needs no second notification.
     attempts = length(Attempts.list(run))
@@ -33,6 +33,5 @@ defmodule Koba.Work.Notice do
   defp text(:done, _step), do: "All steps are done."
   defp text(:failed, nil), do: "The run stopped with an error."
   defp text(:failed, step), do: "Step #{step} stopped with an error."
-  defp text(:asks, step), do: "The terminal of step #{step} asks something."
   defp text(:question, step), do: "Step #{step} needs your answer."
 end

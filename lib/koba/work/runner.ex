@@ -28,8 +28,6 @@ defmodule Koba.Work.Runner do
     Steps
   }
 
-  # Seconds without a word of a new Claude session in a tab.
-  @quiet Application.compile_env(:koba, :work_quiet, 8)
   # The seconds after which Koba ends an attempt. `silent` is for a session without a new line, `tool`
   # for one tool or one program, and `attempt` for all its work. After `person`, Koba tells the owner
   # that another person did not act, and after `rex` the page says that Rex does not answer.
@@ -52,12 +50,11 @@ defmodule Koba.Work.Runner do
   }
   @owner [15, 18]
 
-  @remind "Koba has no handoff of this step. Write it now, give it to Koba with the program " <>
-            "`handoff`, and then stop."
-  @again "Koba started again, so your program ended. Go on with this step. At the end, give the " <>
-           "handoff to Koba with the program `handoff`, and then stop."
-  @go_on "Claude works again. Go on with this step. At the end, give the handoff to Koba with the " <>
-           "program `handoff`, and then stop."
+  @remind "Koba has no handoff of this step. Give your result now, with the tool StructuredOutput."
+  @again "Koba started again, so your program ended. Go on with this step. At the end, give your " <>
+           "result with the tool StructuredOutput."
+  @go_on "Claude works again. Go on with this step. At the end, give your result with the tool " <>
+           "StructuredOutput."
 
   defp limits, do: Map.merge(@limits, Application.get_env(:koba, :work_limits, %{}))
 
@@ -544,7 +541,6 @@ defmodule Koba.Work.Runner do
 
     # A program can wait for a person, so it takes no place from the agents.
     {output, status} = if attempt.kind == "program", do: work.(), else: Lanes.run("agents", work)
-    cost(run, attempt, output)
     {attempt, now} = read(run, attempt)
     attempts = Attempts.list(run)
 
@@ -573,19 +569,7 @@ defmodule Koba.Work.Runner do
   end
 
   defp last_words(output) do
-    case Work.result(output) do
-      %{"result" => "" <> text} when text != "" -> text
-      _ -> String.trim(String.slice(output, -500, 500) || output)
-    end
-  end
-
-  defp cost(run, attempt, output) do
-    cost = (Work.result(output) || %{})["total_cost_usd"] || 0
-
-    if attempt.kind != "program" and cost > 0 do
-      Repo.update_all(from(a in Attempt, where: a.id == ^attempt.id), inc: [cost: cost])
-      Repo.update_all(from(r in Run, where: r.id == ^run.id), inc: [cost: cost])
-    end
+    String.trim(String.slice(output, -500, 500) || output)
   end
 
   # The step failed, and `Next` says if Koba tries it again.
@@ -745,17 +729,9 @@ defmodule Koba.Work.Runner do
           else: fail(run, attempt, "The program of the tab ended without a result.")
 
       _ ->
-        run = Work.get(run.id)
-        age = DateTime.diff(DateTime.utc_now(), run.changed_at)
-
-        # Claude Code asks for example if the owner trusts the repository, before the first hook.
         cond do
-          state != :yes or run.state == "asks" ->
+          state != :yes ->
             :ok
-
-          run.state == "starting" and age >= @quiet ->
-            text = "The terminal asks something before the agent starts."
-            run |> Work.update(state: "asks", message: text) |> Notice.stopped(:asks)
 
           attempt.resume_at ->
             turn(run, attempt)
@@ -796,12 +772,10 @@ defmodule Koba.Work.Runner do
   def unanswered?(attempt),
     do: DateTime.diff(DateTime.utc_now(), attempt.unanswered_at) >= limits().rex
 
-  # Claude had a limit, and it is over now. A menu of Claude Code can be open, and the first key closes
-  # it. When Claude Code goes on by itself, its new line removes this time.
+  # Claude had a limit, and it is over now. `claude.pl` waits for this text in the tab.
   defp turn(run, attempt) do
     if DateTime.compare(DateTime.utc_now(), attempt.resume_at) != :lt do
-      with :ok <- Rex.send_key(run, "escape"),
-           :ok <- Rex.send_text(run, @go_on) do
+      with :ok <- Rex.send_text(run, @go_on) do
         Attempts.update(attempt, state: "working", resume_at: nil, watched_at: nil, quiet: 0)
         Work.update(run, message: nil)
       end
@@ -819,20 +793,22 @@ defmodule Koba.Work.Runner do
     end
 
     with {:ok, text} <- Work.file(run, path(run, attempt)),
-         {:ok, changes, _now} <- outcome(text, %{attempt | seen: 0}, run) do
-      waits = if changes[:state] == "waits", do: waits(Map.merge(attempt, changes))
-
-      if changes.events != run.events,
-        do: Work.update(run, events: changes.events, message: waits)
+         {changes, _now} <- Outcome.read(text, %{attempt | seen: 0}),
+         {:ok, true} <- Repo.transaction(fn -> shown(run.id, attempt, changes) end) do
+      Work.broadcast()
     end
 
     :ok
   end
 
-  defp outcome(text, attempt, run) do
-    case Outcome.read(text, attempt, run.place) do
-      nil -> :nothing
-      {changes, now} -> {:ok, changes, now}
+  # The end of the program can come after the read of this text. Then its message is newer.
+  defp shown(id, attempt, changes) do
+    run = lock(id)
+
+    if run && Repo.get(Attempt, attempt.id).seen == attempt.seen && changes.events != run.events do
+      waits = if changes[:state] == "waits", do: waits(Map.merge(attempt, changes))
+      Work.save(run, events: changes.events, message: waits)
+      true
     end
   end
 
@@ -844,7 +820,6 @@ defmodule Koba.Work.Runner do
            Repo.transaction(fn -> save(run.id, attempt.id, text) end) do
       Work.broadcast()
       # After the transaction, because this can start a program.
-      if now == :asks, do: Notice.stopped(Work.get(run.id), :asks)
       if attempt.state == "stopped", do: Notice.stopped(Work.get(run.id), :failed)
       {attempt, now}
     else
@@ -858,7 +833,8 @@ defmodule Koba.Work.Runner do
 
     with %Run{} <- run,
          true <- Attempts.open?(attempt),
-         {:ok, changes, now} <- outcome(text, attempt, run) do
+         {changes, now} <- Outcome.read(text, attempt) do
+      cost = (changes[:cost] || attempt.cost) - attempt.cost
       attempt = Attempts.update(attempt, changes)
       if attempt.finished_at && attempt.handoff, do: keep(run, attempt)
 
@@ -866,15 +842,15 @@ defmodule Koba.Work.Runner do
         # `waits` of an attempt is for another person, and not for the owner.
         state:
           cond do
-            now == :asks -> "asks"
             attempt.state == "stopped" -> "failed"
             attempt.state == "starting" -> "starting"
             true -> "working"
           end,
         events: attempt.events,
+        cost: run.cost + cost,
         # Only the owner can correct the reason, for example a sign-in that ended.
         finished_at: if(attempt.state == "stopped", do: attempt.finished_at),
-        message: if(now == :asks or attempt.state in ~w(waits stopped), do: waits(attempt))
+        message: if(attempt.state in ~w(waits stopped), do: waits(attempt))
       )
 
       {attempt, now}

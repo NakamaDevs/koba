@@ -15,13 +15,16 @@ defmodule Koba.AgentFixture do
     bin = Path.join(root, "bin")
     Enum.each([workspace, home, bin], &File.mkdir_p!/1)
 
+    trust = %{projects: %{workspace => %{hasTrustDialogAccepted: true}}}
+    File.write!(Path.join(home, ".claude.json"), Jason.encode!(trust))
+
     source = GitFixture.repository!(Path.join(root, "source"), "none")
     GitFixture.git!(root, ["clone", "-q", source, Path.join(workspace, "repo")])
 
     program!(bin, "claude", """
     #!/bin/sh
     model=
-    case " $* " in *" --json-schema "*) model=plan ;; *" --system-prompt "*) model=report ;; esac
+    case " $* " in *" --settings "*) ;; *" --json-schema "*) model=plan ;; *" --system-prompt "*) model=report ;; esac
     if [ $model ]; then
       printf '%s\\n' "$@" > "#{root}/$model.args"; cat > "#{root}/$model.prompt"
       env | cut -d= -f1 > "#{root}/$model.env"; echo $$ > "#{root}/model.pid"
@@ -38,35 +41,50 @@ defmodule Koba.AgentFixture do
     done
     run=$(dirname "$settings")
     pwd > "#{root}/claude.folder"
-    [ -e "#{root}/silent" ] && exit 0
+    if [ -e "#{root}/silent" ]; then
+      [ -e "$run/claude.pl" ] && kill -9 $PPID
+      exit 0
+    fi
     [ $place = headless ] && cat > "#{root}/claude.prompt" || printf '%s' "$last" > "#{root}/claude.prompt"
     echo '{"hook_event_name":"UserPromptSubmit","prompt":"Work"}' | perl "$run/event.pl"
-    if [ -x "$run/handoff" ]; then
-      # A session of one step. The test says what it does, and which handoff it gives.
+    if [ -e "$run/claude.pl" ]; then
+      # A session of one step. The test says what it does, and which result it gives.
       step=$(cat "$run/step-number")
       echo "$step" >> "#{root}/claude.steps"
       cp "#{root}/claude.prompt" "#{root}/prompt.$step"
       echo x >> "#{root}/turns"
-      # The turn stops after these lines of hooks. The program stays, as the real one does.
+      [ -e "#{root}/stream.$step" ] && cat "#{root}/stream.$step"
+      # The turn stops after these lines of hooks, and its program does not end.
       for file in "#{root}"/hang.*; do
         [ -e "$file" ] || continue
         mv "$file" "#{root}/hung"
         while IFS= read -r line; do printf '%s' "$line" | perl "$run/event.pl"; done < "#{root}/hung"
-        [ -e "#{root}/exits" ] && exit 1
-        [ $place = headless ] && { echo $$ > "#{root}/pid"; exec sleep 1000; }
-        exit 0
+        # The program of the turn ends with this error.
+        [ -e "#{root}/exits" ] && exec perl -MJSON::PP -e 'my $h = decode_json(<STDIN>);
+          print encode_json($_), "\\n" for
+            {type => "assistant", error => $h->{error}, message => {content => []}},
+            {type => "result", is_error => JSON::PP::true, result => $h->{last_assistant_message}}' \\
+          < "#{root}/hung"
+        # The false Rex waits for the end of its program, so nothing of it stays there.
+        [ "$KOBA_FALSE_REX" ] && kill -9 $PPID && exit 0
+        echo $$ > "#{root}/pid"; exec sleep 1000
       done
       while [ -e "#{root}/hold" ]; do sleep 0.05; done
       [ -e "#{root}/break" ] && { echo "It broke"; exit 1; }
       [ -e "#{root}/do.$step" ] && sh "#{root}/do.$step"
+      echo '{"hook_event_name":"Stop","last_assistant_message":"Done"}' | perl "$run/event.pl"
+      output=
       if [ -e "#{root}/forget" ]; then rm "#{root}/forget"
       elif [ ! -e "#{root}/mute" ]; then
         file="#{root}/handoff.$step"
         [ -e "$file" ] || { file="$run/default.json"; echo '{"result":"done","summary":"Good."}' > "$file"; }
-        "$run/handoff" "$file" >> "#{root}/handoff.log" 2>&1
+        { printf '{"hook_event_name":"PreToolUse","tool_name":"StructuredOutput","tool_input":'
+          cat "$file"; printf '}'; } | perl "$run/event.pl" > "$run/answer"
+        # The hook refuses a wrong result, as the real program does.
+        if [ -s "$run/answer" ]; then cat "$run/answer" >> "#{root}/handoff.log"
+        else output=",\\"structured_output\\":$(tr -d '\\n' < "$file")"; fi
       fi
-      echo '{"hook_event_name":"Stop","last_assistant_message":"Done"}' | perl "$run/event.pl"
-      echo '{"is_error":false,"result":"Done","total_cost_usd":0.25}'
+      printf '{"type":"result","is_error":false,"result":"Done","total_cost_usd":0.25%s}\\n' "$output"
       exit 0
     fi
     "$run/step" 7 "Write the tests"
@@ -95,7 +113,7 @@ defmodule Koba.AgentFixture do
         n=$(wc -l < "#{root}/tabs" | tr -d ' ')
         while [ "$1" != -- ]; do shift; done; shift
         rm -f "#{root}/stopped"
-        HOME="#{home}" PATH="#{bin}:$PATH" "$@" > "#{root}/tab.$n" 2>&1
+        KOBA_FALSE_REX=1 HOME="#{home}" PATH="#{bin}:$PATH" "$@" > "#{root}/tab.$n" 2>&1
         echo "{\\"window_id\\":\\"w$n\\",\\"block_ids\\":[\\"block:t$n\\"]}" ;;
       "window ls") cat "#{root}/windows.json" ;;
       "server status") echo "  https: https://here.example.ts.net" ;;
@@ -116,7 +134,7 @@ defmodule Koba.AgentFixture do
           echo '{"session_id":"session:1","initial_windows":[{"window_id":"w","block_ids":["block:1"]}]}'
           exit 0
         fi
-        HOME="#{home}" PATH="#{bin}:$PATH" "$@" > /dev/null 2>&1
+        KOBA_FALSE_REX=1 HOME="#{home}" PATH="#{bin}:$PATH" "$@" > /dev/null 2>&1
         echo '{"session_id":"session:1","initial_windows":[{"window_id":"w","block_ids":["block:1"]}]}' ;;
       "block call")
         [ -e "#{root}/lost" ] && { echo "Error: the server does not answer"; exit 1; }
