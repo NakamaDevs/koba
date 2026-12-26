@@ -7,32 +7,25 @@ defmodule Koba.Work.Attempts do
   alias Koba.Work.Attempt
 
   @doc "The attempts of a run, in the order of their start."
-  def list(run) do
-    Repo.all(
-      from(a in Attempt, where: a.run_id == ^run.id, order_by: [a.started_at, a.step, a.attempt])
-    )
-  end
+  def list(run),
+    do: Repo.all(from(a in Attempt, where: a.run_id == ^run.id, order_by: a.position))
 
   @doc """
-  Starts the next attempt of a step. When another process made the same one first, this gives
-  `{:error, :exists}`.
+  Starts the next attempt of a step, after the attempts that the caller knows. When another process
+  started one first, this gives `{:error, :exists}`.
   """
-  def start(run, step, kind, fields \\ []) do
-    last = from(a in Attempt, where: a.run_id == ^run.id and a.step == ^step)
-    insert(run, step, (Repo.aggregate(last, :max, :attempt) || 0) + 1, kind, fields)
-  end
-
-  @doc false
-  def insert(run, step, number, kind, fields \\ []) do
+  def start(run, attempts, step, kind, fields \\ []) do
     %Attempt{
       run_id: run.id,
+      position: length(attempts) + 1,
       step: step,
-      attempt: number,
+      attempt: Enum.count(attempts, &(&1.step == step)) + 1,
       kind: kind,
       started_at: DateTime.utc_now(:second)
     }
     |> Ecto.Changeset.change(fields)
     |> Ecto.Changeset.unique_constraint([:run_id, :step, :attempt])
+    |> Ecto.Changeset.unique_constraint([:run_id, :position])
     |> Repo.insert()
     |> case do
       {:ok, attempt} -> {:ok, attempt}

@@ -8,12 +8,16 @@ defmodule Koba.Work.Attempt do
   @primary_key {:id, :binary_id, autogenerate: true}
   schema "work_attempts" do
     belongs_to :run, Koba.Work.Run, type: :binary_id
+    # The place in the run, from 1.
+    field :position, :integer
     field :step, :integer
     field :attempt, :integer
-    # "program", "claude", or "owner"
+    # "program", "claude", "fix" for the correction of a program, or "owner"
     field :kind, :string
-    # "starting", "working", "waits", "done", "nothing_to_do", "changes_needed", "failed",
-    # "not_needed", or "stopped"
+
+    # "starting", "working", "waits" for another person, "done", "nothing_to_do", "changes_needed",
+    # "failed", "returned" when the evidence is not complete, "base" when the branch needs the
+    # newest base, "not_needed", or "stopped"
     field :state, :string, default: "starting"
     field :window, :string
     field :block, :string

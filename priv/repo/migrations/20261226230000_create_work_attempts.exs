@@ -10,6 +10,8 @@ defmodule Koba.Repo.Migrations.CreateWorkAttempts do
     create table(:work_attempts, primary_key: false) do
       add :id, :binary_id, primary_key: true
       add :run_id, references(:work_runs, type: :binary_id, on_delete: :delete_all), null: false
+      # The place in the run, because two fast steps can start in the same second.
+      add :position, :integer, null: false
       add :step, :integer, null: false
       add :attempt, :integer, null: false
       add :kind, :text, null: false
@@ -31,6 +33,7 @@ defmodule Koba.Repo.Migrations.CreateWorkAttempts do
 
     # Two reads can see the same end of a step at the same time.
     create unique_index(:work_attempts, [:run_id, :step, :attempt])
+    create unique_index(:work_attempts, [:run_id, :position])
 
     create table(:work_decisions) do
       add :run_id, references(:work_runs, type: :binary_id, on_delete: :delete_all), null: false

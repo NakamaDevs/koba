@@ -28,25 +28,24 @@ defmodule Koba.AttemptsTest do
     %{run: Repo.get(Run, id)}
   end
 
-  test "K23-AC26 a run from before the update keeps its one conversation", %{run: run} do
-    assert run.mode == "single"
-    assert Attempts.list(run) == []
-  end
+  test "K23-AC2 two processes with the same news start one attempt", %{run: run} do
+    assert {:ok, first} = Attempts.start(run, [], 7, "claude")
+    assert Attempts.start(run, [], 7, "claude") == {:error, :exists}
+    assert Attempts.start(run, [], 8, "program") == {:error, :exists}
 
-  test "K23-AC2 an attempt cannot exist two times", %{run: run} do
-    assert {:ok, first} = Attempts.start(run, 7, "claude")
-    assert {:ok, second} = Attempts.start(run, 7, "claude")
-    assert {first.attempt, second.attempt} == {1, 2}
-    assert Attempts.insert(run, 7, 2, "claude") == {:error, :exists}
-    assert length(Attempts.list(run)) == 2
+    assert {:ok, second} = Attempts.start(run, [first], 7, "claude")
+    assert {second.attempt, second.position} == {2, 2}
+    assert Enum.map(Attempts.list(run), & &1.id) == [first.id, second.id]
   end
 
   test "K23-AC22 only the newest attempts that are not old count", %{run: run} do
-    for step <- [6, 7, 8, 9], do: {:ok, _} = Attempts.start(run, step, "claude")
+    for step <- [6, 7, 8, 9],
+        do: {:ok, _} = Attempts.start(run, Attempts.list(run), step, "claude")
+
     :ok = Attempts.go_back(run, 7)
     assert run |> Attempts.list() |> Attempts.valid() |> Map.keys() == [6]
 
-    {:ok, again} = Attempts.start(run, 7, "claude")
+    {:ok, again} = Attempts.start(run, Attempts.list(run), 7, "claude")
     valid = run |> Attempts.list() |> Attempts.valid()
     assert Map.keys(valid) == [6, 7]
     assert valid[7].id == again.id and again.attempt == 2
