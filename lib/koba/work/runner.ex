@@ -289,7 +289,7 @@ defmodule Koba.Work.Runner do
              "name" => "Go on",
              "result" =>
                "Koba starts the step again. This helps only after a change of the rule, or of " <>
-                 "the program in `.koba/steps/#{pad(step)}.md` on the default branch.",
+                 "the program in .koba/steps/#{pad(step)}.md on the default branch.",
              "can_undo" => true
            }, "Change the rule or the program first. Then this goes on, and it undoes nothing."}
 

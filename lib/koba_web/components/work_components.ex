@@ -209,7 +209,7 @@ defmodule KobaWeb.WorkComponents do
   def no_checks(assigns) do
     ~H"""
     <.alert id={@id}>
-      <.lucide name="lucide-triangle-alert" />
+      <.lucide name="lucide-triangle-exclamation-point" />
       <.alert_title>This repository has no checks</.alert_title>
       <.alert_description>
         Koba has no evidence that the change works, so it stops at step 12 and asks you before the push.

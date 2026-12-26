@@ -92,7 +92,7 @@ defmodule KobaWeb.StoryComponents do
         <.alert_title>Rex does not answer</.alert_title>
         <.alert_description>
           Koba does not know what step {@run.step} does now. It asks Rex again by itself, and goes on when
-          Rex is back. Look if the Rex server on {@run.server || "this computer"} works.
+          Rex is back. If this stays, look at the Rex server on {@run.server || "this computer"}.
         </.alert_description>
       </.alert>
 

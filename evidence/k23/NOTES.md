@@ -73,3 +73,22 @@ Not tested: a real ticket from these pages, a screen reader, and `mise run verif
 
 Not tested: a real usage limit of a subscription, a remote Rex server, and `mise run verify` as one command.
 No code of a page changed, so there are no new pictures.
+
+## Findings 5 to 7, rules, and checks, 2026-12-26
+
+- **Long push:** `action_test.exs` uses a false `ssh` that ends with an error after the server took the
+  push. A real push with a hook of more than some minutes was not tested.
+- **Rules:** a repository with the route `collaborative` stops at step 12 with one question, and no session
+  of Claude starts (`runner_test.exs`). A refusal by the real rules of GitHub was not tested.
+- **Rex, notifications, and checks:** `watch_test.exs`, with a false `rex`. With the code turned off, these
+  tests fail. No test shows a real notification of macOS.
+- **Browser:** Chromium through Playwright, with an own port, an own database, and synthetic tickets, at 375
+  pixels in light mode and 1280 in dark mode. No horizontal scroll, no double ID, no error in the console, and
+  no request to another server. The look found an icon that does not exist and plain backticks in an answer.
+  Both are corrected.
+
+| Picture | What it shows |
+|---|---|
+| [rex-silent-375-light](rex-silent-375-light.png), [rex-silent-1280-dark](rex-silent-1280-dark.png) | Rex does not answer, and no checks |
+| [rule-375-light](rule-375-light.png), [rule-1280-dark](rule-1280-dark.png) | A rule stops step 12 |
+| [no-checks-375-light](no-checks-375-light.png), [no-checks-1280-dark](no-checks-1280-dark.png) | The form of a repository without checks |
