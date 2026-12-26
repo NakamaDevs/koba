@@ -108,9 +108,9 @@ defmodule Koba.WatchTest do
       File.write!(Path.join(context.root, "exits"), "")
       run = start!(unquote(place))
 
-      run =
-        look_for(run.id, fn run -> match?([%{resume_at: %DateTime{}}], attempts(run)) end)
-
+      look_for(run.id, fn run -> match?([%{resume_at: %DateTime{}}], attempts(run)) end)
+      # The run that the condition got can be from before this change.
+      run = Work.get(run.id)
       [attempt] = attempts(run)
       assert run.message =~ "hit your session limit"
       assert run.message =~ "Koba goes on after this time"
