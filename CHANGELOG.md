@@ -12,7 +12,12 @@
   recommendations.
 - Koba merges a pull request without an approval only when `.nakama/delivery.json` says `solo` or `agent`,
   or when `.koba/steps/12.md` says `Program: koba:pull-request without-approval`.
-- The first line of a step file can name a program, for example `Program: mise run verify`.
+- The first line of a step file can name a program, for example `Program: mise run verify`. The next
+  line can give it more than 60 minutes, for example `Limit: 120 minutes`.
+- No step hangs for ever. Koba ends a silent session after 15 minutes, a command or a program after 60
+  minutes, and an attempt after 4 hours. It tries one more time, and then it asks.
+- After a usage limit or an overload of Claude, the same conversation goes on by itself. When the sign-in
+  ended, the page says `claude auth login`.
 
 ### Changed
 

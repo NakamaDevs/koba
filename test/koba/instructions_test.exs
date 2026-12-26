@@ -35,6 +35,23 @@ defmodule Koba.InstructionsTest do
     assert web.steps[20].text == "Skip this step."
   end
 
+  test "K23-AC39 the line after the program gives it more time", %{root: root} do
+    instructions!(root, %{
+      ".koba/steps/09.md" => "Program: mise run verify\nLimit: 120 minutes\nCorrect it.\n",
+      ".koba/steps/07.md" => "Limit: 5 minutes"
+    })
+
+    assert {:ok, %{parent: %{steps: steps}}} = read()
+    assert %{program: "mise run verify", limit: 7200, text: "Correct it."} = steps[9]
+    refute is_map_key(steps[7], :limit)
+
+    for wrong <- ["0", "1441", "long", ""] do
+      instructions!(root, %{".koba/steps/09.md" => "Program: true\nLimit: #{wrong}"})
+      assert {:error, message} = read()
+      assert message =~ ".koba/steps/09.md needs a number of minutes"
+    end
+  end
+
   test "K23-AC4 K23-AC5 the program of a step is from the default branch", %{root: root} do
     instructions!(root, %{
       ".koba/spec.md" => "Program: this is only a text",

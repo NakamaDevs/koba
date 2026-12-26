@@ -5,6 +5,8 @@ defmodule Koba.Work.Events do
 
   # The page shows only the last ones.
   @kept 60
+  # What is only noise for a person.
+  @hidden ~w(PostToolUse PostToolUseFailure PermissionDenied SessionStart SessionEnd review again)
 
   @doc """
   Gives the changes of the run, or nil when there is no new line.
@@ -13,10 +15,7 @@ defmodule Koba.Work.Events do
   `{:ask, line, step, parts}` and `{:close, line, text}`.
   """
   def changes(text, run) do
-    events =
-      for line <- String.split(text, "\n", trim: true),
-          {:ok, %{"event" => _} = event} <- [Jason.decode(line)],
-          do: event
+    events = all(text)
 
     if length(events) > run.seen do
       new = Enum.drop(events, run.seen)
@@ -57,11 +56,10 @@ defmodule Koba.Work.Events do
     found
   end
 
-  # What is only noise for a person.
   defp shown(events) do
     for event <- events,
-        event["event"] not in ~w(PostToolUse SessionStart SessionEnd review),
-        do: Map.drop(event, ~w(questions handoff result review))
+        event["event"] not in @hidden,
+        do: Map.drop(event, ~w(questions handoff result review id agent))
   end
 
   @doc "The last event with this name, or nil."
@@ -77,14 +75,84 @@ defmodule Koba.Work.Events do
     end)
   end
 
+  @doc "The events of the text, in their order."
+  def all(text) do
+    for line <- String.split(text, "\n", trim: true),
+        {:ok, %{"event" => _} = event} <- [Jason.decode(line)],
+        do: event
+  end
+
+  @doc """
+  If a tool or a command in the background works after the last line. A tool can be refused without
+  another line, so the next tool of the same agent ends it. A subagent writes its own lines.
+  """
+  def busy?(events) do
+    open =
+      Enum.reduce(events, %{}, fn event, open ->
+        agent = event["agent"]
+        {ids, ended?} = Map.get(open, agent, {[], false})
+
+        case event["event"] do
+          "PreToolUse" ->
+            ids = if ended?, do: [], else: ids
+            ids = if event["tool"] in ~w(Agent Task), do: ids, else: [event["id"] | ids]
+            Map.put(open, agent, {ids, false})
+
+          name when name in ~w(PostToolUse PostToolUseFailure PermissionDenied refused) ->
+            Map.put(open, agent, {List.delete(ids, event["id"]), true})
+
+          "Stop" ->
+            %{nil => {if(event["background"], do: [:background], else: []), true}}
+
+          name when name in ~w(StopFailure UserPromptSubmit SessionStart) ->
+            %{}
+
+          _ ->
+            open
+        end
+      end)
+
+    Enum.any?(open, fn {_, {ids, _}} -> ids != [] end)
+  end
+
+  @doc "Since when the program waits for another person or a check, in seconds, or nil."
+  def waits_since(events) do
+    events
+    |> Enum.filter(&(&1["event"] == "program"))
+    |> Enum.reverse()
+    |> Enum.take_while(&(&1["result"]["status"] == 10))
+    |> List.last()
+    |> then(&(&1 && &1["at"]))
+  end
+
+  @doc """
+  The error of Claude Code that ended the last turn, or nil. `count` says how many turns ended with
+  one and without work between them.
+  """
+  def trouble(events) do
+    events =
+      events
+      |> Enum.reject(& &1["agent"])
+      |> Enum.filter(&(&1["event"] in ~w(Stop StopFailure PostToolUse UserPromptSubmit)))
+      |> Enum.reverse()
+
+    with [%{"event" => "StopFailure"} = event | _] <- events do
+      turns = Enum.take_while(events, &(&1["event"] in ~w(StopFailure UserPromptSubmit)))
+      Map.put(event, "count", Enum.count(turns, &(&1["event"] == "StopFailure")))
+    else
+      _ -> nil
+    end
+  end
+
   defp apply_event(%{"event" => "step"} = event, changes, _place),
     do: Map.merge(changes, %{step: event["step"], step_text: event["text"]})
 
   defp apply_event(%{"event" => "failed"} = event, changes, _place),
     do: Map.merge(changes, %{state: "failed", message: event["text"]})
 
-  defp apply_event(%{"event" => "Stop"} = event, changes, _place),
-    do: Map.merge(changes, %{state: "waits", message: event["text"]})
+  defp apply_event(%{"event" => event} = data, changes, _place)
+       when event in ~w(Stop StopFailure) and not is_map_key(data, "agent"),
+       do: Map.merge(changes, %{state: "waits", message: data["text"]})
 
   # Only a terminal can show a question. Headless, a rule already answered.
   defp apply_event(%{"event" => event, "tool" => tool} = data, changes, "rex")

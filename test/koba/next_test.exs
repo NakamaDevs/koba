@@ -61,6 +61,19 @@ defmodule Koba.NextTest do
     assert next([over], needed_steps: [8]) == {:wait, :questions}
   end
 
+  test "K23-AC37 K23-AC39 an attempt that did not end starts one more time" do
+    for kind <- ~w(program claude) do
+      [first, second] = attempts([{9, "failed", kind}, {9, "failed", kind}])
+      first = %{first | proof: %{"stuck" => true}}
+      assert Next.after_last([first]) == {:start, 9}
+      second = %{second | proof: %{"stuck" => true}}
+      assert {:ask, :failure, 9, text} = Next.after_last([first, second])
+      assert text =~ "did not end two times"
+      # The owner said "go on", so the count starts again.
+      assert Next.after_last([first, second], from: 1) == {:start, 9}
+    end
+  end
+
   test "a Claude step that failed starts one more time" do
     assert next([{7, "failed"}]) == {:start, 7}
     assert {:ask, :failure, 7, _} = next([{7, "failed"}, {7, "failed"}])

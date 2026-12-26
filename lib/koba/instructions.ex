@@ -113,8 +113,20 @@ defmodule Koba.Instructions do
           {"", _text} ->
             {:halt, {:error, "#{path} names no program after `Program:`"}}
 
+          {nil, text} ->
+            {:cont, {:ok, [{part, kind, %{path: path, text: text, program: nil}} | files]}}
+
           {program, text} ->
-            {:cont, {:ok, [{part, kind, %{path: path, text: text, program: program}} | files]}}
+            case minutes(text) do
+              {:ok, limit, text} ->
+                file = %{path: path, text: text, program: program}
+                file = if limit, do: Map.put(file, :limit, limit * 60), else: file
+                {:cont, {:ok, [{part, kind, file} | files]}}
+
+              :error ->
+                text = "#{path} needs a number of minutes from 1 to 1440 after `Limit:`"
+                {:halt, {:error, text}}
+            end
         end
 
       {:ok, {_, _, path, _}}, _files ->
@@ -129,6 +141,20 @@ defmodule Koba.Instructions do
   end
 
   defp program(_kind, text), do: {nil, text}
+
+  # The line after the program can give it more time, for example `Limit: 120 minutes`.
+  defp minutes("Limit:" <> rest) do
+    [limit | text] = String.split(rest, "\n", parts: 2)
+
+    with [_, number] <- Regex.run(~r/\A\s*(\d{1,4})(?: minutes)?\s*\z/, limit),
+         number when number in 1..1440 <- String.to_integer(number) do
+      {:ok, number, text |> Enum.join() |> String.trim()}
+    else
+      _ -> :error
+    end
+  end
+
+  defp minutes(text), do: {:ok, nil, text}
 
   defp parts(files) do
     files

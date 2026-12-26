@@ -46,6 +46,16 @@ defmodule Koba.AgentFixture do
       step=$(cat "$run/step-number")
       echo "$step" >> "#{root}/claude.steps"
       cp "#{root}/claude.prompt" "#{root}/prompt.$step"
+      echo x >> "#{root}/turns"
+      # The turn stops after these lines of hooks. The program stays, as the real one does.
+      for file in "#{root}"/hang.*; do
+        [ -e "$file" ] || continue
+        mv "$file" "#{root}/hung"
+        while IFS= read -r line; do printf '%s' "$line" | perl "$run/event.pl"; done < "#{root}/hung"
+        [ -e "#{root}/exits" ] && exit 1
+        [ $place = headless ] && { echo $$ > "#{root}/pid"; exec sleep 1000; }
+        exit 0
+      done
       while [ -e "#{root}/hold" ]; do sleep 0.05; done
       [ -e "#{root}/break" ] && { echo "It broke"; exit 1; }
       [ -e "#{root}/do.$step" ] && sh "#{root}/do.$step"
@@ -84,12 +94,14 @@ defmodule Koba.AgentFixture do
         echo x >> "#{root}/tabs"
         n=$(wc -l < "#{root}/tabs" | tr -d ' ')
         while [ "$1" != -- ]; do shift; done; shift
+        rm -f "#{root}/stopped"
         HOME="#{home}" PATH="#{bin}:$PATH" "$@" > "#{root}/tab.$n" 2>&1
         echo "{\\"window_id\\":\\"w$n\\",\\"block_ids\\":[\\"block:t$n\\"]}" ;;
       "window ls") cat "#{root}/windows.json" ;;
       "server status") echo "  https: https://here.example.ts.net" ;;
       "hosts check") echo '{"hosts":[{"label":"mini","status":"reachable","endpoint":"https://mini.example.ts.net"},{"label":"old","status":"unreachable","endpoint":"ssh://old"}]}' ;;
       "send "*) [ -e "#{root}/deaf" ] && { echo "Error: the server does not answer"; exit 1; }; exit 0 ;;
+      "send-key "*) case "$*" in *ctrl+c) touch "#{root}/stopped" ;; esac ;;
       "client ls") cat "#{root}/clients.json" ;;
       "new "*)
         [ -e "#{root}/refuse" ] && { echo "Error: no Rex server"; exit 1; }
@@ -111,7 +123,7 @@ defmodule Koba.AgentFixture do
         if [ -s "#{root}/terminal.pid" ] && ! kill -0 "$(cat "#{root}/terminal.pid")" 2> /dev/null; then
           echo 'Error: block target not found'; exit 1
         fi
-        [ -e "#{root}/ended" ] && { echo '{"last_exit":{"exit_code":1}}'; exit 0; }
+        [ -e "#{root}/ended" ] || [ -e "#{root}/stopped" ] && { echo '{"last_exit":{"exit_code":1}}'; exit 0; }
         echo '{"last_exit":null}' ;;
       "block close")
         [ -e "#{root}/down" ] && { echo "Error: no answer"; exit 1; }

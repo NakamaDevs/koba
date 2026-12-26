@@ -12,6 +12,7 @@ use warnings;
 use JSON::PP;
 use File::Basename;
 use IO::Socket::INET;
+use POSIX ();
 use B ();
 
 my ($kind, @words) = @ARGV;
@@ -62,7 +63,17 @@ else {
         text  => "$text",
         $data->{tool_name}         ? (tool => $data->{tool_name})         : (),
         $data->{notification_type} ? (kind => $data->{notification_type}) : (),
+        $data->{tool_use_id}       ? (id => $data->{tool_use_id})         : (),
+        $data->{agent_id}          ? (agent => $data->{agent_id})         : (),
     );
+    # A command in the background, or a timer, starts the next turn by itself.
+    my $works = grep { ref $_ eq 'ARRAY' && @$_ } @$data{qw(background_tasks session_crons)};
+    $line{background} = JSON::PP::true if $works;
+    if (($data->{hook_event_name} // '') eq 'StopFailure') {
+        $line{error} = $data->{error} // 'unknown';
+        my $resets = resets($text);
+        $line{resets} = $resets if $resets;
+    }
 
     # Only a decision of the owner may stop the work. Each other question gets a no, and the agent
     # finds another way. Without this, the terminal waits for an answer to a strange command.
@@ -154,6 +165,26 @@ sub refused {
         $words[0] =~ s{\A\./}{};
         my $text = join '\s+', map { quotemeta } @words;
         return $action if $command =~ m{$start(?:\./)?$text(?![\w./:-])};
+    }
+    return;
+}
+
+# The time of a text such as "resets 3:45pm", "resets Mon 12am", or "resets Jan 3, 3pm (Europe/Paris)".
+# No hook gives it as a number.
+sub resets {
+    my ($when) = $_[0] =~ /\bresets?\s+(?:at\s+)?([^\n]{1,60})/i or return;
+    my ($hour, $minute, $half) = $when =~ /\b(\d{1,2})(?::(\d\d))?\s*([ap])m\b/i or return;
+    $hour = $hour % 12 + (lc $half eq 'p' ? 12 : 0);
+    my ($day) = $when =~ /\b(sun|mon|tue|wed|thu|fri|sat)/i;
+    my ($month, $date) = $when =~ /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})\b/i;
+    local $ENV{TZ} = $1 if $when =~ m{\(([A-Za-z_]+(?:/[\w+-]+)*)\)} && -e "/usr/share/zoneinfo/$1";
+    POSIX::tzset();
+    for my $later (0 .. 31) {
+        my @day = localtime(time + $later * 86_400);
+        next if $day && lc $day ne (qw(sun mon tue wed thu fri sat))[$day[6]];
+        next if $month && (lc $month ne (qw(jan feb mar apr may jun jul aug sep oct nov dec))[$day[4]] || $date != $day[3]);
+        my $at = POSIX::mktime(0, $minute // 0, $hour, @day[3, 4, 5], 0, 0, -1);
+        return $at if $at > time - 60;
     }
     return;
 }

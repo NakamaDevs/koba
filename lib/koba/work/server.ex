@@ -45,6 +45,10 @@ defmodule Koba.Work.Server do
   @doc "Reads the new lines of an agent now. A hook of the agent asks for this."
   def news(id), do: GenServer.cast(__MODULE__, {:news, id})
 
+  @doc "A headless attempt does not end. This process has the one that waits for its program."
+  def stuck(run, attempt, reason),
+    do: GenServer.cast(__MODULE__, {:stuck, run, attempt.id, reason})
+
   @doc "Ends the program. The worktree and the conversation stay."
   def stop(run), do: GenServer.call(__MODULE__, {:stop, run.id}, 45_000)
 
@@ -248,6 +252,20 @@ defmodule Koba.Work.Server do
         %Run{finished_at: nil} = run -> {:noreply, begin(state, [run], false)}
         _ -> {:noreply, state}
       end
+    end
+  end
+
+  def handle_cast({:stuck, run, attempt, reason}, state) do
+    # The attempt can end before this, and then its process works on the next one.
+    open = run |> Attempts.list() |> Attempts.open()
+
+    if open && open.id == attempt && Work.get(run.id).finished_at == nil do
+      state = kill_runners(state, run)
+      # Without this time, the next look does not count the attempt and does not come here again.
+      Attempts.update(open, watched_at: nil)
+      {:noreply, runner(state, run, fn -> Runner.ended(run, attempt, reason) end)}
+    else
+      {:noreply, state}
     end
   end
 

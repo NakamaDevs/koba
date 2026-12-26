@@ -173,6 +173,32 @@ defmodule Koba.Work.Rex do
     end
   end
 
+  @doc """
+  Ends the program of a tab, and keeps the tab, so that the owner can read it. On another computer
+  Koba has only the keys. When they do not help, it closes the tab.
+  """
+  def finish(run) do
+    with nil <- run.server,
+         {:ok, text} <- run(["block", "call", "-s", run.session, "-b", run.block, "process"], nil),
+         {:ok, %{"last_exit" => nil, "child" => %{"pid" => pid}}} when is_integer(pid) <-
+           decode(text) do
+      Command.run(["perl", Application.app_dir(:koba, "priv/work/end.pl"), to_string(pid)])
+    else
+      # The first key stops the work of Claude Code, and the next two end it.
+      _ -> for _ <- 1..3, do: with(:ok <- send_key(run, "ctrl+c"), do: Process.sleep(200))
+    end
+
+    if ended?(run, 10), do: :ok, else: close(run)
+  end
+
+  defp ended?(run, left) do
+    cond do
+      state(run) in [:ended, :gone] -> true
+      left == 0 -> false
+      true -> Process.sleep(300) && ended?(run, left - 1)
+    end
+  end
+
   @doc "Closes the terminal of the agent, and its session when the owner has nothing else in it."
   def close(run) do
     result = ok(run(["block", "close", "-s", run.session, run.block], run.server))

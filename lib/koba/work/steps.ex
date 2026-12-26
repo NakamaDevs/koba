@@ -68,7 +68,7 @@ defmodule Koba.Work.Steps do
   """
   def programs(number, parts) do
     for %{name: name, steps: %{^number => %{program: "" <> program} = file}} <- parts,
-        do: %{part: name, program: program, path: file.path}
+        do: %{part: name, program: program, path: file.path, limit: file[:limit]}
   end
 
   @doc """

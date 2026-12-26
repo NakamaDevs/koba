@@ -267,6 +267,52 @@ The owner saw these two defects in a real run.
 82. **`koba:push-main` and the push of `koba:release` stop with status 1** when the file asks for an
     approval, or when it is broken. Without the file they work, because the repository names them itself.
 
+83. **A watch looks at each open attempt, on Rex and headless.** It counts the seconds without a new
+    line, and the seconds of work. One look counts at most one minute, so the sleep of the computer and a
+    stop of Koba are not work. The time in the queue of the headless agents does not count.
+84. **The limits:** 15 minutes for a Claude session without a new line and without an open tool, 60 minutes
+    for one tool or one program without a new line, and 4 hours for one attempt. The call that waits for a
+    subagent is not an open tool, because the subagent writes its own lines.
+85. **A repository can give its programs more time** with a second line in the step file, for example
+    `Limit: 120 minutes`, from 1 to 1440. A value below 60 changes nothing. With more than one program in a
+    step, the longest value counts for each one. The attempt has 4 hours, or this value when it is longer.
+86. **After a limit, Koba ends only the program of this attempt, and then the attempt.** On this computer it
+    ends the process and its children. On another computer it presses `ctrl+c` three times, and closes the tab
+    only when this does not help. The next attempt starts after the old program ended, because both use
+    the same worktree. When Koba cannot end it, the run stops with this text.
+87. **The step then starts one more time, and after that Koba asks.** Claude does not correct a program that
+    does not end, because it has no error to correct.
+88. **A program that waits for a person (status 10) is not stuck.** It writes a hidden line at each new look, so
+    Koba still sees a look that hangs. After 24 hours the page says it, and the owner gets one
+    notification with only the repository, the number, and the step.
+89. **The hook `StopFailure` says why Claude Code ended a turn.** Koba tested this with 2.1.358 in a terminal and
+    headless, against a false API. `rate_limit` waits for the time in the text of Claude Code ("resets 3:45pm"),
+    because no hook gives it as a number. Without a time, Koba tries again after 30 minutes. `server_error` and
+    `unknown` try again after 5 minutes. The same conversation goes on, and no try is lost.
+90. **After 12 such errors without work between them the attempt fails.** So an overload also has an end.
+91. **An error of the account stops the run,** and not the step: the sign-in, a payment, or a model that does not
+    exist. For the sign-in the text says `claude auth login`. "Go on" starts the step again.
+92. **A background command keeps the turn open.** The hook `Stop` names the commands and timers that still work, and
+    Claude Code starts the next turn when they end. Until then no handoff is missing. The limit is the one of a
+    tool. Headless, Claude Code itself waits for them, now also for 60 minutes and not for 10.
+
+What waits, what ends it, and the longest time:
+
+| State | What ends it | Longest time | What the owner sees |
+|---|---|---|---|
+| Claude works | A handoff, or the watch | 15 minutes without a line, 4 hours in all | The last events |
+| Claude uses a tool, or has a background command | The end of the tool, or the watch | 60 minutes without a line, 4 hours in all | The last events |
+| A program works | Its status, or the watch | 60 minutes or its `Limit:` | The name of the step |
+| Headless, no place in the queue | The end of another agent | The limits of the agents before it | "starting" |
+| Usage limit of Claude | The reset time | The reset, at most 31 days. Without a time 12 tries, 6 hours | The text of Claude Code, and that Koba goes on |
+| Overload of Claude | The next try | 12 tries, 1 hour | The error, and when Koba tries again |
+| Status 10, another person or a check | This person or check | No limit. After 24 hours one notification | What it waits for |
+| A question of Koba or of a step | The answer of the owner | No limit | The question. The notification is not there yet |
+| The terminal asks for trust | The owner | No limit | "The terminal asks something". The notification is not there yet |
+| Rex does not answer | Rex answers again | No limit yet | No text yet |
+
+The last three rows are the open findings 6 and 7 of this review.
+
 ## Not included
 
 - Tabs for servers and tests that an agent starts. The item "Run servers and long commands of an agent in named tabs" has this.
@@ -464,4 +510,34 @@ Scenario: K23-AC36 Approval by rule
   Given a repository with the route `collaborative`, another value, a broken file, or no file
   When GitHub permits the merge and no person approved this commit
   Then step 12 waits, and `koba:push-main` pushes nothing for a file that asks for an approval
+
+Scenario: K23-AC37 Silent session
+  Given a Claude step without a new line and without an open tool for 15 minutes
+  Then Koba ends its program, keeps the tab, saves the reason, and starts the step one more time
+  And after the second time Koba asks the owner
+
+Scenario: K23-AC38 Open tool
+  Given a tool that still works
+  Then the step has 60 minutes and not 15
+
+Scenario: K23-AC39 Program and attempt
+  Given a program that does not end
+  Then Koba ends it after 60 minutes, or after the `Limit:` of the repository, and no session corrects it
+  And one attempt works at most 4 hours
+
+Scenario: K23-AC40 Usage limit and overload
+  Given a turn that ends with a limit or an overload
+  Then the same conversation goes on after the reset time or after some minutes, and no try is lost
+
+Scenario: K23-AC41 Sign-in
+  Given a sign-in of Claude Code that ended
+  Then the run stops with one text that says `claude auth login`
+
+Scenario: K23-AC42 Background command
+  Given a turn that ends while its background command works
+  Then Koba does not ask for the handoff until the next turn ends
+
+Scenario: K23-AC43 Another person
+  Given a program that waits for a person for more than 24 hours
+  Then the page says it, the owner gets one notification without a text of the ticket, and nothing fails
 ```

@@ -62,6 +62,8 @@ sub run {
     while (!$status && (my ($folder, $text) = splice @words, 0, 2)) {
         my $start = time;
         print "Koba runs: $text\n";
+        # Koba sees with this line that a program works, also when it looks again for a person.
+        tell($ENV{KOBA_AGAIN} ? 'again' : 'note', "Koba runs $text");
         ($status, my $lines) = start($root, $folder, $text);
         $output .= $lines;
         if (-e "$attempt/proof.json") {
@@ -104,6 +106,8 @@ sub run {
     my $told = system $^X, dirname($self) . '/event.pl', 'program', "$attempt/result.json";
     return $status || ($told ? 1 : 0);
 }
+
+sub tell { system $^X, dirname($self) . '/event.pl', @_; return }
 
 # Shows the output in the tab, and keeps its end.
 sub start {

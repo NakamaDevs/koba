@@ -28,6 +28,14 @@ defmodule Koba.Repo.Migrations.CreateWorkAttempts do
       # The owner went back, so no later step uses this attempt.
       add :old, :boolean, null: false, default: false
       add :reminded, :boolean, null: false, default: false
+      # The watch of a step that does not end.
+      add :watched_at, :utc_datetime
+      add :watched, :integer, null: false, default: 0
+      add :quiet, :integer, null: false, default: 0
+      add :worked, :integer, null: false, default: 0
+      add :limit, :integer
+      add :resume_at, :utc_datetime
+      add :told, :boolean, null: false, default: false
       add :started_at, :utc_datetime, null: false
       add :finished_at, :utc_datetime
     end

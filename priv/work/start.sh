@@ -23,6 +23,8 @@ if [ -n "$attempt" ]; then
   echo "$step" > "$run/step-number"
   # This file also tells event.pl that only Koba pushes, releases, and deploys.
   printf '%s\n' "$programs" > "$run/refused"
+  # Headless, a command in the background has the same time as another command.
+  export CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=3600000
   # The tab keeps the name that Koba gave it.
   export CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1
 fi
@@ -67,7 +69,8 @@ if [ -n "$attempt" ]; then
 fi
 hook="[{\"hooks\":[{\"type\":\"command\",\"command\":\"perl '$run/event.pl'\"}]}]"
 hooks=
-for event in SessionStart UserPromptSubmit PreToolUse PostToolUse PermissionRequest Notification Stop SessionEnd; do
+for event in SessionStart UserPromptSubmit PreToolUse PostToolUse PostToolUseFailure \
+  PermissionDenied PermissionRequest Notification Stop StopFailure SessionEnd; do
   hooks="$hooks${hooks:+,}\"$event\":$hook"
 done
 printf '{"permissions":{"allow":[%s],"%s":[%s]},"hooks":{%s}}\n' \

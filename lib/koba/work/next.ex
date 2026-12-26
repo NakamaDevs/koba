@@ -52,6 +52,9 @@ defmodule Koba.Work.Next do
         last.state == "stopped" ->
           {:wait, :stopped}
 
+        stuck?(last) and stuck_before?(last, counted) ->
+          {:ask, :failure, last.step, "Step #{last.step} did not end two times. #{last.message}"}
+
         last.kind == "fix" ->
           after_fix(last)
 
@@ -150,6 +153,16 @@ defmodule Koba.Work.Next do
 
   defp reason(attempt), do: attempt.proof["missing"] |> hd() |> Map.get("name")
 
+  defp stuck?(attempt), do: match?(%{"stuck" => true}, attempt.proof)
+
+  defp stuck_before?(last, counted) do
+    counted
+    |> Enum.reverse()
+    |> Enum.take_while(&(&1.step == last.step))
+    |> Enum.count(&(&1.kind == last.kind and stuck?(&1)))
+    |> Kernel.>(1)
+  end
+
   # The failures of this step since it last ended well.
   defp after_failure(last, counted) do
     failures =
@@ -161,6 +174,8 @@ defmodule Koba.Work.Next do
     text = "Step #{last.step} failed #{failures} times. #{last.message}"
 
     cond do
+      # Claude cannot correct a program that only waits, so it starts again.
+      stuck?(last) -> {:start, last.step}
       last.kind == "program" and failures > @corrections -> {:ask, :failure, last.step, text}
       last.kind == "program" -> {:fix, last.step}
       failures > 1 -> {:ask, :failure, last.step, text}

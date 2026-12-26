@@ -58,3 +58,18 @@ database, no reads of a tracker, and only synthetic tickets. The server and the 
 | [agents-1280-dark](agents-1280-dark.png) | The list of agents |
 
 Not tested: a real ticket from these pages, a screen reader, and `mise run verify` as one command.
+
+## After the review of the release, 2026-12-26
+
+- **Claude Code 2.1.358 against a false API on this computer,** in a terminal and with `--print`, with no real
+  account. The errors 429, 529, and 401 give the hook `StopFailure` with `rate_limit`, `server_error`, and
+  `authentication_failed`. A turn with a background command gives `Stop` with `background_tasks`. After
+  the command, `UserPromptSubmit` and a second `Stop` come without a person.
+- **A real Rex on this computer,** with two sessions with the prefix `test-`, now closed. Koba ended a program that
+  ignores `TERM`, `INT`, and `HUP` after 6 seconds, and the tab kept its text. A session after a limit took the
+  text of Koba. Three times `ctrl+c` ended Claude Code.
+- **Tests:** all 512 tests passed, in 5 parts. One test of the watch failed one time, because its limit of
+  1 second was too short for a busy computer. It has 3 seconds now, and passed 3 times.
+
+Not tested: a real usage limit of a subscription, a remote Rex server, and `mise run verify` as one command.
+No code of a page changed, so there are no new pictures.
