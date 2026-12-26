@@ -27,6 +27,7 @@ earlier one then names it.
 | [K20](k20-models-in-rex.md) | Plans and reports in a Rex session | [#31](https://github.com/NakamaDevs/koba/issues/31) | `v0.16.0` |
 | [K21](k21-questions.md) | The question of an agent as a clear decision | [#32](https://github.com/NakamaDevs/koba/issues/32) | `v0.17.0` |
 | [K22](k22-repository-setup.md) | Detect and correct the configuration of each repository | [#8](https://github.com/NakamaDevs/koba/issues/8) | `v0.18.0` |
+| [K23](k23-steps-to-the-end.md) | Each step as a program or a small session, to the end | [#33](https://github.com/NakamaDevs/koba/issues/33) | not yet |
 | [K24](k24-planner-rules.md) | The planner uses the spec and plan files of a repository | [#30](https://github.com/NakamaDevs/koba/issues/30) | `v0.19.0` |
 | [K25](k25-plan-page.md) | A Plan page in the top menu | [#36](https://github.com/NakamaDevs/koba/issues/36) | `v0.20.0` |
 | [K26](k26-sessions.md) | Agent sessions from local Entire checkpoints | [#37](https://github.com/NakamaDevs/koba/issues/37) | `v0.21.0` |
@@ -34,7 +35,7 @@ earlier one then names it.
 ## Not written yet
 
 These issues have the status `Needs spec` on the [board](../project-board.md). The next free
-number is K27. K23 is for [#33](https://github.com/NakamaDevs/koba/issues/33).
+number is K27.
 
 | Issue | What the spec must decide |
 |---|---|

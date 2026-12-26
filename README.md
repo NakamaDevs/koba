@@ -183,6 +183,7 @@ mise run git-hooks:install   # run it before each push
 - [K20: plans and reports in a Rex session](docs/specs/k20-models-in-rex.md)
 - [K21: the question of an agent](docs/specs/k21-questions.md)
 - [K22: detect and correct the configuration of each repository](docs/specs/k22-repository-setup.md)
+- [K23: each step as a program or a small session](docs/specs/k23-steps-to-the-end.md)
 - [K24: the planner uses the spec and plan files of a repository](docs/specs/k24-planner-rules.md)
 - [K25: a Plan page in the top menu](docs/specs/k25-plan-page.md)
 - [K26: agent sessions from local checkpoints](docs/specs/k26-sessions.md)

@@ -1,0 +1,293 @@
+# K23: Each step as a program or a small session
+
+Issue: #33. Release: not yet. State: in work. On 2026-12-26 the owner asked for steps 1 to 20 without
+an action of the owner. Only something that the spec does not answer may stop the work.
+
+## Goal
+
+A ticket has one Rex session, with one tab for each step that starts. A step is a program or a new, small Claude session. Koba takes the ticket from start to release without a question when the evidence is complete. Headless works the same way, without tabs.
+
+## Decisions
+
+### Runs, tabs, and context
+
+1. **Run and attempt.** A run stays the work on one ticket. It has step attempts. Each attempt has its own ID, kind (program, Claude, or owner), state, events, cost, handoff, and proof. A Claude attempt has its own conversation.
+2. **Names.** The session has the name of the ticket and keeps it. A tab has the number and name of the step, for example `07 Tests and code`. Later attempts are `07 Tests and code (2)`, and a correction is `09 Local checks, fix 1`. Koba finds sessions and tabs by ID, not by name. A rule refuses `rex` commands of the agent.
+3. **Context.** A Claude step gets the ticket, the general rules, the instructions of this step only (K19), and the handoff parts from the table below. Step 1 saves the text and the last comments of the ticket in the folder of the run. The comments go only to steps 2 and 3. Ticket text and handoffs are data, not orders.
+4. **Handoff.** Each step ends with a JSON file of at most 6,000 bytes: result, summary (at most 400 bytes), decisions, files, evidence, and questions. A small program checks and saves it, so that the agent can correct an error at once. Koba checks it again. When it is missing or wrong at the end, Koba asks for it one time.
+5. **Results.** `done`, `nothing_to_do`, `changes_needed` (only step 10), and `failed`. A question is a part of the handoff, and does not always stop the run.
+
+### Who does a step
+
+| Kind | Steps |
+|---|---|
+| Program only | 6, 9, 12, 13, 14, 17 |
+| Program first, Claude when the program cannot do it | 1, 8, 16, 19, 20 |
+| Claude | 2, 3, 5, 7, 10, 11 |
+| The owner, only when necessary | 4, 15, 18 |
+
+6. **Own programs.** The first line of a step file can name a program, for example `Program: mise run verify` in `.koba/steps/09.md`. The other lines stay the instructions for Claude. The program of the root runs first, and then the program of each part of the ticket, in its folder. Koba reads the line from the default branch, so a change in the worktree cannot replace it.
+7. **Input and output of a program.** It runs in the worktree. It gets the path of a JSON file with the ticket, the commit, and the handoff parts. Status 0 is `done`. It can write its own handoff. If it does not, Koba makes one from the status, the commit, and the last lines.
+8. **Programs of Koba.** These are used when the repository names none:
+
+| Step | What the program of Koba does |
+|---|---|
+| 1 | Saves the ticket. Gives it to Claude only when it has no text, or when another open ticket has almost the same title |
+| 6 | Fetches, and puts the branch on the newest base |
+| 8 | Commits the files that the handoffs name, with the ticket number in the body. A changed file that no handoff names goes to Claude |
+| 9 | Runs the `checks` of K13 in the worktree |
+| 12 | `koba:pull-request` (the default) pushes the branch, opens a pull request, and merges it when GitHub permits it. A repository can select `koba:push-main` |
+| 13 | Waits until the main branch of the server has the work |
+| 14 | Reads the automated tests of exactly the commit on main. When the repository has none, it runs the checks on this commit in a clean copy |
+| 16 | `koba:release` pushes the version commit and the tag, and makes the release. Without a program, Claude prepares the version and the notes. Without a program and without a text for this step, it is "not needed" |
+| 17 | Has no default. Without a program, the step is "not needed" |
+| 19 | Has no default. Claude looks at the real system, and only reads |
+| 20 | Makes the report from the handoffs, and saves it in Koba |
+
+9. **A failed program.** Koba starts a small Claude session. It gets the name of the program, its status, the last lines, the changed files, and the instructions of this step. It corrects the cause and does not run the action itself. Then the program runs again. The limit is 3 corrections for each step.
+10. **Owner steps.** Step 4 is necessary only when there is a question. Step 15 is necessary only when the owner wants to test a criterion that no program can prove. Step 18 is necessary only when the repository has a text for it. In all other cases they are "not needed", without a tab.
+
+### Decisions and questions
+
+11. **The agent decides.** It writes each decision with its reason, the other options, and its evidence. Koba saves them all, and the agent card lists them by step.
+12. **Reasons for a question.** There are only four:
+    - a release to production when evidence is missing and the agent cannot make it;
+    - an action that destroys data that the ticket did not make, without a backup or a way back;
+    - a cost or a public message outside the ticket;
+    - a choice about the product that the spec does not answer and that is hard to change later.
+
+    The handoff program refuses a question without one of these reasons, a recommendation, and the first step that needs the answer. Koba itself can also ask when a limit is reached.
+13. **No question** is necessary for an action that Koba can undo, or that touches only the worktree, tabs, test databases, and branches of the ticket.
+14. **One message.** A ticket has one open message with all its questions. A new question goes into the same message. Koba goes on with each step that does not need an answer, and waits only before the first step that needs one. The owner can accept all recommendations with one button. An answer becomes a decision of step 4.
+
+### Evidence gives the permission
+
+15. **The check.** Before a push, a merge, a release, and a deployment, a program of Koba checks four conditions:
+    - each criterion of step 3 has evidence: a test that exists in this commit and has the ID of the criterion, or a command that Koba runs again with status 0, or a result of the owner. The word of a model is not evidence;
+    - all checks passed on exactly this commit, with no changed file before or after them;
+    - the last review is for this change, and has no open finding;
+    - each changed file is in the plan, or in a written decision of step 7, 9, or 11. The branch has no commit of another ticket.
+16. **All true:** Koba goes on without a question. It saves the proof: the action, the commit, each condition with its evidence, and the time.
+17. **One is missing:** Koba sends the work back to the step that can correct it: step 7 for a criterion, step 9 for the checks, step 10 for a missing review, and step 11 for an open finding or a file outside the ticket. After 2 returns for the same reason, Koba asks the owner. The yes of the owner is for one action and one commit.
+18. **Only the program acts.** A Claude session of a step can never push, merge, release, or deploy. The same program checks the evidence and then does the action, so that nothing can change between them.
+19. **A new commit needs new checks.** The review stays valid only when the content of the change is the same, for example after a move to a new base, or when only the version files of the release program changed.
+20. **Data.** The review must say if the change destroys data, and what the way back is. A migration that removes data, without a way back in the review, always becomes a question.
+21. **Rules of a repository stay.** Koba never uses a force push or the right of an administrator to go around a branch protection. It shows "waits for another person", and goes on when GitHub permits the merge. A review of a person that asks for changes goes to step 11.
+22. **May push goes away** for new runs. This changes decision 8 of K17.
+
+### From step to step
+
+23. **Review and corrections.** Findings in step 10 start step 11, then 8, 9, and 10 again. After 3 reviews with findings, Koba asks the owner.
+24. **Limit for all.** Koba starts at most 40 attempts in one run by itself. Then it asks the owner.
+25. **Go back.** The owner can start an earlier step again, with a message. The later attempts stay readable, but Koba does not use their handoffs and proofs.
+26. **Talk.** The owner can write in the tab of an earlier Claude step. This does not start another step.
+27. **Old agents.** A run from before the update keeps its one conversation, its May push, and its rules until it ends.
+
+### What each step gets from earlier steps
+
+"All" is the full handoff without the reasons and the other options of the decisions. A missing or skipped source is named as missing. Only the newest valid attempt counts.
+
+| Step | Parts from earlier steps |
+|---|---|
+| 1 Backlog | Nothing |
+| 2 Triage | 1: all, and the saved ticket |
+| 3 Requirements and spec | 1: summary. 2: all |
+| 4 Questions | The questions of all steps until now |
+| 5 Plan | 2: files, evidence. 3: all. 4: decisions |
+| 6 Started | Nothing. Koba gives the folder and the branch |
+| 7 Tests and code | 2: evidence. 3: criteria, decisions, files. 4: decisions. 5: all. 6: summary. After a return: the missing condition |
+| 8 Committed on a branch | 3, 5, 7, and 11: files. 7 or 11: summary |
+| 9 Local checks | 8: commit |
+| 10 Review | 3: criteria, decisions, files. 4: decisions. 5: files. 7 and 11: evidence, files outside the plan. 8: commit. 9: evidence. In a new review also 10: findings |
+| 11 Corrections | 3: criteria. 4: decisions. 5: files. 9: evidence. 10: findings |
+| 12 Push to main | For the check: 3: criteria. 5: files. 7, 9, and 11: evidence, decisions about files. 8: commit. 10: findings, data |
+| 13 On main | 12: commit, pull request |
+| 14 Automated tests | 13: commit on main |
+| 15 Test by a person | 3: criteria without evidence. 7: summary. 14: summary |
+| 16 Release | The parts of step 12. 7: summary. 14: evidence. 15: result |
+| 17 Deploy | 14: evidence. 16: commit, version, proof |
+| 18 Store approval | 16: version. 17: summary |
+| 19 Acceptance on the real system | 3: criteria. 16: version. 17: evidence. 18: summary |
+| 20 Published and reported | The summary and the open questions of each step. 12, 16, and 17: proof. 19: evidence |
+
+Step 10 does not get the explanations of step 7, so that the review is independent.
+
+### Added on 2026-12-26
+
+The owner saw these two defects in a real run.
+
+28. **`gh release list` and `gh release view` never ask the owner.** They only read, but the rule
+    named each command that starts with `gh release`. The rule now names only the ones that change a
+    release: `create`, `new`, `edit`, `delete`, `delete-asset`, and `upload`. It also names a
+    release command that starts with an option, because Koba cannot see its action there. A hook that
+    says yes is not a way, because Koba never answers a question about permission by itself.
+    `gh pr merge --help` still asks, because a rule cannot permit only the help.
+29. **"Your turn" shows only when the owner must do something.** That is an open question, a question
+    of the terminal, a test of step 15, or an error. An agent that stopped without a question has
+    the state "Finished its turn", and the page says that nothing is necessary.
+30. **A release has all commits on main, also those of other tickets.** Koba releases them without a
+    question when the checks passed on exactly this commit. The proof lists the other commits. This
+    was the open question of the issue, and Koba uses its recommendation.
+
+## Not included
+
+- Tabs for servers and tests that an agent starts. The item "Run servers and long commands of an agent in named tabs" has this.
+- The list of steps with time, cost, and tab buttons, a button to reverse a decision, and the closing of tabs. The item "Show the steps, decisions, and tabs of a ticket, and close them at the end" has this. Until then, the agent card shows the current step, the message, the proof, and a plain list of decisions.
+- A change of the state or a comment in the tracker (#3). A repository can do this with its own program.
+- A different model for each step, and a limit for the cost.
+- The planner and the project reviews (#31).
+
+## Limits
+
+- Koba proves that a test exists and that all checks passed. Only the review says if the test really shows the criterion.
+- An agent has the same user account as Koba. The rules stop a mistake and not an attack, as in K17.
+- The question of Claude Code about the trust in a repository still needs the owner, one time for each repository.
+- A repository without checks has no evidence. Koba asks the owner before its first push.
+- An idle Claude program stays in each finished Claude tab, so that the owner can talk to it. This uses memory.
+
+## Criteria
+
+```gherkin
+Scenario: K23-AC1 One tab at a time
+  Given a new Rex run
+  When step 1 starts
+  Then one session with the name of the ticket and one tab `01 Backlog` exist, and there is no tab for step 2
+
+Scenario: K23-AC2 Next step
+  Given a valid handoff with `done`
+  When the step ends
+  Then the next step starts one time, in a new tab of the same session
+
+Scenario: K23-AC3 Small prompt
+  Given handoffs of steps 1 to 6
+  When step 7 starts
+  Then its prompt has the instructions of step 7 and the parts in the table
+  And no instructions and no parts of another kind
+
+Scenario: K23-AC4 Program without a model
+  Given `Program: mise run verify` in the file of step 9
+  When step 9 starts and the program ends with 0
+  Then the step has a handoff and no Claude program started
+
+Scenario: K23-AC5 Program of the default branch
+  Given a worktree that changes the `Program:` line
+  When the step starts
+  Then Koba runs the program of the default branch
+
+Scenario: K23-AC6 Correction
+  Given a program that fails one time
+  When it ends
+  Then a new Claude session gets only the failure and what it needs
+  And the program runs again after it
+
+Scenario: K23-AC7 Limit of corrections
+  Given a program that always fails
+  When the third correction did not help
+  Then Koba asks the owner and starts no fourth one
+
+Scenario: K23-AC8 Not needed
+  Given a ticket without questions, manual tests, and a store
+  When it reaches steps 4, 15, and 18
+  Then they have the state "not needed", no tab, and no message
+
+Scenario: K23-AC9 Without a question
+  Given a ticket with complete evidence, a release program, and a deployment program
+  When it runs from step 1 to 20
+  Then Koba asks nothing and has a saved proof for the push, the release, and the deployment
+
+Scenario: K23-AC10 Missing criterion
+  Given a criterion without a test
+  When step 12 checks it
+  Then nothing is pushed and step 7 gets the name of this criterion
+
+Scenario: K23-AC11 Another commit
+  Given checks that passed on commit A
+  When the branch is at commit B
+  Then nothing is pushed and step 9 runs again
+
+Scenario: K23-AC12 Open finding
+  Given a review with an open finding
+  When step 12 checks it
+  Then nothing is pushed and step 11 starts
+
+Scenario: K23-AC13 Outside the ticket
+  Given a changed file that is not in the plan and has no decision
+  When step 12 checks it
+  Then nothing is pushed
+
+Scenario: K23-AC14 The word of a model
+  Given a handoff that says "tested" without a test or a command
+  When the check runs
+  Then the criterion has no evidence
+
+Scenario: K23-AC15 Claude cannot act
+  Given a Claude step, headless or in Rex
+  When it runs `git push`, `gh release`, or the deployment program of the repository
+  Then a rule refuses it
+
+Scenario: K23-AC16 Small reason
+  Given a handoff with a question without one of the four reasons
+  When the agent saves it
+  Then the program refuses it and tells the agent to decide
+
+Scenario: K23-AC17 One message
+  Given a question of step 3 that only step 7 needs, and another one of step 5
+  When step 5 and step 6 are done
+  Then the ticket has one message with both questions, and step 7 waits
+
+Scenario: K23-AC18 One yes
+  Given a yes of the owner for the release of commit A
+  When the release has commit B
+  Then Koba does not use this yes
+
+Scenario: K23-AC19 Data
+  Given a migration that removes a column, and a review without a way back
+  When step 12 checks it
+  Then Koba asks the owner
+
+Scenario: K23-AC20 Branch protection
+  Given a pull request that needs an approval
+  When step 12 runs
+  Then the ticket shows "waits for another person", and Koba merges nothing before the approval
+
+Scenario: K23-AC21 Review limit
+  Given 3 reviews with findings
+  When the third one ends
+  Then Koba asks the owner
+
+Scenario: K23-AC22 Go back
+  Given a run at step 9
+  When the owner sends it to step 7
+  Then a second attempt of step 7 starts, and no later step gets the old handoffs of steps 7 to 9
+
+Scenario: K23-AC23 Bad instructions
+  Given a step file that K19 refuses
+  When Koba reaches this step
+  Then the run stops with the name of the file, and the earlier handoffs stay
+
+Scenario: K23-AC24 Headless
+  Given a headless run
+  When two Claude steps are done
+  Then there were two conversations and no call to Rex
+
+Scenario: K23-AC25 Restart
+  Given a Rex step that ends while Koba is off
+  When Koba starts
+  Then the next step starts one time
+  And after a restart during a push, a release, or a deployment, Koba first looks if the action is done, and does not repeat it blindly
+
+Scenario: K23-AC26 Old agent
+  Given an active run from before the update
+  When the owner sends a message
+  Then the same conversation gets it, with its old rules
+
+Scenario: K23-AC27 A command that only reads
+  Given an agent of Koba
+  When it runs gh release list or gh release view
+  Then no rule of Koba asks or refuses
+  And each command that changes a release still has a rule
+
+Scenario: K23-AC28 Finished its turn
+  Given an agent that stops at step 11 without a question
+  Then no page says "your turn", and the page says that nothing is necessary
+```
