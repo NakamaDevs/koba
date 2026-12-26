@@ -40,8 +40,9 @@ the same answer, cost, time limit, and queue as before, and the model gets no ne
   tool, and the drafts are on the page.
 - When Rex does not answer at the end of a run, the model still ends, but its empty session stays
   until the next start of Koba.
-- When Koba ends while Rex makes a session, the model ends, but Koba does not know the session. The
-  owner closes it.
+- When Koba ends while Rex makes a session, or Rex answers too late, the model ends, but Koba does
+  not know the session. The owner closes it.
+- After I close a session, Koba needs up to 15 seconds to see it.
 
 ## Criteria
 
