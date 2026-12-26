@@ -36,7 +36,7 @@ defmodule KobaWeb.QuestionComponents do
       tabindex="-1"
       class="border-2 border-amber-500 outline-none dark:border-amber-500/70"
     >
-      <.card_header class="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-1 space-y-0 rounded-t-xl bg-amber-50 px-4 py-3 sm:px-6 dark:bg-amber-950/40">
+      <.card_header class="rounded-t-xl bg-amber-50 px-4 py-3 sm:px-6 dark:bg-amber-950/40">
         <.card_title
           id="decision-title"
           class="flex items-center gap-2 text-base text-amber-900 dark:text-amber-200"
@@ -44,9 +44,6 @@ defmodule KobaWeb.QuestionComponents do
           <.lucide name="lucide-circle-question-mark" class="size-5 shrink-0" />
           Your decision is needed
         </.card_title>
-        <span :if={@run.step} class="text-sm text-amber-900 dark:text-amber-200">
-          Step {@run.step} of 20
-        </span>
       </.card_header>
       <.card_content class="space-y-6 p-4 sm:p-6">
         <p :if={@many?} id="decision-count" role="status" class="text-sm text-muted-foreground">
@@ -124,27 +121,26 @@ defmodule KobaWeb.QuestionComponents do
         <span class="font-medium">Your own answer:</span> {@question.selected}
       </p>
 
-      <dl class="space-y-1 text-sm wrap-anywhere">
-        <div>
-          <dt class="inline font-medium">Waits:</dt>
-          <dd class="inline">{@parts["waits"]}</dd>
-        </div>
-        <div>
-          <dt class="inline font-medium">Continues:</dt>
-          <dd class="inline">{@parts["continues"]}</dd>
-        </div>
-      </dl>
-
       <div class="space-y-3 text-sm">
         <details id={@id <> "-context"} phx-mounted={JS.ignore_attributes("open")}>
           <summary class="cursor-pointer font-medium">
-            Context ({KobaWeb.CoreComponents.plural(length(@parts["facts"]), "fact")})
+            Context
           </summary>
           <ul class="mt-2 list-disc space-y-2 pl-5">
             <li :for={fact <- @parts["facts"]} class="wrap-anywhere">
               {fact["text"]} <.source fact={fact} repository={@run.repository} />
             </li>
           </ul>
+          <dl class="mt-3 space-y-1 wrap-anywhere">
+            <div>
+              <dt class="inline font-medium">Waits:</dt>
+              <dd class="inline">{@parts["waits"]}</dd>
+            </div>
+            <div>
+              <dt class="inline font-medium">Continues:</dt>
+              <dd class="inline">{@parts["continues"]}</dd>
+            </div>
+          </dl>
         </details>
         <details :if={@allowed?} id={@id <> "-other"} phx-mounted={JS.ignore_attributes("open")}>
           <summary class="cursor-pointer font-medium">Other answer</summary>
@@ -188,50 +184,88 @@ defmodule KobaWeb.QuestionComponents do
     assigns = assign(assigns, :selected?, assigns.question.selected == assigns.answer["name"])
 
     ~H"""
-    <li
-      data-answer={@answer["name"]}
-      class={[
-        "grid gap-x-5 gap-y-2 rounded-lg border p-3 sm:grid-cols-[13rem_minmax(0,1fr)] sm:p-4",
-        @reason && "border-emerald-600/50 bg-emerald-50/60 dark:bg-emerald-950/25",
-        @selected? && "ring-2 ring-foreground"
-      ]}
-    >
-      <div class="min-w-0">
-        <.button
-          :if={@allowed?}
-          id={@id}
-          variant={if @reason, do: "default", else: "outline"}
-          class="h-auto min-h-10 w-full whitespace-normal wrap-anywhere"
-          phx-click="work-answer"
-          phx-value-question={@question.id}
-          phx-value-answer={@answer["name"]}
-          phx-value-button={@id}
-          phx-disable-with="Sending…"
-          aria-describedby={@id <> "-result"}
-          aria-pressed={@many? && to_string(@selected?)}
-        >
-          {@answer["name"]}
-        </.button>
-        <p :if={!@allowed?} class="font-medium wrap-anywhere">{@answer["name"]}</p>
+    <li data-answer={@answer["name"]}>
+      <%!-- No phx-disable-with: it puts back only the text of a button, and not its elements.
+      LiveView ignores a second click until the first one has its result. --%>
+      <.button
+        :if={@allowed?}
+        id={@id}
+        variant="outline"
+        class={
+          Enum.join([box(@reason, @selected?), "cursor-pointer phx-click-loading:opacity-60"], " ")
+        }
+        phx-click="work-answer"
+        phx-value-question={@question.id}
+        phx-value-answer={@answer["name"]}
+        phx-value-button={@id}
+        aria-labelledby={@id <> "-name"}
+        aria-describedby={@id <> "-result"}
+        aria-pressed={@many? && to_string(@selected?)}
+      >
+        <.answer_text id={@id} answer={@answer} reason={@reason} />
+        <.lucide
+          name={
+            cond do
+              @selected? -> "lucide-circle-check"
+              @many? -> "lucide-circle"
+              true -> "lucide-arrow-right"
+            end
+          }
+          class="size-5 shrink-0 self-center phx-click-loading:hidden"
+        />
+        <.lucide
+          name="lucide-loader-circle"
+          class="hidden size-5 shrink-0 self-center motion-safe:animate-spin phx-click-loading:block"
+        />
+      </.button>
+      <div :if={!@allowed?} class={["rounded-md border", box(@reason, @selected?)]}>
+        <.answer_text id={@id} answer={@answer} reason={@reason} />
       </div>
-      <div id={@id <> "-result"} class="space-y-1.5 self-center text-sm wrap-anywhere">
-        <.badge
+    </li>
+    """
+  end
+
+  defp box(reason, selected?) do
+    Enum.join(
+      [
+        "flex h-auto w-full items-start justify-between gap-4 p-4 text-left font-normal whitespace-normal",
+        if(reason,
+          do:
+            "border-2 border-emerald-600 bg-emerald-50 hover:bg-emerald-100 dark:border-emerald-500 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/70"
+        ),
+        if(selected?, do: "ring-2 ring-foreground")
+      ],
+      " "
+    )
+  end
+
+  attr :id, :string, required: true
+  attr :answer, :map, required: true
+  attr :reason, :string, required: true
+
+  # A button can have only elements such as a span.
+  defp answer_text(assigns) do
+    ~H"""
+    <span class="min-w-0 space-y-1 text-sm wrap-anywhere">
+      <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span id={@id <> "-name"} class="text-base font-semibold">{@answer["name"]}</span>
+        <span
           :if={@reason}
-          class="border-transparent bg-emerald-700 text-white hover:bg-emerald-700 dark:bg-emerald-300 dark:text-emerald-950"
+          class="rounded-full bg-emerald-700 px-2.5 py-0.5 text-xs font-semibold text-white dark:bg-emerald-300 dark:text-emerald-950"
         >
           Recommended
-        </.badge>
-        <p>
+        </span>
+      </span>
+      <span id={@id <> "-result"} class="block space-y-1">
+        <span class="block">
           {@answer["result"]}
-          <span :if={@answer["can_undo"]} class="text-muted-foreground">You can undo this.</span>
           <span :if={!@answer["can_undo"]} class="font-medium text-red-700 dark:text-red-400">
             You cannot undo this.
           </span>
-        </p>
-        <p :if={@reason}><span class="font-medium">Why:</span> {@reason}</p>
-        <p :if={@selected?} class="font-medium"><.lucide name="lucide-check" /> Selected</p>
-      </div>
-    </li>
+        </span>
+        <span :if={@reason} class="block"><span class="font-medium">Why:</span> {@reason}</span>
+      </span>
+    </span>
     """
   end
 

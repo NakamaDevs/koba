@@ -70,23 +70,30 @@ defmodule KobaWeb.QuestionsLiveTest do
     {:ok, view, _} = live(conn, @page)
     assert has_element?(view, "#decision[role=region][aria-labelledby=decision-title]")
     assert has_element?(view, "#decision-title", "Your decision is needed")
-    assert has_element?(view, "#decision", "Step 7 of 20")
     assert has_element?(view, "#decision h4", "Which format does the export use?")
     assert has_element?(view, "#decision", "The tests need one format")
-    assert has_element?(view, "#decision", "The code of the export.")
-    assert has_element?(view, "#decision", "The agent finishes the page.")
+    # The parts that do not help to decide are in the context.
+    context = "#question-#{question.id}-context"
+    assert has_element?(view, context, "The code of the export.")
+    assert has_element?(view, context, "The agent finishes the page.")
 
     assert [
              "CSV Recommended Opens in each spreadsheet. You cannot undo this. " <>
                "Why: The users already have CSV files.",
-             "JSON Keeps the types. You can undo this."
-           ] = texts(view, "#decision [data-answer]")
+             "JSON Keeps the types."
+           ] = texts(view, "#decision [data-answer] button")
 
-    # A screen reader reads the result of each answer with its button.
+    # The whole answer is the button. A screen reader says its name, and then its result.
     for index <- 1..2 do
       id = "question-#{question.id}-#{index}"
-      assert has_element?(view, "button##{id}[aria-describedby='#{id}-result']")
-      assert has_element?(view, "##{id}-result")
+
+      assert has_element?(
+               view,
+               "button##{id}[aria-labelledby='#{id}-name'][aria-describedby='#{id}-result']"
+             )
+
+      assert has_element?(view, "##{id} ##{id}-name")
+      assert has_element?(view, "##{id} ##{id}-result")
     end
 
     assert has_element?(view, "#decision a[href='https://example.test/import']", "example.test")
@@ -95,7 +102,8 @@ defmodule KobaWeb.QuestionsLiveTest do
     assert has_element?(view, "#decision a[href='#{link}']", "docs/a b.md")
     assert has_element?(view, "#decision li", "new.md, only in the worktree")
 
-    # The rest of the page steps back.
+    # The page says one time that it needs a decision, and the rest of it steps back.
+    assert [_] = texts(view, "[data-phase=decision], #decision-title")
     assert has_element?(view, "#agent details#agent-message", "Which color?")
     assert has_element?(view, "#agent details", "More actions")
     refute has_element?(view, "[role=alert] button[phx-click=work-answer]")
@@ -208,8 +216,13 @@ defmodule KobaWeb.QuestionsLiveTest do
           {"ended", 7, "ended", "circle-minus", "ended", "The session of the agent closed.", nil}
         ] do
       Work.update(Work.get(run.id), state: state, step: step)
-      state = "#agent-state[role=status]"
-      assert has_element?(view, "#{state} [data-phase=#{phase}]", name)
+      # The callout says it, and the card of the agent does not repeat it.
+      state = if phase == "decision", do: "#decision", else: "#agent-state[role=status]"
+      assert has_element?(view, "#agent-state") == (phase != "decision")
+
+      if phase != "decision",
+        do: assert(has_element?(view, "#{state} [data-phase=#{phase}]", name))
+
       assert has_element?(view, "#{state} .lucide-#{icon}")
       assert has_element?(view, state, sentence)
       if title, do: assert(has_element?(view, "#agent-message-title", title))

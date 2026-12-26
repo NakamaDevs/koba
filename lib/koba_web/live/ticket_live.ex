@@ -24,10 +24,14 @@ defmodule KobaWeb.TicketLive do
 
   @impl true
   def render(assigns) do
+    asking = Work.of(assigns.work.asking, assigns.ticket)
+
     assigns =
       assign(assigns,
         step: Work.step(assigns.work.active, assigns.ticket),
-        asking: Work.of(assigns.work.asking, assigns.ticket)
+        asking: asking,
+        # The callout says it. Without an active agent, the button starts one, so it stays.
+        decides?: asking != nil and Work.of(assigns.work.active, assigns.ticket) != nil
       )
 
     ~H"""
@@ -63,7 +67,7 @@ defmodule KobaWeb.TicketLive do
           <.state_badge finding={@ticket.finding} />
         </div>
         <div class="flex items-center gap-2">
-          <.work_button ticket={@ticket} work={@work} />
+          <.work_button :if={!@decides?} ticket={@ticket} work={@work} />
           <a href={@ticket.url} class={button_variant(%{variant: "outline", size: "sm"})}>
             Open the issue <.lucide name="lucide-external-link" class="ml-2" />
           </a>

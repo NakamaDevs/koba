@@ -270,7 +270,9 @@ defmodule KobaWeb.WorkComponents do
 
     ~H"""
     <div id={"run-" <> @run.id} class="space-y-4">
+      <%!-- The callout above already says that a decision is necessary. --%>
       <div
+        :if={@phase != :decision}
         id="agent-state"
         role="status"
         tabindex="-1"

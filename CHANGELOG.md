@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-26
+
+### Changed
+
+- The question of an agent is shorter. The whole box of an answer is the button, and only an answer
+  that you cannot undo says so. What waits and what continues are in "Context".
+- A ticket says one time that it needs your decision. Before, it said it three times.
+
 ## [0.18.0] - 2026-12-26
 
 ### Added

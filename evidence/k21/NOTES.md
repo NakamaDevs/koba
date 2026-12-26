@@ -24,7 +24,7 @@ show only this synthetic data.
 |---|---|
 | [one-1280-light](one-1280-light.png), [one-1280-dark](one-1280-dark.png) | One question |
 | [one-375-light](one-375-light.png), [one-375-dark](one-375-dark.png) | The same on a phone |
-| [two-open-375-light](two-open-375-light.png) | Two questions, one selected answer, the context, and own words |
+| [two-selected-375-light](two-selected-375-light.png) | Two questions, one selected answer, and the open context |
 | [answered-375-light](answered-375-light.png) | The state and the line after the answer |
 | [home-375-light](home-375-light.png), [tickets-1280-dark](tickets-1280-dark.png) | The lists |
 
@@ -53,3 +53,21 @@ seconds, the agent repeated the answer, and the line of the answer stayed on the
 
 Not tested with the real programs: a Rex server that does not answer, a restart of Koba, and an agent
 on another computer. The tests prove these with programs that have the names `claude` and `rex`.
+
+## The shorter callout, after 0.17.0
+
+The four pictures of one question and the one of two questions show the new look (decisions 18 to 21
+of the spec). The other pictures and the parts above are from 0.17.0. The same synthetic data and
+browser gave these results:
+
+- No horizontal scroll at 375 and at 1280 pixels, in light and in dark mode, and no error in the
+  console.
+- With the keyboard only: a selection keeps the focus on its box, and an answer moves it to the
+  state of the agent.
+- The box turns pale and shows a moving circle until Koba has the result. A second Enter in this
+  time does nothing.
+- After an error, the box still has its name, its result, and the focus.
+- The accessibility tree has a button with the name of each answer, and its result as the
+  description.
+
+The way to the agent did not change, so no real agent ran again.

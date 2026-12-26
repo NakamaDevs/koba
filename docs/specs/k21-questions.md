@@ -14,23 +14,26 @@ The callout is directly below the title of the ticket, before all other cards.
 
 ```text
 += amber border ==============================================+
-| (?) Your decision is needed              Step 4 of 20       |
+| (?) Your decision is needed                                 |
 |                                                             |
 | Which format does the export use?            (large text)   |
 | Why now: the tests need one format before the code starts.  |
 |                                                             |
-| [ CSV ]   Recommended                                       |
-|   Opens in each spreadsheet. You can undo this.             |
-|   Why: the users already import CSV files.                  |
-| [ JSON ]                                                    |
-|   Keeps the types. You can undo this.                       |
-| [ Both ]                                                    |
-|   Two formats to support. You cannot undo this.             |
+| += green border, the whole box is the button ===========+   |
+| | CSV  (Recommended)                                    |   |
+| | Opens in each spreadsheet.                         -> |   |
+| | Why: the users already import CSV files.              |   |
+| +=======================================================+   |
+| +-------------------------------------------------------+   |
+| | JSON                                               -> |   |
+| | Keeps the types.                                      |   |
+| +-------------------------------------------------------+   |
+| +-------------------------------------------------------+   |
+| | Both                                               -> |   |
+| | Two formats to support. You cannot undo this.         |   |
+| +-------------------------------------------------------+   |
 |                                                             |
-| Waits: the code of the export.                              |
-| Continues: the agent finishes the page before it stops.     |
-|                                                             |
-| > Context (3 facts)                                         |
+| > Context            (the facts, what waits and continues)  |
 | > Other answer                                              |
 +=============================================================+
 
@@ -110,6 +113,15 @@ The next decisions are of the agent that built this. Each one is easy to change.
 17. **Koba waits up to 15 seconds for the end of a headless program before it sends an answer.** The
     program needs a moment after its last word. Without the wait, it would write its old message
     over the new state.
+
+The owner looked at the real page after `v0.17.0`, and wanted a better one. The owner agreed to the
+next four decisions on 2026-12-26.
+
+18. **The page says one time that it needs a decision.** The title of the ticket and the card of the
+    agent do not repeat it, and the callout does not repeat the step.
+19. **The whole box of an answer is the button**, with its name and its result together.
+20. **Only an answer that I cannot undo says so.** The same words on each other answer hide it.
+21. **What waits and what continues are in "Context"**, because they do not help me to decide.
 
 ## Limits
 
