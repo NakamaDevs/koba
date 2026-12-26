@@ -23,7 +23,7 @@ earlier one then names it.
 | [K16](k16-queues.md) | Queues for the work of a review, and dry runs | [#27](https://github.com/NakamaDevs/koba/issues/27) | `v0.12.0` |
 | [K17](k17-agents.md) | Start work on a ticket, follow it, and change the steps | [#11](https://github.com/NakamaDevs/koba/issues/11) | `v0.13.0` |
 | [K18](k18-planner.md) | Plan backlog items from a prompt | [#28](https://github.com/NakamaDevs/koba/issues/28) | `v0.14.0` |
-| [K19](k19-instruction-files.md) | Instructions in the files of a repository | [#29](https://github.com/NakamaDevs/koba/issues/29) | `v0.15.0` |
+| [K19](k19-instruction-files.md) | Instructions in the files of a repository | [#29](https://github.com/NakamaDevs/koba/issues/29) | `v0.15.1` |
 
 ## Not written yet
 

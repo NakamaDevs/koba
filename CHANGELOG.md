@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-26
+
 ### Added
 
 - A repository keeps the instructions of the steps in `.koba/steps/`, and a part of a monorepo can
@@ -10,6 +12,8 @@
 - The Steps page shows each text with its source, and the files of the selected repository.
 
 ## [0.15.0] - 2026-12-26
+
+This release is empty by mistake. Use 0.15.1.
 
 ## [0.14.2] - 2026-12-26
 

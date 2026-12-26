@@ -1,6 +1,6 @@
 # K19: Instructions in the files of a repository
 
-Issue: #29. Release: `v0.15.0`. State: built. The owner decided on 2026-12-26 that a file adds
+Issue: #29. Release: `v0.15.1`. State: built. The owner decided on 2026-12-26 that a file adds
 to the text of Koba, and wins in a conflict.
 
 ## Goal
