@@ -50,6 +50,7 @@ Put your own settings in
 [env]
 KOBA_WORKSPACE = "~/Developer/example"   # the folder that holds your repositories
 KOBA_OWNERS = "example-org"              # GitHub accounts, with commas between them
+KOBA_SESSION_PREFIX = "test-"            # Only for a second server: another name for its Rex sessions
 ```
 
 ### Describe the workspace

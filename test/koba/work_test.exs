@@ -421,6 +421,14 @@ defmodule Koba.WorkTest do
     assert "Bash(gh pr merge:*)" in settings.(run)["permissions"]["deny"]
   end
 
+  test "a second server of Koba gives its sessions another name", %{root: root} do
+    Application.put_env(:koba, :session_prefix, "test-")
+    on_exit(fn -> Application.delete_env(:koba, :session_prefix) end)
+    {:ok, run} = Work.start(ticket(), %{"place" => "rex"})
+    look_for(run.id, &(&1.session != nil))
+    assert read(root, "rex.log") =~ "new test-GH-7-"
+  end
+
   test "only a decision of the owner waits for an answer in the terminal", %{root: root} do
     program = Path.join(root, "event.pl")
     File.cp!(Application.app_dir(:koba, "priv/work/event.pl"), program)

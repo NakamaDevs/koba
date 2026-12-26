@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-26
+
 ### Added
 
 - A ticket shows the question of an agent as a decision: what it asks, each answer with its result,
@@ -10,6 +12,7 @@
   question with its answer, or with how it closed.
 - Each state of an agent has one sentence that says what you must do.
 - Home, the tickets, and the Agents page show an open question in one line with a link.
+- `KOBA_SESSION_PREFIX=test-` gives the Rex sessions of a second Koba server another name.
 
 ### Fixed
 

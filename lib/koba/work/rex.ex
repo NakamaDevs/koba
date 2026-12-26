@@ -59,6 +59,9 @@ defmodule Koba.Work.Rex do
 
   @doc "Starts a program in a new session, in the environment of the owner's shell."
   def new(server, label, command) do
+    # A second server of Koba, for a test, must not look like the real one in Rex.
+    label = Application.get_env(:koba, :session_prefix, "") <> label
+
     with {:ok, text} <- run(["new", label, "--interactive", "--json", "--" | command], server),
          {:ok,
           %{"session_id" => session, "initial_windows" => [%{"block_ids" => [block | _]} | _]}} <-

@@ -36,6 +36,10 @@ if config_env() != :test do
     config :koba, config_file: Path.expand(file)
   end
 
+  if prefix = System.get_env("KOBA_SESSION_PREFIX") do
+    config :koba, session_prefix: prefix
+  end
+
   if owners = System.get_env("KOBA_OWNERS") do
     config :koba, owners: String.split(owners, ",", trim: true)
   end
