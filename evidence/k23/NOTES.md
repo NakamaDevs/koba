@@ -96,7 +96,7 @@ No code of a page changed, so there are no new pictures.
 ## Finding 8, structured steps, 2026-12-26
 
 Real sessions of Claude Code 2.1.358 with the smallest model, in a synthetic repository with a local remote. They
-cost about 0.12 dollars in all.
+cost about 0.15 dollars in all.
 
 | Case | What the real program does |
 |---|---|
@@ -113,3 +113,16 @@ cost about 0.12 dollars in all.
 
 After the code, `claude.pl` ran with real sessions and the real schemas of steps 3, 7, and 10. Each one gave a result
 that Koba accepts. In step 7, the hook refused a wrong evidence, and the agent corrected it.
+
+- **A real Rex on this computer,** with one session with the prefix `test-`, now closed. After a turn without an output,
+  the tab waited. A text with the keys of Rex went into the same conversation, and it knew the word of the first
+  turn. The program ended after the result.
+- **Tests:** all 643 tests passed, in 6 parts. `MIX_ENV=test mix compile --warnings-as-errors` and the format are good.
+- **Browser:** Chromium without a window, at 375 pixels in light mode and 1280 in dark mode. No error in the console.
+
+Not tested: a real usage limit, so also not the number of its reset, a remote Rex server, a real ticket from step
+1 to 20 in this mode, and `mise run verify` as one command.
+
+| Picture | What it shows |
+|---|---|
+| [live-375-light](live-375-light.png), [live-1280-dark](live-1280-dark.png) | What the session of a step does now |

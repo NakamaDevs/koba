@@ -360,7 +360,7 @@ defmodule KobaWeb.WorkComponents do
       <li :for={event <- @events} class="flex gap-3">
         <time class="shrink-0 text-muted-foreground tabular-nums">{clock(event["at"])}</time>
         <span class="shrink-0 font-medium">{event_name(event)}</span>
-        <span class="min-w-0 truncate text-muted-foreground">{event["text"]}</span>
+        <span class="line-clamp-2 min-w-0 wrap-anywhere text-muted-foreground">{event["text"]}</span>
       </li>
     </ol>
     <p :if={@conversation} class="mt-3 text-xs wrap-anywhere text-muted-foreground">
