@@ -24,19 +24,39 @@ defmodule Koba.Observer.Poller do
   @impl true
   def handle_info(:read, state), do: read(state)
 
+  def handle_info(:run_now, state) do
+    observe_all("manual")
+    {:noreply, state}
+  end
+
   def handle_info(:workspace_observed, state) do
     observe(Workspace.sources() -- Observer.names())
     {:noreply, state}
   end
 
   # A repository with no open issue is not a source, but its last tickets must go.
+  defp observe_all(trigger) do
+    Koba.Tasks.record("read-tickets", trigger, [
+      {"tickets",
+       fn ->
+         repositories = Enum.uniq(Observer.names() ++ Workspace.sources())
+
+         case observe(repositories) do
+           0 -> {:ok, "Repositories: #{length(repositories)}"}
+           failed -> {:error, "#{failed} of #{length(repositories)} repositories failed"}
+         end
+       end}
+    ])
+  end
+
   defp read(state) do
-    observe(Enum.uniq(Observer.names() ++ Workspace.sources()))
+    observe_all("schedule")
     Process.send_after(self(), :read, @interval)
     {:noreply, state}
   end
 
-  defp observe([]), do: :ok
+  # Gives the number of repositories that failed.
+  defp observe([]), do: 0
 
   defp observe(repositories) do
     config = Workspace.config()
@@ -51,12 +71,13 @@ defmodule Koba.Observer.Poller do
       max_concurrency: 4,
       timeout: :infinity
     )
-    |> Enum.each(fn
+    |> Enum.count(fn
       {:ok, {_repository, :ok}} ->
-        :ok
+        false
 
       {:ok, {name, {:error, reason}}} ->
         Logger.warning("read of #{name} failed: #{inspect(reason)}")
+        true
     end)
   end
 end

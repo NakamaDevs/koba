@@ -48,6 +48,24 @@ defmodule Koba.Linear.Client do
   }
   """
 
+  @projects_query """
+  query($after: String) {
+    projects(first: 100, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { id name description url status { name type } }
+    }
+  }
+  """
+
+  @activity_query """
+  query($filter: IssueFilter!, $after: String) {
+    issues(first: 100, after: $after, filter: $filter) {
+      pageInfo { hasNextPage endCursor }
+      nodes { identifier title url updatedAt state { name type } project { id } }
+    }
+  }
+  """
+
   @closed ~w(completed canceled duplicate)
   @open %{state: %{type: %{nin: @closed}}}
 
@@ -136,6 +154,16 @@ defmodule Koba.Linear.Client do
            )
        }}
     end
+  end
+
+  @doc "All projects, each with its status."
+  def projects(options), do: pages(@projects_query, %{}, "projects", options)
+
+  @doc "The issues of projects that changed since a time, or that somebody works on."
+  def activity(since, options) do
+    changed = %{updatedAt: %{gt: DateTime.to_iso8601(since)}}
+    filter = %{project: %{null: false}, or: [changed, %{state: %{type: %{eq: "started"}}}]}
+    pages(@activity_query, %{filter: filter}, "issues", options)
   end
 
   # At most a hundred numbers in one request.

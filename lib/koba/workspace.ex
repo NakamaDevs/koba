@@ -49,6 +49,8 @@ defmodule Koba.Workspace do
   # The saved file can be older than the fields that this version knows.
   def config, do: Map.merge(Config.empty(), last_read().config || %{})
 
+  def config_error, do: last_read().config_error
+
   @doc "The GitHub accounts from the file, or from the local settings."
   def owners(config) do
     case config["github_owners"] do

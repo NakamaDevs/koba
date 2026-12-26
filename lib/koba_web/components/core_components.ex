@@ -152,7 +152,7 @@ defmodule KobaWeb.CoreComponents do
   @pull_states %{
     open: {"lucide-git-pull-request", "text-emerald-700 dark:text-emerald-400"},
     draft: {"lucide-git-pull-request-draft", "text-muted-foreground"},
-    stuck: {"lucide-triangle-alert", "text-red-700 dark:text-red-400"},
+    stuck: {"lucide-triangle-exclamation-point", "text-red-700 dark:text-red-400"},
     merged: {"lucide-git-merge", "text-violet-700 dark:text-violet-400"},
     not_found: {"lucide-git-pull-request-closed", "text-muted-foreground"}
   }
@@ -305,6 +305,49 @@ defmodule KobaWeb.CoreComponents do
     </.card>
     """
   end
+
+  @task_states %{
+    "waiting" => {"waiting", "lucide-circle", "text-muted-foreground"},
+    "running" =>
+      {"running", "lucide-loader-circle motion-safe:animate-spin",
+       "text-blue-600 dark:text-blue-400"},
+    "done" => {"done", "lucide-circle-check", "text-emerald-700 dark:text-emerald-400"},
+    "problem" =>
+      {"found a problem", "lucide-triangle-exclamation-point",
+       "text-amber-700 dark:text-amber-400"},
+    "failed" => {"error", "lucide-circle-x", "text-red-700 dark:text-red-400"},
+    "skipped" => {"skipped", "lucide-circle-minus", "text-muted-foreground"},
+    "stopped" => {"stopped", "lucide-circle-stop", "text-stone-700 dark:text-stone-300"},
+    "interrupted" => {"interrupted", "lucide-unplug", "text-stone-700 dark:text-stone-300"}
+  }
+
+  @doc "Shows the state of a run or of a step: an icon with a color, and always its name."
+  attr :state, :string, required: true
+  attr :class, :string, default: nil
+
+  def task_state(assigns) do
+    {text, icon, color} = Map.fetch!(@task_states, assigns.state)
+    assigns = assign(assigns, text: text, icon: icon, color: color)
+
+    ~H"""
+    <span
+      data-task-state={@state}
+      class={[
+        "inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium",
+        @color,
+        @class
+      ]}
+    >
+      <.lucide name={@icon} class="size-4 shrink-0" /> {@text}
+    </span>
+    """
+  end
+
+  @doc "A time on the clock of this computer."
+  def local_time(nil), do: "none"
+
+  def local_time(time),
+    do: time |> Koba.Tasks.Schedule.to_local() |> Calendar.strftime("%a %Y-%m-%d %H:%M")
 
   def plural(count, word, many \\ nil)
   def plural(1, word, _many), do: "1 #{word}"

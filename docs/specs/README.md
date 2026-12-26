@@ -16,11 +16,12 @@ earlier one then names it.
 | [K9](k9-token-without-boards.md) | Read tickets with a token that has no board access | [#19](https://github.com/NakamaDevs/koba/issues/19) | `v0.5.1` |
 | [K10](k10-pull-requests.md) | Show the pull requests of each ticket | [#14](https://github.com/NakamaDevs/koba/issues/14) | `v0.6.0` |
 | [K11](k11-flow.md) | Follow work to production | [#13](https://github.com/NakamaDevs/koba/issues/13) | `v0.7.0` |
+| [K12](k12-tasks.md) | See, start, and schedule tasks | [#22](https://github.com/NakamaDevs/koba/issues/22) | `v0.8.0` |
 
 ## Not written yet
 
 These issues have the status `Needs spec` on the [board](../project-board.md). The next free
-number is K12.
+number is K13.
 
 | Issue | What the spec must decide |
 |---|---|
@@ -35,6 +36,6 @@ number is K12.
 
 1. Give it the next number, and add it to the table above and to the README.
 2. Write the issue, the release, the goal, the decisions, the limits, and the criteria in
-   Gherkin. Give each criterion an identifier, such as `K12-AC1`.
+   Gherkin. Give each criterion an identifier, such as `K13-AC1`.
 3. Put the identifier in the name of the test. When only a browser can prove a criterion,
    say so in "Proof", and put the result in `evidence/`.

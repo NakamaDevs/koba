@@ -4,8 +4,8 @@ Koba (工場, a small workshop) is a small software delivery center on
 [Jido](https://github.com/agentjido/jido). It shows the real state of each
 ticket and the evidence for it.
 
-Koba only reads. It sends no write request to GitHub or Linear, and it changes nothing in
-your repositories.
+Koba sends no write request to GitHub or Linear, and it changes nothing in your
+repositories. A review runs the checks of a repository, but in Koba's own copy.
 
 - **Home:** what waits for you, and what is in work, in all repositories.
 - **Tickets:** the open GitHub and Linear issues of all repositories, or of a
@@ -16,6 +16,9 @@ your repositories.
 - **Repositories:** each repository of a workspace, with its children, its
   activity in 30 days, and its open issues and pull requests.
 - **Map:** the repositories that work together, and why.
+- **Tasks:** what Koba does at fixed times. Start a task by hand, open its workflow, and
+  see the step that it is at. A daily or weekly review runs the `mise` checks of each
+  active Linear project, and Claude writes a short report.
 
 Koba is an early version. The steps and the state rules follow the project board
 of [Atode](https://github.com/NakamaDevs/atode), so another board needs changes in
@@ -37,8 +40,8 @@ ten minutes.
 
 To open Koba from your other computers, share the port on your Tailscale network
 with `tailscale serve --bg 4150`. Stop it with `tailscale serve --https=443 off`.
-Each device that can reach this computer can then read Koba. Do not use Funnel,
-which is public.
+Each device that can reach this computer can then read Koba, and start, stop, and pause
+its tasks. Do not use Funnel, which is public.
 
 Put your own settings in
 `mise.local.toml`. Git ignores this file, so private names stay on your computer:
@@ -73,6 +76,18 @@ It is for all repositories, and a repository can have its own `flow`. Koba finds
 production tags in the clones and does not fetch, so run `git fetch` there.
 See [the rules](docs/specs/k11-flow.md).
 
+Reviews are in `tasks` in `koba.json`. They need the `claude` program with a login:
+
+```json
+"tasks": [{"id": "daily-review", "name": "Daily review",
+           "schedule": {"every": "day", "at": "09:00"},
+           "checks": ["verify:quick"], "only_changes": true}]
+```
+
+A check is a program from the default branch of your repository, and it runs with your
+user account. The data of the project goes to the model. Nothing goes to Discord yet.
+See [all fields](docs/specs/k12-tasks.md).
+
 For Linear, set `LINEAR_API_KEY` in `mise.local.toml`. A key with read access is
 sufficient. `LINEAR_API_KEY_EXAMPLE` is for the workspace `example` only.
 
@@ -100,6 +115,7 @@ mise run git-hooks:install   # run it before each push
 - [K9: read tickets with a token that has no board access](docs/specs/k9-token-without-boards.md)
 - [K10: show the pull requests of each ticket](docs/specs/k10-pull-requests.md)
 - [K11: follow work to production](docs/specs/k11-flow.md)
+- [K12: see, start, and schedule tasks](docs/specs/k12-tasks.md)
 - [All specs, with their issues and releases](docs/specs/README.md)
 - [The project board](docs/project-board.md)
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.

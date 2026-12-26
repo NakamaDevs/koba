@@ -6,6 +6,7 @@ defmodule Koba.Config do
   The maps have text keys, because they go to JSON and to the database.
   """
 
+  alias Koba.Tasks.Schedule
   alias Koba.Tickets.Progress
 
   @empty %{
@@ -14,7 +15,20 @@ defmodule Koba.Config do
     "linear" => %{"workspace" => nil, "teams" => [], "tickets" => "all", "statuses" => %{}},
     "flow" => nil,
     "skip_folders" => [],
+    "tasks" => [],
     "repositories" => []
+  }
+
+  @task %{
+    "id" => nil,
+    "name" => nil,
+    "schedule" => nil,
+    "projects" => "started",
+    "skip_projects" => [],
+    "checks" => [],
+    "only_changes" => false,
+    "model" => "claude-opus-5-6",
+    "prompt" => "Say what changed, what is at risk, and what is next."
   }
 
   @entry %{
@@ -27,7 +41,7 @@ defmodule Koba.Config do
   }
 
   # The order in the file.
-  @order ~w(schema_version github_owners linear flow skip_folders repositories
+  @order ~w(schema_version github_owners linear flow skip_folders tasks repositories
     repository path github_issues linear_projects flow submodules related
     branches production_tag workspace teams tickets statuses id name why)
 
@@ -63,12 +77,14 @@ defmodule Koba.Config do
          :ok <- flow("flow", map["flow"]),
          :ok <- tickets(linear["tickets"]),
          :ok <- statuses(linear["statuses"]),
+         :ok <- tasks(map["tasks"] || []),
          :ok <- entries(entries) do
       {:ok,
        @empty
        |> Map.merge(map)
        |> Map.merge(%{
          "linear" => linear,
+         "tasks" => Enum.map(map["tasks"] || [], &Map.merge(@task, &1)),
          "repositories" => Enum.map(entries, &Map.merge(@entry, &1))
        })}
     end
@@ -97,10 +113,10 @@ defmodule Koba.Config do
     Jason.encode!(ordered(%{config | "repositories" => entries}), pretty: true) <> "\n"
   end
 
-  # No flow is the normal case, so the file does not name it.
+  # No flow and no task is the normal case, so the file does not name them.
   defp ordered(%{} = map) do
     map
-    |> Map.reject(&(&1 == {"flow", nil}))
+    |> Map.reject(&(&1 in [{"flow", nil}, {"tasks", []}]))
     |> Enum.map(fn {key, value} -> {key, ordered(value)} end)
     |> Enum.sort_by(fn {key, _} -> {Enum.find_index(@order, &(&1 == key)), key} end)
     |> Jason.OrderedObject.new()
@@ -180,6 +196,56 @@ defmodule Koba.Config do
   end
 
   defp flow(name, _), do: {:error, "#{name} must be an object"}
+
+  defp tasks(tasks) when is_list(tasks) do
+    ids = for %{"id" => id} <- tasks, do: id
+
+    if ids == Enum.uniq(ids),
+      do: each(Enum.with_index(tasks, 1), &task/1),
+      else: {:error, "tasks: two tasks have the same id"}
+  end
+
+  defp tasks(_), do: {:error, "tasks must be a list"}
+
+  defp task({%{"id" => id, "name" => name} = task, _index}) when is_binary(id) do
+    task = Map.merge(@task, task)
+    label = "tasks: #{id}"
+    # A name of a check that starts with "-" would be an option of mise.
+    check? = &(is_binary(&1) and &1 =~ ~r/\A[a-z0-9][\w:.-]*\z/i)
+
+    with :ok <- fields(label, task, @task),
+         :ok <- list("#{label}: skip_projects", task["skip_projects"], &is_binary/1, "text"),
+         :ok <- list("#{label}: checks", task["checks"], check?, "names of mise tasks"),
+         {:schedule, :ok} <- {:schedule, Schedule.validate(task["schedule"])} do
+      cond do
+        not (id =~ ~r/\A[a-z0-9][a-z0-9-]*\z/) or String.starts_with?(id, "read-") ->
+          {:error, ~s(#{label}: id can have small letters, digits, and "-", without "read-")}
+
+        not (is_binary(name) and name != "") ->
+          {:error, "#{label}: name must be text"}
+
+        task["projects"] not in ["started", "open"] ->
+          {:error, ~s(#{label}: projects must be "started" or "open")}
+
+        not is_boolean(task["only_changes"]) ->
+          {:error, "#{label}: only_changes must be true or false"}
+
+        not (is_binary(task["model"]) and task["model"] =~ ~r/\Aclaude-[\w.-]+\z/) ->
+          {:error, ~s(#{label}: model must be a Claude model, such as "claude-opus-5-6")}
+
+        not is_binary(task["prompt"]) ->
+          {:error, "#{label}: prompt must be text"}
+
+        true ->
+          :ok
+      end
+    else
+      {:schedule, {:error, message}} -> {:error, "#{label}: schedule #{message}"}
+      error -> error
+    end
+  end
+
+  defp task({_, index}), do: {:error, ~s(tasks: item #{index} needs "id" and "name")}
 
   defp tickets(value) when value in ["all", "active"], do: :ok
   defp tickets(_), do: {:error, ~s(linear.tickets must be "all" or "active")}

@@ -17,8 +17,25 @@ defmodule Koba.Pulls.Poller do
   def handle_info(:workspace_observed, state), do: {:noreply, state}
   def handle_info(:read, _state), do: read()
 
+  def handle_info(:run_now, state) do
+    observe("manual")
+    {:noreply, state}
+  end
+
+  defp observe(trigger) do
+    Koba.Tasks.record("read-pulls", trigger, [
+      {"pulls",
+       fn ->
+         repositories = Koba.Pulls.sources()
+
+         with :ok <- Koba.Pulls.observe(repositories),
+              do: {:ok, "Repositories: #{length(repositories)}"}
+       end}
+    ])
+  end
+
   defp read do
-    Koba.Pulls.observe(Koba.Pulls.sources())
+    observe("schedule")
     Process.send_after(self(), :read, @interval)
     {:noreply, :reads}
   end

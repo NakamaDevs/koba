@@ -2,8 +2,16 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-26
+
 ### Added
 
+- A Tasks page with all that Koba does at fixed times: its regular reads, and reviews from
+  `tasks` in `koba.json`. Each task can start by hand, and its page shows the workflow, the
+  step that it is at, each project, and the last runs.
+- Daily and weekly reviews of each active Linear project. Koba runs the `mise` checks of its
+  repositories in its own copy, and a Claude model without tools writes a short report. The
+  reports stay in Koba: nothing goes to Discord yet.
 - Specs for K8 and K9, an index of all specs, and a page about the project board. The
   older specs now say what later releases changed.
 

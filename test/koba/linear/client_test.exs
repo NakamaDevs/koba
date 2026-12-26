@@ -183,4 +183,21 @@ defmodule Koba.Linear.ClientTest do
              {"OLD-9", "Synthetic 30", "2026-12-20T08:00:00.000Z"}
            ]
   end
+
+  test "K12 reads the projects and the activity, with queries only" do
+    Req.Test.stub(__MODULE__, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      %{"query" => query, "variables" => variables} = Jason.decode!(body)
+      refute query =~ "mutation"
+      field = if query =~ "projects(", do: :projects, else: :issues
+      if field == :issues, do: assert(%{"filter" => %{"or" => [_, _]}} = variables)
+
+      Req.Test.json(conn, %{
+        data: %{field => %{nodes: [%{id: "one"}], pageInfo: %{hasNextPage: false}}}
+      })
+    end)
+
+    assert {:ok, [%{"id" => "one"}]} = Client.projects(@options)
+    assert {:ok, [%{"id" => "one"}]} = Client.activity(~U[2026-12-25 09:00:00Z], @options)
+  end
 end

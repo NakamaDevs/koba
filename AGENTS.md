@@ -17,8 +17,9 @@ Koba uses the delivery model of [Atode](https://github.com/NakamaDevs/atode).
   as soon as it works.
 - Use a SaladUI (shadcn) component before you write one. Look at the page in a
   real browser before you report.
-- Koba only reads. A change that writes to GitHub, to a repository, or that
-  starts an agent needs a decision of the owner first.
+- Koba only reads, and runs the checks of a review in its own copies (K12). A change
+  that writes to GitHub, to a repository, or to Discord, or that starts an agent,
+  needs a decision of the owner first.
 - Write everything in Simplified Technical English.
 
 The text below comes from Phoenix. The rules above win.

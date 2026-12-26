@@ -27,20 +27,33 @@ defmodule Koba.Workspace.Poller do
     read()
   end
 
+  def handle_info(:run_now, _changed_at), do: read("manual")
+
   def handle_info(:file, changed_at) do
     Process.send_after(self(), :file, @file_interval)
     if changed_at() == changed_at, do: {:noreply, changed_at}, else: read()
   end
 
-  defp read do
+  defp read(trigger \\ "schedule") do
     # First the time, so that a change during the read starts one more.
     changed_at = changed_at()
 
-    with {:error, message} <- Koba.Workspace.read_config(), do: Logger.warning(message)
-
-    with {:error, reason} <- Koba.Workspace.observe() do
-      Logger.warning("read of the GitHub counts failed: #{inspect(reason)}")
-    end
+    Koba.Tasks.record("read-workspace", trigger, [
+      {"file",
+       fn ->
+         with {:error, message} <- Koba.Workspace.read_config() do
+           Logger.warning(message)
+           {:error, message}
+         end
+       end},
+      {"repositories",
+       fn ->
+         with {:error, reason} <- Koba.Workspace.observe() do
+           Logger.warning("read of the GitHub counts failed: #{inspect(reason)}")
+           {:error, reason}
+         end
+       end}
+    ])
 
     {:noreply, changed_at}
   end

@@ -1,0 +1,329 @@
+defmodule Koba.Tasks do
+  @moduledoc """
+  The tasks that Koba does at fixed times, and their runs. See `docs/specs/k12-tasks.md`.
+
+  A review comes from `tasks` in `koba.json`. A read is one of Koba's own regular reads.
+  """
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Koba.{Repo, Workspace}
+  alias Koba.Tasks.{Item, Run, Schedule, Server, Setting}
+
+  @topic "tasks"
+  @kept 50
+
+  @reads [
+    %{
+      "id" => "read-tickets",
+      "name" => "Read the tickets",
+      "about" => "Reads the open tickets of GitHub and Linear.",
+      "minutes" => 5,
+      "steps" => [{"tickets", "Read each repository"}],
+      "process" => Koba.Observer.Poller
+    },
+    %{
+      "id" => "read-pulls",
+      "name" => "Read the pull requests",
+      "about" => "Reads the open pull requests, and the merged ones that are new.",
+      "minutes" => 5,
+      "steps" => [{"pulls", "Read each repository"}],
+      "process" => Koba.Pulls.Poller
+    },
+    %{
+      "id" => "read-workspace",
+      "name" => "Read the workspace",
+      "about" => "Reads koba.json, the counts of GitHub, and the clones on this computer.",
+      "minutes" => 10,
+      "steps" => [{"file", "Read koba.json"}, {"repositories", "Read GitHub and the clones"}],
+      "process" => Koba.Workspace.Poller
+    },
+    %{
+      "id" => "read-leftovers",
+      "name" => "Read the leftovers",
+      "about" => "Finds what closed tickets left on this computer. It removes nothing.",
+      "minutes" => 60,
+      "steps" => [{"leftovers", "Read the closed tickets and the disk"}],
+      "process" => Koba.Cleanup.Poller
+    }
+  ]
+
+  @review_steps [
+    {"projects", "Find the active projects"},
+    {"checks", "Run the checks"},
+    {"report", "Write the report"},
+    {"publish", "Publish to Discord"}
+  ]
+
+  def subscribe, do: Phoenix.PubSub.subscribe(Koba.PubSub, @topic)
+
+  def reviews, do: Workspace.config()["tasks"]
+  def all, do: reviews() ++ @reads
+  def find(id), do: Enum.find(all(), &(&1["id"] == id))
+
+  def read?(task), do: is_map_key(task, "process")
+  def steps(task), do: if(read?(task), do: task["steps"], else: @review_steps)
+
+  def about(%{"about" => about}), do: about
+
+  def about(task) do
+    projects =
+      if task["projects"] == "open",
+        do: "each project that is not finished",
+        else: "each active project"
+
+    checks =
+      if task["checks"] == [],
+        do: "It runs no checks.",
+        else: "It runs #{Enum.join(task["checks"], ", ")} where a repository has it."
+
+    "Reviews #{projects} in Linear. #{checks} #{task["model"]} writes the report."
+  end
+
+  def schedule_text(%{"minutes" => 60}), do: "Every hour"
+  def schedule_text(%{"minutes" => minutes}), do: "Every #{minutes} minutes"
+  def schedule_text(task), do: Schedule.text(task["schedule"])
+
+  @doc "The next time in UTC, or nil."
+  def next(task, last_run, paused?, now \\ DateTime.utc_now(:second))
+  def next(_task, _last_run, true, _now), do: nil
+  def next(%{"minutes" => _}, nil, _paused, _now), do: nil
+
+  def next(%{"minutes" => minutes}, last_run, _paused, _now),
+    do: DateTime.add(last_run.finished_at || last_run.started_at, minutes, :minute)
+
+  def next(task, _last_run, _paused, now),
+    do: task["schedule"] |> Schedule.next(Schedule.to_local(now)) |> Schedule.to_utc()
+
+  @doc "Each task with its last run and its next time."
+  def overview do
+    paused = Repo.all(from s in Setting, where: s.paused, select: s.task_id)
+
+    runs =
+      Repo.all(
+        from r in Run,
+          distinct: r.task_id,
+          order_by: [asc: r.task_id, desc: r.id],
+          preload: :items
+      )
+      |> Map.new(&{&1.task_id, &1})
+
+    for task <- all() do
+      run = runs[task["id"]]
+      paused? = task["id"] in paused
+      %{task: task, run: run, paused?: paused?, next: next(task, run, paused?)}
+    end
+  end
+
+  def runs(task_id, limit \\ 20) do
+    Repo.all(
+      from r in Run,
+        where: r.task_id == ^task_id,
+        order_by: [desc: r.id],
+        limit: ^limit,
+        preload: :items
+    )
+  end
+
+  @doc "Starts a task by hand."
+  def start(task) do
+    if read?(task) do
+      case Process.whereis(task["process"]) do
+        nil -> {:error, "The reads of Koba are not on"}
+        pid -> send(pid, :run_now) && :ok
+      end
+    else
+      with {:ok, _run} <- Server.start(task), do: :ok
+    end
+  end
+
+  def stop(run_id), do: Server.stop(run_id)
+
+  def paused?(task_id),
+    do: Repo.exists?(from s in Setting, where: s.task_id == ^task_id and s.paused)
+
+  @doc "A time that passes during the pause does not run later."
+  def pause(task, paused?) do
+    now = DateTime.utc_now(:second)
+    setting(task, now)
+
+    Repo.update_all(from(s in Setting, where: s.task_id == ^task["id"]),
+      set: [paused: paused?, since: now]
+    )
+
+    broadcast(task["id"])
+  end
+
+  @doc "The setting of a review. A new or changed schedule applies from now."
+  def setting(task, now) do
+    schedule = task["schedule"]
+
+    case Repo.get(Setting, task["id"]) do
+      %{schedule: ^schedule} = setting ->
+        setting
+
+      old ->
+        (old || %Setting{task_id: task["id"]})
+        |> Ecto.Changeset.change(schedule: schedule, since: now)
+        |> Repo.insert_or_update!()
+    end
+  end
+
+  def slot_done?(task_id, slot),
+    do: Repo.exists?(from r in Run, where: r.task_id == ^task_id and r.slot >= ^slot)
+
+  @doc "Opens a run, and removes the oldest ones."
+  def open(task_id, trigger, slot \\ nil) do
+    run =
+      Repo.insert!(%Run{
+        task_id: task_id,
+        trigger: trigger,
+        slot: slot,
+        state: "running",
+        started_at: DateTime.utc_now(:second)
+      })
+
+    kept = from r in Run, where: r.task_id == ^task_id, order_by: [desc: r.id], limit: @kept
+    oldest = Repo.all(from r in kept, select: r.id) |> List.last()
+    Repo.delete_all(from r in Run, where: r.task_id == ^task_id and r.id < ^oldest)
+    broadcast(task_id)
+    run
+  end
+
+  @doc "Closes a run that is open. A step that is open gets the same state."
+  def close(run_id, state, error \\ nil) do
+    now = DateTime.utc_now(:second)
+    run = Run |> Repo.get!(run_id) |> Repo.preload(:items)
+
+    if run.state == "running" do
+      for item <- run.items,
+          do:
+            item |> Ecto.Changeset.change(steps: close_steps(item.steps, state)) |> Repo.update!()
+
+      run
+      |> Ecto.Changeset.change(
+        state: state,
+        error: error,
+        steps: close_steps(run.steps, state),
+        finished_at: now
+      )
+      |> Repo.update!()
+
+      broadcast(run.task_id)
+    end
+
+    :ok
+  end
+
+  defp close_steps(steps, state) do
+    Map.new(steps, fn
+      {key, %{"state" => "running"} = step} -> {key, mark(step, state)}
+      other -> other
+    end)
+  end
+
+  def interrupt_open_runs do
+    for id <- Repo.all(from r in Run, where: r.state == "running", select: r.id),
+        do: close(id, "interrupted")
+
+    :ok
+  end
+
+  @doc "Saves the state of one step of a run or of an item, and more changes."
+  def step(record, key, state, text \\ nil, changes \\ []) do
+    step = record.steps[key] |> Kernel.||(%{}) |> mark(state) |> Map.put("text", text)
+
+    record =
+      record
+      |> Ecto.Changeset.change([{:steps, Map.put(record.steps, key, step)} | changes])
+      |> Repo.update!()
+
+    broadcast(:step)
+    record
+  end
+
+  defp mark(step, state) do
+    now = DateTime.to_iso8601(DateTime.utc_now(:second))
+
+    if state == "running",
+      do: Map.merge(step, %{"state" => state, "started_at" => now}),
+      else: Map.merge(step, %{"state" => state, "finished_at" => now})
+  end
+
+  def add_items(run, projects) do
+    for project <- projects,
+        do: Repo.insert!(%Item{run_id: run.id, name: project["name"], url: project["url"]})
+  end
+
+  @doc """
+  Does the steps of a read and saves them as a run. Each step gives `:ok`, a text, or an
+  error, and an error does not stop the next step.
+  """
+  def record(task_id, trigger, steps) do
+    run = open(task_id, trigger)
+
+    try do
+      run =
+        Enum.reduce(steps, run, fn {key, work}, run ->
+          run = step(run, key, "running")
+
+          case work.() do
+            {:ok, text} -> step(run, key, "done", text)
+            {:error, reason} -> step(run, key, "failed", message(reason))
+            _ -> step(run, key, "done")
+          end
+        end)
+
+      failed? = Enum.any?(run.steps, fn {_, step} -> step["state"] == "failed" end)
+      close(run.id, if(failed?, do: "failed", else: "done"))
+    rescue
+      error ->
+        close(run.id, "failed", "Koba had an error in this run")
+        reraise error, __STACKTRACE__
+    end
+  end
+
+  def message(text) when is_binary(text), do: text
+  def message(:no_linear_key), do: "There is no Linear key"
+  def message(reason), do: reason |> inspect() |> String.slice(0, 300)
+
+  @doc """
+  The steps of a run for the page: the key, the name, the state, a text, and the counts of
+  the projects. The last three steps of a review get their state from the projects.
+  """
+  def progress(task, run) do
+    for {key, name} <- steps(task) do
+      own = run && run.steps[key]
+      items = if run && !read?(task) && key != "projects", do: run.items, else: []
+      states = Enum.map(items, &item_state(&1, key, run))
+
+      Map.merge(
+        %{key: key, name: name, total: length(items), finished: Enum.count(states, &finished?/1)},
+        cond do
+          own -> %{state: own["state"], text: own["text"]}
+          items == [] -> %{state: if(run, do: empty(run), else: "waiting"), text: nil}
+          true -> %{state: together(states), text: nil}
+        end
+      )
+    end
+  end
+
+  @doc "A step that did not start waits only while its run is open."
+  def item_state(item, key, run), do: get_in(item.steps, [key, "state"]) || empty(run)
+
+  defp empty(%{state: "running"}), do: "waiting"
+  defp empty(_), do: "skipped"
+
+  defp finished?(state), do: state not in ["waiting", "running"]
+
+  defp together(states) do
+    cond do
+      "running" in states -> "running"
+      stopped = Enum.find(~w(stopped interrupted), &(&1 in states)) -> stopped
+      "waiting" in states -> "waiting"
+      true -> Enum.find(~w(failed problem done), "skipped", &(&1 in states))
+    end
+  end
+
+  defp broadcast(what), do: Phoenix.PubSub.broadcast(Koba.PubSub, @topic, {:task_changed, what})
+end

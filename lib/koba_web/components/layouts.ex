@@ -37,7 +37,7 @@ defmodule KobaWeb.Layouts do
     ~H"""
     <header class="border-b">
       <div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <nav class="flex items-center gap-6 text-sm">
+        <nav class="flex min-w-0 items-center gap-4 overflow-x-auto text-sm sm:gap-6">
           <.link navigate={~p"/"} class="text-base font-semibold tracking-tight">Koba</.link>
           <.link
             :for={
@@ -45,7 +45,8 @@ defmodule KobaWeb.Layouts do
                 {"Home", ~p"/"},
                 {"Repositories", ~p"/repositories"},
                 {"Tickets", ~p"/tickets"},
-                {"Map", ~p"/map"}
+                {"Map", ~p"/map"},
+                {"Tasks", ~p"/tasks"}
               ]
             }
             navigate={path}
