@@ -27,6 +27,7 @@ defmodule KobaWeb.Router do
       live "/repository-tasks", RepositoryTasksLive
       live "/tickets", TicketsLive
       live "/tickets/:owner/:name/:number", TicketLive
+      live "/plan", PlanLive
       live "/agents", AgentsLive
       live "/steps", StepsLive
     end

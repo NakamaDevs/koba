@@ -1,5 +1,5 @@
 defmodule KobaWeb.PlanComponents do
-  @moduledoc "The prompt at the top of a repository, and the drafts. `KobaWeb.TicketsLive` handles the events."
+  @moduledoc "The form for an idea, and the drafts. `KobaWeb.PlanLive` handles the events."
   use Phoenix.Component
   use SaladUI
 
@@ -10,7 +10,9 @@ defmodule KobaWeb.PlanComponents do
 
   @select "h-9 rounded-md border border-input bg-background px-3 text-sm"
 
-  attr :repositories, :list, required: true
+  attr :repositories, :list, required: true, doc: "the ones with a clone, for the form"
+  attr :missing, :list, required: true, doc: "the selected ones without a clone"
+  attr :many?, :boolean, required: true, doc: "whether a plan shows its repository"
   attr :plans, :list, required: true
   attr :targets, :map, required: true
   attr :parts, :map, required: true, doc: "the names of the parts of each repository"
@@ -31,8 +33,14 @@ defmodule KobaWeb.PlanComponents do
         </.card_description>
       </.card_header>
       <.card_content class="space-y-6">
+        <p :if={@missing != [] or @repositories == []} id="no-clones" class="text-sm break-words">
+          Koba found no clone of {if @missing == [],
+            do: "a repository",
+            else: Enum.join(@missing, ", ")} on this computer. The model reads the clone, so it cannot
+          plan without one.
+        </p>
         <form
-          :if={@work.allowed?}
+          :if={@work.allowed? and @repositories != []}
           id="plan-form"
           phx-change="plan-text"
           phx-submit="plan-start"
@@ -54,8 +62,9 @@ defmodule KobaWeb.PlanComponents do
               :if={length(@repositories) > 1}
               name="repository"
               aria-label="Repository"
-              class={@select}
+              class={[@select, "max-w-full"]}
             >
+              <option value="">Select a repository</option>
               <option
                 :for={name <- @repositories}
                 value={name}
@@ -64,12 +73,10 @@ defmodule KobaWeb.PlanComponents do
                 {name}
               </option>
             </select>
-            <input
-              :if={length(@repositories) == 1}
-              type="hidden"
-              name="repository"
-              value={hd(@repositories)}
-            />
+            <%= if length(@repositories) == 1 do %>
+              <input type="hidden" name="repository" value={hd(@repositories)} />
+              <span class="min-w-0 text-sm break-all">{hd(@repositories)}</span>
+            <% end %>
             <.button type="submit" size="sm">
               <.lucide name="lucide-sparkles" class="mr-2" /> Make drafts
             </.button>
@@ -84,7 +91,7 @@ defmodule KobaWeb.PlanComponents do
           plan={plan}
           targets={@targets[plan.repository] || []}
           parts={@parts[plan.repository] || []}
-          many?={length(@repositories) > 1}
+          many?={@many?}
           text={@texts[to_string(plan.id)] || ""}
           tickets={@tickets}
           work={@work}
@@ -385,6 +392,9 @@ defmodule KobaWeb.PlanComponents do
   defp state("todo"), do: "Todo"
 
   @doc "The trackers of the repositories of these plans."
-  def targets(plans),
-    do: Map.new(plans, &{&1.repository, Planner.Tracker.targets(&1.repository)})
+  def targets(plans) do
+    for name <- plans |> Enum.map(& &1.repository) |> Enum.uniq(),
+        into: %{},
+        do: {name, Planner.Tracker.targets(name)}
+  end
 end

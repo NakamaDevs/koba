@@ -6,7 +6,7 @@ defmodule Koba.Planner do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Koba.{Board, Instructions, Model, Repo, Work}
+  alias Koba.{Board, Instructions, Model, Repo, Work, Workspace}
   alias Koba.Planner.{Item, Plan, Tracker}
   alias Koba.Tasks.Lanes
 
@@ -73,13 +73,32 @@ defmodule Koba.Planner do
   def subscribe, do: Phoenix.PubSub.subscribe(Koba.PubSub, @topic)
   defp broadcast, do: Phoenix.PubSub.broadcast(Koba.PubSub, @topic, :plans_changed)
 
-  @doc "The last plans of these repositories, with their items."
+  @doc """
+  The names of the repositories with a clone on this computer. The folder of each one follows the
+  rule of `Koba.Work.path/1`, but with only one read of the workspace.
+  """
+  def repositories do
+    %{config: config, repositories: rows} = Workspace.report()
+    root = Application.fetch_env!(:koba, :workspace)
+
+    listed = for entry <- config["repositories"], do: {entry["repository"], entry["path"]}
+    found = for row <- rows, row.repository, do: {row.repository, row.path}
+
+    (listed ++ found)
+    |> Enum.filter(&elem(&1, 1))
+    |> Enum.uniq_by(fn {name, _path} -> String.downcase(name) end)
+    |> Enum.filter(fn {_name, path} -> File.dir?(Path.join(root, path)) end)
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.sort_by(&String.downcase/1)
+  end
+
+  @doc "The last plans of these repositories, with their items. An empty list means all."
   def plans(repositories, limit \\ 5) do
     names = Enum.map(repositories, &String.downcase/1)
 
     Repo.all(
       from(p in Plan,
-        where: fragment("lower(?)", p.repository) in ^names,
+        where: ^(names == []) or fragment("lower(?)", p.repository) in ^names,
         order_by: [desc: p.id],
         limit: ^limit,
         preload: :items

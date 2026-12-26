@@ -32,7 +32,7 @@ defmodule KobaWeb.PlannerLiveTest do
   end
 
   test "K18-AC1 K18-AC2 drafts, and their corrections", %{conn: conn, root: root} do
-    {:ok, view, _} = live(conn, ~p"/tickets?repos=example/repo")
+    {:ok, view, _} = live(conn, ~p"/plan?repos=example/repo")
     view |> form("#plan-form", text: "I want a search") |> render_submit()
     [one, two] = items(2)
 
@@ -171,7 +171,7 @@ defmodule KobaWeb.PlannerLiveTest do
 
   test "K18-AC5 a model that fails", %{conn: conn, root: root} do
     File.write!(Path.join(root, "break"), "")
-    {:ok, view, _} = live(conn, ~p"/tickets?repos=example/repo")
+    {:ok, view, _} = live(conn, ~p"/plan?repos=example/repo")
     view |> form("#plan-form", text: "I want a search") |> render_submit()
     wait(fn -> match?([%{state: "failed"}], Planner.plans(["example/repo"])) end)
     assert has_element?(view, "[data-plan-state=failed]", "It broke")
@@ -224,7 +224,7 @@ defmodule KobaWeb.PlannerLiveTest do
   test "K20-AC10 Rex makes no session", %{conn: conn, root: root} do
     :ok = Work.save_setting(place: "rex")
     File.write!(Path.join(root, "refuse"), "")
-    {:ok, view, _} = live(conn, ~p"/tickets?repos=example/repo")
+    {:ok, view, _} = live(conn, ~p"/plan?repos=example/repo")
     view |> form("#plan-form", text: "I want a search") |> render_submit()
     wait(fn -> match?([%{state: "failed"}], Planner.plans(["example/repo"])) end)
     assert has_element?(view, "[data-plan-state=failed]", "no Rex server")
@@ -297,11 +297,11 @@ defmodule KobaWeb.PlannerLiveTest do
     {_, item} = draft(conn)
     File.rm!(Path.join(root, "plan.prompt"))
 
-    {:ok, view, _} = live(conn, ~p"/tickets?repos=example/repo")
+    {:ok, view, _} = live(conn, ~p"/plan?repos=example/repo")
     select(view, item, ["apps/api", "../other"])
     assert Repo.get(Item, item.id).parts == ["apps/api"]
 
-    {:ok, view, _} = live(conn, ~p"/tickets?repos=example/repo")
+    {:ok, view, _} = live(conn, ~p"/plan?repos=example/repo")
     assert checked?(view, item, "apps/api")
     refute checked?(view, item, "apps/web")
     assert has_element?(view, "#plan-item-#{item.id} [data-other-parts]", "apps/web")
@@ -349,7 +349,7 @@ defmodule KobaWeb.PlannerLiveTest do
     parts!(root)
     {_, item} = draft(conn)
     item |> Ecto.Changeset.change(parts: ["old"], written_for: ["old"]) |> Repo.update!()
-    {:ok, view, _} = live(conn, ~p"/tickets?repos=example/repo")
+    {:ok, view, _} = live(conn, ~p"/plan?repos=example/repo")
     assert checked?(view, item, "old")
     select(view, item, ["apps/web", "old"])
     assert Repo.get(Item, item.id).parts == ["apps/web", "old"]
@@ -451,7 +451,7 @@ defmodule KobaWeb.PlannerLiveTest do
   end
 
   test "K18-AC6 a visitor that Koba does not know", %{conn: conn} do
-    {:ok, view, _} = live(%{conn | host: "100.64.0.1"}, ~p"/tickets?repos=example/repo")
+    {:ok, view, _} = live(%{conn | host: "100.64.0.1"}, ~p"/plan?repos=example/repo")
     refute has_element?(view, "#plan-form")
     render_hook(view, "plan-start", %{"text" => "Do it", "repository" => "example/repo"})
     assert Planner.plans(["example/repo"]) == []
@@ -463,7 +463,7 @@ defmodule KobaWeb.PlannerLiveTest do
     item |> Ecto.Changeset.change(parts: ["apps/web"]) |> Repo.update!()
     File.rm!(Path.join(root, "plan.prompt"))
 
-    {:ok, view, _} = live(%{conn | host: "100.64.0.1"}, ~p"/tickets?repos=example/repo")
+    {:ok, view, _} = live(%{conn | host: "100.64.0.1"}, ~p"/plan?repos=example/repo")
     assert has_element?(view, "#plan-item-#{item.id} fieldset[disabled] [data-parts]")
     render_hook(view, "plan-again", %{"id" => item.plan_id})
     render_hook(view, "plan-edit", %{"record" => item.id, "title" => "A", "parts" => [""]})
@@ -529,7 +529,7 @@ defmodule KobaWeb.PlannerLiveTest do
   end
 
   defp draft(conn) do
-    {:ok, view, _} = live(conn, ~p"/tickets?repos=example/repo")
+    {:ok, view, _} = live(conn, ~p"/plan?repos=example/repo")
     view |> form("#plan-form", text: "I want a search") |> render_submit()
     [item | _] = items(2)
     _ = render(view)

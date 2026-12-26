@@ -47,6 +47,7 @@ defmodule KobaWeb.Layouts do
                 {"Home", ~p"/"},
                 {"Repositories", ~p"/repositories"},
                 {"Tickets", ~p"/tickets"},
+                {"Plan", ~p"/plan"},
                 {"Agents", ~p"/agents"},
                 {"Map", ~p"/map"},
                 {"Tasks", ~p"/tasks"}

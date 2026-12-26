@@ -1,9 +1,7 @@
 defmodule KobaWeb.TicketsLive do
   use KobaWeb, :live_view
 
-  import KobaWeb.PlanComponents, only: [planner: 1]
-
-  alias Koba.{Board, Cleanup, Observer, Planner, Pulls, Trackers, Workspace}
+  alias Koba.{Board, Cleanup, Observer, Pulls, Trackers, Workspace}
 
   # A browser needs seconds for a table with a thousand tickets.
   @limit 150
@@ -15,10 +13,9 @@ defmodule KobaWeb.TicketsLive do
       Workspace.subscribe()
       Cleanup.subscribe()
       Pulls.subscribe()
-      Planner.subscribe()
     end
 
-    {:ok, assign(socket, page_title: "Tickets", texts: %{}, parts: %{})}
+    {:ok, assign(socket, page_title: "Tickets")}
   end
 
   @impl true
@@ -28,105 +25,13 @@ defmodule KobaWeb.TicketsLive do
     {:noreply,
      socket
      |> assign(only: only, all?: params["all"] == "true")
-     |> load()
-     |> plans()}
+     |> load()}
   end
 
   @impl true
   def handle_info(event, socket)
       when event in [:observed, :workspace_observed, :cleanup_observed, :pulls_observed],
       do: {:noreply, load(socket)}
-
-  def handle_info(:plans_changed, socket), do: {:noreply, plans(socket)}
-
-  @impl true
-  def handle_event("plan-" <> _, _params, %{assigns: %{work: %{allowed?: false}}} = socket),
-    do: {:noreply, put_flash(socket, :error, "Koba does not know you, so it changes nothing")}
-
-  def handle_event("plan-text", %{"record" => id, "text" => text} = params, socket) do
-    texts = Map.put(socket.assigns.texts, id, text)
-    repository = params["repository"] || texts["repository"]
-    {:noreply, assign(socket, texts: Map.put(texts, "repository", repository))}
-  end
-
-  def handle_event("plan-start", %{"text" => text, "repository" => repository}, socket) do
-    if Board.selected?(repository, socket.assigns.only),
-      do: {:noreply, sent(socket, "new", Planner.start(repository, text))},
-      else: {:noreply, put_flash(socket, :error, "Select the repository first")}
-  end
-
-  def handle_event("plan-revise", %{"record" => id, "text" => text}, socket),
-    do: {:noreply, sent(socket, id, Planner.revise(id, text))}
-
-  def handle_event("plan-again", %{"id" => id}, socket) do
-    case Planner.again(id) do
-      {:ok, _plan} -> {:noreply, socket}
-      {:error, message} -> {:noreply, put_flash(socket, :error, message)}
-    end
-  end
-
-  # Koba keeps each change at once, so a new read of the page loses no text.
-  def handle_event("plan-edit", %{"record" => id} = params, socket) do
-    edit(socket, id, params)
-    {:noreply, socket}
-  end
-
-  def handle_event("plan-add", %{"record" => id, "status" => status} = params, socket) do
-    case edit(socket, id, params) do
-      :ok ->
-        later(fn -> Planner.create(Planner.item(id), params["target"], status) end)
-        {:noreply, socket}
-
-      {:error, message} ->
-        {:noreply, put_flash(socket, :error, message)}
-    end
-  end
-
-  # The enter key in a text gives no button, so it adds nothing.
-  def handle_event("plan-add", _params, socket), do: {:noreply, socket}
-
-  def handle_event("plan-todo", %{"id" => id}, socket) do
-    later(fn -> Planner.todo(Planner.item(id)) end)
-    {:noreply, socket}
-  end
-
-  def handle_event("plan-drop", %{"id" => id}, socket) do
-    case Planner.drop(Planner.item(id)) do
-      :ok -> {:noreply, socket}
-      {:error, message} -> {:noreply, put_flash(socket, :error, message)}
-    end
-  end
-
-  def handle_event("plan-close", %{"id" => id}, socket) do
-    :ok = Planner.close(id)
-    {:noreply, socket}
-  end
-
-  defp edit(socket, id, params) do
-    item = Planner.item(id)
-    plan = Enum.find(socket.assigns.plans, &(&1.id == item.plan_id))
-    Planner.edit(item, params, (plan && socket.assigns.parts[plan.repository]) || [])
-  end
-
-  # A tracker can be slow. The item shows the result, also when the page is closed.
-  defp later(work), do: Task.Supervisor.start_child(Koba.Work.Programs, work)
-
-  defp sent(socket, id, {:ok, _plan}),
-    do: assign(socket, texts: Map.delete(socket.assigns.texts, id))
-
-  defp sent(socket, _id, {:error, message}), do: put_flash(socket, :error, message)
-
-  defp plans(socket) do
-    plans = Planner.plans(socket.assigns.only)
-
-    # Each key press comes here, so the page reads the files of a repository only one time.
-    parts =
-      for %{repository: name} <- plans, reduce: socket.assigns.parts do
-        parts -> Map.put_new_lazy(parts, name, fn -> Planner.parts(name) end)
-      end
-
-    assign(socket, plans: plans, parts: parts, targets: KobaWeb.PlanComponents.targets(plans))
-  end
 
   defp load(socket) do
     only = socket.assigns.only
@@ -188,6 +93,13 @@ defmodule KobaWeb.TicketsLive do
         <p id="last-good-read" class="text-sm text-muted-foreground">
           Last good read: {read_time(@board.read_at)}
         </p>
+        <.link
+          id="plan-link"
+          navigate={plan_path(@only)}
+          class="text-sm underline underline-offset-4"
+        >
+          Plan new work
+        </.link>
       </div>
 
       <nav id="filter" aria-label="Repositories" class="flex flex-wrap gap-2">
@@ -245,17 +157,6 @@ defmodule KobaWeb.TicketsLive do
           </p>
         </.alert_description>
       </.alert>
-
-      <.planner
-        :if={@only != []}
-        repositories={@only}
-        plans={@plans}
-        targets={@targets}
-        parts={@parts}
-        texts={@texts}
-        tickets={@board.tickets}
-        work={@work}
-      />
 
       <.waiting_card tickets={@board.waiting} repository?={@many?} work={@work} />
 

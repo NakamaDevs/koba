@@ -233,6 +233,10 @@ defmodule KobaWeb.CoreComponents do
   def tickets_path([]), do: ~p"/tickets"
   def tickets_path(repositories), do: ~p"/tickets?#{[repos: Enum.join(repositories, ",")]}"
 
+  @doc "The address of the planner for some repositories. An empty list means all."
+  def plan_path([]), do: ~p"/plan"
+  def plan_path(repositories), do: ~p"/plan?#{[repos: Enum.join(repositories, ",")]}"
+
   @doc "The number of a ticket as its tracker shows it: `#7`, or `APP-7`."
   def number(number) when is_integer(number), do: "##{number}"
   def number(number), do: number
