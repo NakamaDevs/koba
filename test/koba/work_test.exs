@@ -196,6 +196,24 @@ defmodule Koba.WorkTest do
     assert Work.of(Work.active(), ticket()) == nil
   end
 
+  test "the page of a ticket has the active agent first, and not a newer one that failed" do
+    {:ok, run} = Work.start(ticket(), %{"place" => "headless"})
+    run = wait_for(run.id, &(&1.state == "waits"))
+    later = DateTime.add(run.started_at, 60)
+
+    Repo.insert!(%{
+      run
+      | id: Ecto.UUID.generate(),
+        state: "failed",
+        started_at: later,
+        finished_at: later,
+        __meta__: %Run{}.__meta__
+    })
+
+    assert [%{state: "waits"}, %{state: "failed"}] = Work.runs("example/repo", 7)
+    assert run.prompt =~ "Work only on this ticket"
+  end
+
   test "K17-AC4 a message continues the conversation at a step", %{root: root} do
     {:ok, run} = Work.start(ticket(), %{"place" => "headless"})
     run = wait_for(run.id, &(&1.state == "waits"))

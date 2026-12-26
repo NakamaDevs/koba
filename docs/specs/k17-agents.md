@@ -33,6 +33,8 @@ forward, also when I am at another computer.
    writes a message, or sends the agent to a step. A headless agent continues the same
    conversation. For a Rex agent, the page also shows its terminal and sends a key.
    A decision has its own callout with answers: see [K21](k21-questions.md).
+   A conversation is for one ticket only (0.18.2). For other work, the agent says that the owner
+   starts a new agent, because a long conversation costs more in each turn.
 7. **Each step has instructions that the owner can change**, for all repositories or for one. A
    step can be skipped. The names and the numbers stay, because the evidence uses them.
    The files of a repository add to this text: see [K19](k19-instruction-files.md).

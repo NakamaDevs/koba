@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-26
+
+### Changed
+
+- An agent works only on its own ticket. For other work, it says that you start a new agent, so that
+  a conversation stays short and costs less.
+
+### Fixed
+
+- The page of a ticket shows the active agent, also when a later start failed.
+
 ## [0.18.1] - 2026-12-26
 
 ### Changed

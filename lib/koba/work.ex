@@ -60,14 +60,14 @@ defmodule Koba.Work do
     )
   end
 
-  @doc "The agents of a ticket, the newest first."
+  @doc "The agents of a ticket: the active one first, then the newest."
   def runs(repository, number) do
     Repo.all(
       from(r in Run,
         where:
           fragment("lower(?)", r.repository) == ^String.downcase(repository) and
             r.number == ^to_string(number),
-        order_by: [desc: r.started_at]
+        order_by: [desc: is_nil(r.finished_at), desc: r.started_at]
       )
     )
   end
@@ -296,6 +296,9 @@ defmodule Koba.Work do
       not put a question only in your text. An answer does not change what Koba refuses.
     - Use simple commands, one action in each call. Put a longer script in a file of your scratch
       folder. Koba refuses a command that Claude Code cannot check.
+    - Work only on this ticket, also when the owner asks for other work here. A long conversation
+      costs more in each turn. For other work, name its ticket, or give the text for a new one, and
+      say that the owner starts a new agent on its page. Then stop.
     - Koba gave the Rex session its name. Do not rename it.
     - Do not write a secret to a file, a log, a commit, or an answer.
     #{text && "\nThe owner says:\n#{text}\n"}
