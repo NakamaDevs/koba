@@ -140,8 +140,8 @@ The owner saw these two defects in a real run.
 35. **One program runs all others:** `priv/work/program.pl`. It has the programs of Koba for steps 1,
     6, 8, 9, 13, 14, and 20, with the names `koba:ticket`, `koba:base`, `koba:commit`, `koba:checks`,
     `koba:main`, `koba:tests`, and `koba:report`. It is in Perl and not in shell, because it writes
-    JSON. A repository can name one of them too. It cannot start `koba:push-main`,
-    `koba:pull-request`, or `koba:release`, because these need `gate.pl`.
+    JSON. A repository can name one of them too. Only steps 12, 16, and 17
+    can start `koba:push-main`, `koba:pull-request`, or `koba:release`, and always through `gate.pl` (53).
 36. **A program gets its files in the environment,** and not as an argument, because
     `mise run verify FILE` would give the file to the task. `KOBA_INPUT` is the input,
     `KOBA_HANDOFF` is its own handoff, and `KOBA_REPORT` is a longer text for the owner. The next
@@ -184,6 +184,47 @@ The owner saw these two defects in a real run.
     `prompt` of the run. An old run has its first message there.
 50. **The missing condition stays in the prompt until the step ends well.** A session that broke did
     not answer it.
+51. **`Work.start` gets `"mode" => "steps"` for a run with steps.** Without it, a run is a single
+    session as before. The form of the pages sends this value only when the pages can show the steps.
+52. **The run shows its current attempt.** Session, tab, state, step, message, and the sum of the cost
+    are also in the run, so the pages, the keys, and the question about trust work as before.
+53. **`program.pl` starts `gate.pl` for steps 12, 16, and 17,** also for a program of the repository.
+54. **The next step starts one time.** A lock on the run and unique positions of the attempts prevent a
+    second start, also when a hook, the clock, and a new start of Koba come together.
+55. **A program that waits (status 10) stays in its tab** and looks again each 5 minutes. Only the
+    first wait gives a message.
+56. **The base of the ticket is the base of its first good step 12.** After a push, `main` already has the
+    work, and the check must still see all of it. Limit: after a new base, commits of other people can
+    look like files outside the plan, and then Koba asks.
+57. **A new commit needs no new review when the change is the same.** Steps 9 and 10 save a digest of each
+    changed file. The files of a version do not count: `CHANGELOG`, `VERSION`, and the known files of
+    packages. A review with a finding is never valid for a later commit.
+58. **A change without a commit at the check goes back to step 8,** and not to step 9.
+59. **`koba:release` takes the version and the notes from the first numbered part of `CHANGELOG.md`.** When
+    the part does not exist, when `Unreleased` has lines, or when the tag exists with other content,
+    Claude prepares the version. Then the program starts again. After 3 times Koba asks.
+60. **The tag goes on the commit of `main`** when a merge on the server made a commit with the same files.
+61. **After a correction of step 14 the ticket goes to step 9,** because the new commit needs its checks.
+62. **Step 4 never starts.** Its decisions are the answers of the owner. Each answer counts at once, and a
+    question stops only the step in `needed_step`.
+63. **Steps 15 and 18 are questions with Yes and No,** and only when a criterion has `owner: true`. No
+    goes back to step 7. The missing answer does not stop step 12, but it stops steps 16 and 17.
+64. **Koba asks with the same questions as an agent.** The answers are "Go on", "Do it", "Try again", and
+    "Stop". "Do it" is only for this action and this commit. An answer sets the counts of the limits to
+    zero. Other words go to the next Claude step.
+65. **A closed tab stops the run,** because a person closed it. A program that ended without a result is a
+    failure of its step. Koba asks a session one time for a handoff that is missing.
+66. **An error of Rex, or instructions that Koba cannot read, stop the run with the text.** With an unread
+    file, Koba could use a wrong program for the push.
+67. **After a new start of Koba, tabs go on.** Koba finds a tab that it did not save by its name. A headless
+    session continues its conversation, and a headless program starts again. An action first looks if it
+    is already done.
+68. **At the end the run waits, with the report as its message.** The tabs stay open.
+69. **Step 1 reads the ticket from the tracker,** because the store of Koba has no text of it. When this
+    fails, the prompts tell the later steps to read it. The text and the comments have a limit of 30,000
+    bytes each.
+70. **A step does not need Koba to be on.** `event.pl` ignores a closed connection. Without this, step 9
+    broke in a real tab when Koba was off, and each hook gave an error.
 
 ## Not included
 
