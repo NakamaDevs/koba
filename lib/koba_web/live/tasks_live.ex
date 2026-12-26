@@ -27,13 +27,24 @@ defmodule KobaWeb.TasksLive do
     {:noreply, load(socket)}
   end
 
+  def handle_event("dismiss", %{"id" => id}, socket) do
+    Tasks.Watch.dismiss(id)
+    {:noreply, load(socket)}
+  end
+
   @impl true
   def handle_info({:task_changed, _}, socket), do: {:noreply, load(socket)}
   def handle_info(:workspace_observed, socket), do: {:noreply, load(socket)}
 
   defp load(socket) do
     {reads, reviews} = Enum.split_with(Tasks.overview(), &Tasks.read?(&1.task))
-    assign(socket, reads: reads, reviews: reviews, config_error: Workspace.config_error())
+
+    assign(socket,
+      reads: reads,
+      reviews: reviews,
+      alerts: Tasks.Watch.open_alerts(),
+      config_error: Workspace.config_error()
+    )
   end
 
   # The step that is open now, with its place.
@@ -132,6 +143,7 @@ defmodule KobaWeb.TasksLive do
       </div>
 
       <.config_notice error={@config_error} />
+      <.task_alerts alerts={@alerts} />
 
       <.card>
         <.card_header>

@@ -92,6 +92,10 @@ Each repository defines its checks as `mise` tasks: `checks` names all steps, an
 is a task `checks:<step>`. See [the contract](docs/specs/k13-repository-tasks.md). The page
 "Repository tasks" shows every task of every repository, with its code.
 
+Koba keeps every run with its trace, logs, and metrics in its own database. On macOS, it
+shows a notification when a task gets slower, gets worse, or is stuck. See
+[the rules](docs/specs/k14-telemetry.md).
+
 For Linear, set `LINEAR_API_KEY` in `mise.local.toml`. A key with read access is
 sufficient. `LINEAR_API_KEY_EXAMPLE` is for the workspace `example` only.
 
@@ -121,6 +125,7 @@ mise run git-hooks:install   # run it before each push
 - [K11: follow work to production](docs/specs/k11-flow.md)
 - [K12: see, start, and schedule tasks](docs/specs/k12-tasks.md)
 - [K13: the checks and tasks of each repository](docs/specs/k13-repository-tasks.md)
+- [K14: the history of each run, and warnings](docs/specs/k14-telemetry.md)
 - [All specs, with their issues and releases](docs/specs/README.md)
 - [The project board](docs/project-board.md)
 - `lib/koba/tickets/rules.ex` holds the state rules. They do not use Jido.

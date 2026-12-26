@@ -343,11 +343,67 @@ defmodule KobaWeb.CoreComponents do
     """
   end
 
+  @alerts %{
+    "slower" => {"Slower", "lucide-timer"},
+    "worse" => {"Worse", "lucide-trending-down"},
+    "stuck" => {"Stuck", "lucide-hourglass"}
+  }
+
+  @doc "The open warnings about tasks. The page handles the event `dismiss`."
+  attr :alerts, :list, required: true
+
+  def task_alerts(assigns) do
+    assigns = assign(assigns, kinds: @alerts)
+
+    ~H"""
+    <ul
+      :if={@alerts != []}
+      id="alerts"
+      class="divide-y rounded-xl border border-amber-500/60 bg-amber-50 dark:bg-amber-950/30"
+    >
+      <li
+        :for={alert <- @alerts}
+        :key={alert.id}
+        id={"alert-#{alert.id}"}
+        data-alert={alert.kind}
+        class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+      >
+        <div class="flex min-w-0 items-start gap-2">
+          <.lucide
+            name={elem(@kinds[alert.kind], 1)}
+            class="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400"
+          />
+          <p class="break-words">
+            <span class="font-medium">{elem(@kinds[alert.kind], 0)}:</span> {alert.text}.
+            <span class="text-muted-foreground">{local_time(alert.created_at)}</span>
+          </p>
+        </div>
+        <div class="flex gap-2">
+          <.link
+            navigate={"/tasks/#{alert.task_id}?run=#{alert.run_id}"}
+            class="self-center font-medium underline-offset-4 hover:underline"
+          >
+            See the run
+          </.link>
+          <SaladUI.Button.button
+            size="sm"
+            variant="outline"
+            phx-click="dismiss"
+            phx-value-id={alert.id}
+            aria-label={"Close: " <> alert.text}
+          >
+            Close
+          </SaladUI.Button.button>
+        </div>
+      </li>
+    </ul>
+    """
+  end
+
   @doc "A time on the clock of this computer."
   def local_time(nil), do: "none"
 
-  def local_time(time),
-    do: time |> Koba.Tasks.Schedule.to_local() |> Calendar.strftime("%a %Y-%m-%d %H:%M")
+  def local_time(time), do: Koba.Tasks.clock(time)
 
   def plural(count, word, many \\ nil)
   def plural(1, word, _many), do: "1 #{word}"

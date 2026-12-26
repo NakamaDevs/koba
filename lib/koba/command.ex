@@ -12,6 +12,8 @@ defmodule Koba.Command do
   @doc """
   Gives the output and the exit status. 124 means that the time limit passed.
 
+  `:progress` is a function that gets the output so far, at most every 2 seconds.
+
   Options: `:cd`, `:timeout` in seconds, `:env` with more variables, and `:input` with the
   path of a file.
   """
@@ -34,7 +36,7 @@ defmodule Koba.Command do
           env: environment(options[:env] || [])
         ])
 
-      collect(port, "")
+      collect(port, "", options[:progress], now())
     else
       {"#{program} is not installed", 127}
     end
@@ -52,8 +54,10 @@ defmodule Koba.Command do
       for {name, value} <- more, do: {String.to_charlist(name), String.to_charlist(value)}
   end
 
+  defp now, do: System.monotonic_time(:millisecond)
+
   # The end of the output has the result, so a long output loses its start.
-  defp collect(port, output) do
+  defp collect(port, output, progress, last) do
     receive do
       {^port, {:data, data}} ->
         output = output <> data
@@ -64,7 +68,12 @@ defmodule Koba.Command do
             do: binary_part(output, size - @limit, @limit),
             else: output
 
-        collect(port, output)
+        if progress && now() - last >= 2_000 do
+          progress.(String.replace_invalid(output))
+          collect(port, output, progress, now())
+        else
+          collect(port, output, progress, last)
+        end
 
       {^port, {:exit_status, status}} ->
         {String.replace_invalid(output), status}

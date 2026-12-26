@@ -18,11 +18,12 @@ earlier one then names it.
 | [K11](k11-flow.md) | Follow work to production | [#13](https://github.com/NakamaDevs/koba/issues/13) | `v0.7.0` |
 | [K12](k12-tasks.md) | See, start, and schedule tasks | [#22](https://github.com/NakamaDevs/koba/issues/22) | `v0.8.0` |
 | [K13](k13-repository-tasks.md) | The checks and tasks of each repository | [#24](https://github.com/NakamaDevs/koba/issues/24) | `v0.9.0` |
+| [K14](k14-telemetry.md) | The history of each run, and warnings | [#25](https://github.com/NakamaDevs/koba/issues/25) | `v0.10.0` |
 
 ## Not written yet
 
 These issues have the status `Needs spec` on the [board](../project-board.md). The next free
-number is K14.
+number is K15.
 
 | Issue | What the spec must decide |
 |---|---|

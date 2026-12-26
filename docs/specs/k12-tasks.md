@@ -48,7 +48,7 @@ each one, starts it by hand, and sees the step that it is at.
 
 - A project that is only on GitHub is not in a review yet.
 - A check can fail because the copy is new, for example when it needs a local database.
-- Koba keeps the last 50 runs of each task.
+- Koba keeps every run since K14.
 
 ## Format
 

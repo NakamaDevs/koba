@@ -14,6 +14,7 @@ defmodule Koba.Tasks.Run do
     field :error, :string
     field :started_at, :utc_datetime
     field :finished_at, :utc_datetime
+    field :judged, :boolean, default: false
     has_many :items, Koba.Tasks.Item, preload_order: [asc: :name]
   end
 end

@@ -2,6 +2,7 @@ defmodule Koba.Tasks.Writer do
   @moduledoc "Gets a report from a model. The model has no tools: it gets text and returns text."
 
   alias Koba.Command
+  alias Koba.Tasks.Trace
 
   # Discord accepts 2,000 characters in one message.
   @longest 1_800
@@ -31,7 +32,16 @@ defmodule Koba.Tasks.Writer do
 
     try do
       File.write!(input, text)
-      model |> command() |> Command.run(cd: folder, input: input, timeout: 300) |> answer()
+
+      Trace.span("report", "Write the report", fn _ ->
+        result = model |> command() |> Command.run(cd: folder, input: input, timeout: 300)
+        metrics = Map.put(metrics(result), "model", model)
+
+        case answer(result) do
+          {:ok, _} = answer -> {answer, attributes: metrics}
+          {:error, message} = error -> {error, state: "failed", log: message, attributes: metrics}
+        end
+      end)
     after
       File.rm_rf!(folder)
     end
@@ -62,11 +72,27 @@ defmodule Koba.Tasks.Writer do
     """
   end
 
+  @doc "The tokens and the cost that the program gives."
+  def metrics({output, _status}) do
+    with {:ok, %{"usage" => %{} = usage} = answer} <- Jason.decode(json(output)) do
+      read = ~w(input_tokens cache_creation_input_tokens cache_read_input_tokens)
+
+      %{
+        "input tokens" => read |> Enum.map(&(usage[&1] || 0)) |> Enum.sum(),
+        "output tokens" => usage["output_tokens"] || 0,
+        "cost in USD" => answer["total_cost_usd"] || 0
+      }
+    else
+      _ -> %{}
+    end
+  end
+
+  defp json(output),
+    do: output |> String.split("\n") |> Enum.find("", &String.starts_with?(&1, "{"))
+
   @doc false
   def answer({output, status}) do
-    json = output |> String.split("\n") |> Enum.find("", &String.starts_with?(&1, "{"))
-
-    case Jason.decode(json) do
+    case Jason.decode(json(output)) do
       {:ok, %{"is_error" => false, "result" => text}} when text != "" ->
         {:ok, String.slice(text, 0, @longest)}
 

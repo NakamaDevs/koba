@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-26
+
+### Added
+
+- The page of a task has the trace of each run: every piece of work with its start, its time,
+  and its log. The log grows while the program runs.
+- Metrics: the time of each run, the usual time and the failures of each check, and the
+  tokens and the cost of the reports.
+- Warnings when a task gets slower, gets worse, or is stuck, on the pages and as a
+  notification of macOS.
+
+### Changed
+
+- Koba keeps every run. Before, it kept the last 50.
+
 ## [0.9.0] - 2026-12-26
 
 ### Added

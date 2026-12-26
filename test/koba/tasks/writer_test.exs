@@ -18,4 +18,14 @@ defmodule Koba.Tasks.WriterTest do
     assert {:error, "The model gave no answer" <> _} = Writer.answer({"", 124})
     assert {:error, "The model failed: text"} = Writer.answer({"text", 1})
   end
+
+  test "K14-AC3 reads the tokens and the cost" do
+    answer =
+      ~s({"usage":{"input_tokens":2,"cache_read_input_tokens":8,"output_tokens":5},"total_cost_usd":0.1})
+
+    assert Writer.metrics({answer, 0}) ==
+             %{"input tokens" => 10, "output tokens" => 5, "cost in USD" => 0.1}
+
+    assert Writer.metrics({"text", 1}) == %{}
+  end
 end

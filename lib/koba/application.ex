@@ -28,6 +28,7 @@ defmodule Koba.Application do
       if(start_jido?,
         do: [
           Koba.Tasks.Supervisor,
+          Koba.Tasks.Watcher,
           Koba.Observer.Poller,
           Koba.Cleanup.Poller,
           Koba.Pulls.Poller,

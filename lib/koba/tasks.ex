@@ -8,10 +8,9 @@ defmodule Koba.Tasks do
   import Ecto.Query, only: [from: 2]
 
   alias Koba.{Repo, Workspace}
-  alias Koba.Tasks.{Checks, Item, Run, Schedule, Server, Setting, Writer}
+  alias Koba.Tasks.{Checks, Item, Run, Schedule, Server, Setting, Span, Trace, Writer}
 
   @topic "tasks"
-  @kept 50
 
   @reads [
     %{
@@ -152,15 +151,57 @@ defmodule Koba.Tasks do
     end
   end
 
-  def runs(task_id, limit \\ 20) do
-    Repo.all(
-      from r in Run,
-        where: r.task_id == ^task_id,
-        order_by: [desc: r.id],
-        limit: ^limit,
-        preload: :items
-    )
+  @doc "The last runs without their projects, and the count of all runs."
+  def history(task_id, limit) do
+    query = from r in Run, where: r.task_id == ^task_id
+    runs = Repo.all(from r in query, order_by: [desc: r.id], limit: ^limit)
+    {runs, Repo.aggregate(query, :count)}
   end
+
+  def get_run(task_id, id),
+    do: Repo.one(from r in Run, where: r.id == ^id and r.task_id == ^task_id, preload: :items)
+
+  @doc """
+  The checks of a task over its last 20 runs: the last result, the usual time, and the
+  failures. The slowest one is first.
+  """
+  def check_metrics(task_id) do
+    last =
+      from r in Run, where: r.task_id == ^task_id, order_by: [desc: r.id], limit: 20, select: r.id
+
+    Repo.all(
+      from s in Span,
+        where: s.kind == "check" and s.run_id in subquery(last) and s.state in ["done", "failed"],
+        order_by: s.id,
+        select: struct(s, [:subject, :state, :started_at, :finished_at])
+    )
+    |> Enum.group_by(& &1.subject)
+    |> Enum.map(fn {subject, spans} ->
+      %{
+        subject: subject,
+        state: List.last(spans).state,
+        last: Trace.seconds(List.last(spans)),
+        usual: spans |> Enum.map(&Trace.seconds/1) |> Koba.Tasks.Watch.median(),
+        count: length(spans),
+        failed: Enum.count(spans, &(&1.state == "failed"))
+      }
+    end)
+    |> Enum.sort_by(&(-&1.last))
+  end
+
+  def time_text(seconds) when seconds < 10, do: "#{Float.round(seconds / 1, 1)} s"
+  def time_text(seconds) when seconds < 60, do: "#{round(seconds)} s"
+
+  def time_text(seconds) do
+    seconds = round(seconds)
+
+    if seconds < 3600,
+      do: "#{div(seconds, 60)} min #{rem(seconds, 60)} s",
+      else: "#{div(seconds, 3600)} h #{div(rem(seconds, 3600), 60)} min"
+  end
+
+  @doc "A time on the clock of this computer."
+  def clock(time), do: time |> Schedule.to_local() |> Calendar.strftime("%a %Y-%m-%d %H:%M")
 
   @doc "Starts a task by hand."
   def start(task) do
@@ -209,7 +250,7 @@ defmodule Koba.Tasks do
   def slot_done?(task_id, slot),
     do: Repo.exists?(from r in Run, where: r.task_id == ^task_id and r.slot >= ^slot)
 
-  @doc "Opens a run, and removes the oldest ones."
+  @doc "Opens a run."
   def open(task_id, trigger, slot \\ nil) do
     run =
       Repo.insert!(%Run{
@@ -220,9 +261,6 @@ defmodule Koba.Tasks do
         started_at: DateTime.utc_now(:second)
       })
 
-    kept = from r in Run, where: r.task_id == ^task_id, order_by: [desc: r.id], limit: @kept
-    oldest = Repo.all(from r in kept, select: r.id) |> List.last()
-    Repo.delete_all(from r in Run, where: r.task_id == ^task_id and r.id < ^oldest)
     broadcast(task_id)
     run
   end
@@ -236,6 +274,8 @@ defmodule Koba.Tasks do
       for item <- run.items,
           do:
             item |> Ecto.Changeset.change(steps: close_steps(item.steps, state)) |> Repo.update!()
+
+      Trace.close(run_id, state)
 
       run
       |> Ecto.Changeset.change(
@@ -298,13 +338,15 @@ defmodule Koba.Tasks do
   """
   def record(task_id, trigger, steps) do
     run = open(task_id, trigger)
+    names = Map.new(steps(find(task_id)))
+    Trace.attach(run)
 
     try do
       run =
         Enum.reduce(steps, run, fn {key, work}, run ->
           run = step(run, key, "running")
 
-          case work.() do
+          case Trace.span("step", names[key], fn _ -> outcome(work.()) end) do
             {:ok, text} -> step(run, key, "done", text)
             {:error, reason} -> step(run, key, "failed", message(reason))
             _ -> step(run, key, "done")
@@ -317,8 +359,14 @@ defmodule Koba.Tasks do
       error ->
         close(run.id, "failed", "Koba had an error in this run")
         reraise error, __STACKTRACE__
+    after
+      Trace.attach(nil)
     end
   end
+
+  defp outcome({:ok, text} = value), do: {value, log: text}
+  defp outcome({:error, reason} = value), do: {value, state: "failed", log: message(reason)}
+  defp outcome(value), do: {value, []}
 
   def message(text) when is_binary(text), do: text
   def message(:no_linear_key), do: "There is no Linear key"
@@ -362,5 +410,6 @@ defmodule Koba.Tasks do
     end
   end
 
-  defp broadcast(what), do: Phoenix.PubSub.broadcast(Koba.PubSub, @topic, {:task_changed, what})
+  @doc false
+  def broadcast(what), do: Phoenix.PubSub.broadcast(Koba.PubSub, @topic, {:task_changed, what})
 end

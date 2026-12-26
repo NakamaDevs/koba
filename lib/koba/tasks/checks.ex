@@ -5,7 +5,7 @@ defmodule Koba.Tasks.Checks do
   """
 
   alias Koba.Command
-  alias Koba.Tasks.Catalog
+  alias Koba.Tasks.{Catalog, Trace}
 
   @timeout 20 * 60
   @kept_output 6_000
@@ -22,14 +22,14 @@ defmodule Koba.Tasks.Checks do
     folder = Path.join(options[:folder] || folder(), String.replace(repository, "/", "--"))
     url = options[:url] || "https://github.com/#{repository}.git"
 
-    with :ok <- copy(folder, url),
+    with :ok <- traced_copy(repository, folder, url),
          {:ok, tasks} <- if(checks == [], do: {:ok, []}, else: Catalog.tasks(folder)) do
       steps = steps(checks, tasks)
       result = %{"repository" => repository, "commits" => commits(folder, since), "results" => []}
 
       # A repository with its own setup does not need this.
       if steps != [] and !Enum.any?(steps, &setup?/1), do: packages(folder)
-      each(steps, result, folder, progress)
+      each(steps, result, repository, folder, progress)
     else
       {:error, message} -> %{"repository" => repository, "error" => message}
     end
@@ -57,7 +57,7 @@ defmodule Koba.Tasks.Checks do
       else: own
   end
 
-  defp each(steps, result, folder, progress) do
+  defp each(steps, result, repository, folder, progress) do
     waiting =
       for step <- steps,
           do: %{"name" => step["name"], "code" => step["code"], "state" => "waiting"}
@@ -70,7 +70,7 @@ defmodule Koba.Tasks.Checks do
       else
         result = put(result, index, %{"state" => "running"})
         progress.(result)
-        put(result, index, check(folder, step["name"]))
+        put(result, index, check(repository, folder, step["name"]))
       end
     end)
   end
@@ -110,6 +110,8 @@ defmodule Koba.Tasks.Checks do
   @doc "Removes color codes, and text that looks like a key."
   def clean(output) do
     output
+    # The database does not accept this character.
+    |> String.replace("\0", "")
     |> String.replace(~r/\e\[[0-9;?]*[A-Za-z]/, "")
     |> String.replace(
       ~r/(gh[pousr]_|github_pat_|lin_api_|sk-|xox[abprs]-|AKIA|eyJ)[\w.-]{12,}/,
@@ -131,6 +133,15 @@ defmodule Koba.Tasks.Checks do
     {"GIT_TERMINAL_PROMPT", "0"},
     {"GIT_LFS_SKIP_SMUDGE", "1"}
   ]
+
+  defp traced_copy(repository, folder, url) do
+    Trace.span("copy", "Get " <> repository, fn _ ->
+      case copy(folder, url) do
+        :ok -> {:ok, []}
+        {:error, message} = error -> {error, state: "failed", log: message}
+      end
+    end)
+  end
 
   defp copy(folder, url) do
     File.mkdir_p!(folder)
@@ -184,7 +195,12 @@ defmodule Koba.Tasks.Checks do
     with {files, 0} <- git(folder, ~w(ls-files -- mix.exs */mix.exs pubspec.yaml */pubspec.yaml)) do
       for file <- String.split(files, "\n", trim: true) do
         directory = Path.join(folder, Path.dirname(file))
-        mise(folder, ["mise", "exec", "--" | get(folder, file)], 300, directory)
+        command = get(folder, file)
+
+        Trace.span("packages", Enum.join(command, " ") <> " for " <> file, fn _ ->
+          {output, status} = mise(folder, ["mise", "exec", "--" | command], 300, directory)
+          {:ok, state: if(status == 0, do: "done", else: "failed"), log: output}
+        end)
       end
     end
   end
@@ -197,23 +213,30 @@ defmodule Koba.Tasks.Checks do
     end
   end
 
-  defp check(folder, name) do
-    started = System.monotonic_time(:second)
-    {output, status} = mise(folder, ["mise", "run", name], @timeout)
+  defp check(repository, folder, name) do
+    Trace.span("check", name, "#{repository} #{name}", fn log ->
+      started = System.monotonic_time(:second)
+      command = ["mise", "run", name]
+      {output, status} = mise(folder, command, @timeout, nil, log)
 
-    %{
-      "state" => if(status == 0, do: "passed", else: "failed"),
-      "status" => status,
-      "seconds" => System.monotonic_time(:second) - started,
-      "output" => output |> clean() |> String.slice(-@kept_output..-1//1)
-    }
+      result = %{
+        "state" => if(status == 0, do: "passed", else: "failed"),
+        "status" => status,
+        "seconds" => System.monotonic_time(:second) - started,
+        "output" => output |> clean() |> String.slice(-@kept_output..-1//1)
+      }
+
+      state = if status == 0, do: "done", else: "failed"
+      {result, state: state, log: output, attributes: %{"exit status" => status}}
+    end)
   end
 
   @doc false
-  def mise(folder, command, timeout, directory \\ nil) do
+  def mise(folder, command, timeout, directory \\ nil, progress \\ nil) do
     Command.run(command,
       cd: directory || folder,
       timeout: timeout,
+      progress: progress,
       env: [{"MISE_TRUSTED_CONFIG_PATHS", folder}, {"MISE_YES", "1"}, {"NO_COLOR", "1"}]
     )
   end

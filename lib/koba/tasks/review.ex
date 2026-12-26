@@ -6,7 +6,7 @@ defmodule Koba.Tasks.Review do
 
   alias Koba.{Config, Tasks, Workspace}
   alias Koba.Linear.Client
-  alias Koba.Tasks.{Checks, Schedule, Writer}
+  alias Koba.Tasks.{Checks, Schedule, Trace, Writer}
 
   @closed ~w(completed canceled duplicate)
   @at_a_time 2
@@ -16,11 +16,21 @@ defmodule Koba.Tasks.Review do
     parts =
       Map.merge(%{projects: &projects/2, checks: &Checks.run/4, write: &Writer.write/3}, parts)
 
+    Trace.attach(run)
+    context = Trace.context()
     config = Workspace.config()
     since = DateTime.add(run.started_at, -Schedule.days(task["schedule"]), :day)
     run = Tasks.step(run, "projects", "running")
 
-    case parts.projects.(since, config) do
+    found =
+      Trace.span("read", "Read the projects from Linear", fn _ ->
+        case parts.projects.(since, config) do
+          {:error, reason} = error -> {error, state: "failed", log: Tasks.message(reason)}
+          found -> {found, []}
+        end
+      end)
+
+    case found do
       {:ok, projects, issues} ->
         projects = select(projects, issues, task)
         items = Tasks.add_items(run, projects)
@@ -31,7 +41,16 @@ defmodule Koba.Tasks.Review do
         failed =
           Enum.zip(items, projects)
           |> Task.async_stream(
-            fn {item, project} -> review(item, project, issues, since, task, config, parts) end,
+            fn {item, project} ->
+              Trace.attach(context)
+
+              Trace.span("project", project["name"], fn _ ->
+                case review(item, project, issues, since, task, config, parts) do
+                  :failed -> {:failed, state: "failed"}
+                  result -> {result, []}
+                end
+              end)
+            end,
             max_concurrency: @at_a_time,
             ordered: false,
             timeout: :infinity

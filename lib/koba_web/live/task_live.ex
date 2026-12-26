@@ -3,8 +3,12 @@ defmodule KobaWeb.TaskLive do
   use KobaWeb, :live_view
 
   alias Koba.{Tasks, Workspace}
+  alias Koba.Tasks.{Trace, Watch}
 
   @item_steps [{"checks", "Checks"}, {"report", "Report"}, {"publish", "Discord"}]
+
+  @shown 20
+  @charted 30
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
@@ -21,13 +25,20 @@ defmodule KobaWeb.TaskLive do
          |> push_navigate(to: ~p"/tasks")}
 
       task ->
-        {:ok, assign(socket, task: task, page_title: task["name"], item_steps: @item_steps)}
+        {:ok,
+         assign(socket,
+           task: task,
+           page_title: task["name"],
+           item_steps: @item_steps,
+           limit: @shown,
+           log: nil
+         )}
     end
   end
 
   @impl true
   def handle_params(params, _uri, socket),
-    do: {:noreply, socket |> assign(selected: params["run"]) |> load()}
+    do: {:noreply, socket |> assign(selected: params["run"], log: nil) |> load()}
 
   @impl true
   def handle_event("run", _params, socket) do
@@ -50,6 +61,20 @@ defmodule KobaWeb.TaskLive do
     {:noreply, load(socket)}
   end
 
+  def handle_event("more", _params, socket),
+    do: {:noreply, socket |> update(:limit, &(&1 + 100)) |> load()}
+
+  def handle_event("log", %{"id" => id}, %{assigns: %{log: log}} = socket) do
+    id = String.to_integer(id)
+    open = if match?(%{id: ^id}, log), do: nil, else: %{id: id}
+    {:noreply, socket |> assign(log: open) |> read_log()}
+  end
+
+  def handle_event("dismiss", %{"id" => id}, socket) do
+    Watch.dismiss(id)
+    {:noreply, load(socket)}
+  end
+
   @impl true
   def handle_info({:task_changed, _}, socket), do: {:noreply, load(socket)}
 
@@ -59,29 +84,90 @@ defmodule KobaWeb.TaskLive do
   end
 
   defp load(%{assigns: %{task: task, selected: selected}} = socket) do
-    runs = Tasks.runs(task["id"])
+    {runs, count} = Tasks.history(task["id"], max(socket.assigns.limit, @charted))
     paused? = Tasks.paused?(task["id"])
-    run = Enum.find(runs, &(to_string(&1.id) == selected)) || List.first(runs)
+    run = chosen(task, runs, selected)
 
     assign(socket,
       runs: runs,
+      count: count,
+      alerts: Enum.filter(Watch.open_alerts(), &(&1.task_id == task["id"])),
+      chart: duration_chart(runs),
+      metrics: Tasks.check_metrics(task["id"]),
+      trace: if(run, do: Trace.tree(run.id), else: []),
+      now: DateTime.utc_now(),
       run: run,
       paused?: paused?,
       next: Tasks.next(task, List.first(runs), paused?),
       steps: Tasks.progress(task, run)
     )
+    |> read_log()
+  end
+
+  defp chosen(task, runs, selected) do
+    id =
+      case Integer.parse(to_string(selected)) do
+        {id, ""} when id in 1..9_000_000_000 -> id
+        _ -> nil
+      end
+
+    (id && Tasks.get_run(task["id"], id)) ||
+      (runs != [] && Tasks.get_run(task["id"], hd(runs).id)) || nil
+  end
+
+  defp read_log(%{assigns: %{log: %{id: id}, run: %{id: run_id}}} = socket),
+    do: assign(socket, log: %{id: id, text: Trace.log(id, run_id)})
+
+  defp read_log(socket), do: socket
+
+  # The runs of the chart, the oldest first, with their height.
+  defp duration_chart(runs) do
+    bars =
+      for run <- runs |> Enum.take(@charted) |> Enum.reverse(),
+          run.finished_at,
+          do: {run, DateTime.diff(run.finished_at, run.started_at)}
+
+    longest = bars |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end) |> max(1)
+    usual = Watch.median(for {%{state: "done"}, seconds} <- bars, do: seconds)
+    %{bars: bars, longest: longest, usual: usual}
+  end
+
+  # The place of a span in the time of its run, in percent.
+  defp place(span, trace, now) do
+    starts = for {_, s} <- trace, do: s.started_at
+    first = Enum.min(starts, DateTime)
+    ends = for {_, s} <- trace, do: s.finished_at || now
+    whole = max(DateTime.diff(Enum.max(ends, DateTime), first, :millisecond), 1)
+    left = DateTime.diff(span.started_at, first, :millisecond) * 100 / whole
+    width = Trace.seconds(span, now) * 100_000 / whole
+    "left: #{Float.round(left, 2)}%; width: #{Float.round(max(width, 0.4), 2)}%"
+  end
+
+  defp facts(run, trace, now) do
+    sum = fn key -> trace |> Enum.map(fn {_, s} -> s.attributes[key] || 0 end) |> Enum.sum() end
+    tokens = {sum.("input tokens"), sum.("output tokens")}
+
+    [
+      {"Time", Tasks.time_text(DateTime.diff(run.finished_at || now, run.started_at))},
+      {"Pieces of work", length(trace)},
+      {"Errors", Enum.count(trace, fn {_, s} -> s.state == "failed" end)}
+    ] ++
+      if tokens == {0, 0} do
+        []
+      else
+        [
+          {"Tokens in and out", "#{elem(tokens, 0)} / #{elem(tokens, 1)}"},
+          {"Cost at API prices",
+           "$#{:erlang.float_to_binary(sum.("cost in USD") / 1, decimals: 2)}"}
+        ]
+      end
   end
 
   defp running?(runs), do: match?([%{state: "running"} | _], runs)
 
   defp duration(%{finished_at: nil}), do: "not finished"
 
-  defp duration(run) do
-    case DateTime.diff(run.finished_at, run.started_at) do
-      seconds when seconds < 60 -> "#{seconds} s"
-      seconds -> "#{div(seconds, 60)} min #{rem(seconds, 60)} s"
-    end
-  end
+  defp duration(run), do: Tasks.time_text(DateTime.diff(run.finished_at, run.started_at))
 
   defp trigger("manual"), do: "by hand"
   defp trigger(_), do: "by its schedule"
@@ -160,6 +246,8 @@ defmodule KobaWeb.TaskLive do
         </div>
       </div>
 
+      <.task_alerts alerts={@alerts} />
+
       <.card id="workflow">
         <.card_header>
           <.card_title class="flex flex-wrap items-center gap-3 text-lg">
@@ -213,6 +301,140 @@ defmodule KobaWeb.TaskLive do
               </div>
             </li>
           </ol>
+        </.card_content>
+      </.card>
+
+      <.card :if={@trace != []} id="trace">
+        <.card_header>
+          <.card_title class="text-lg">Trace and logs</.card_title>
+          <.card_description>
+            Each piece of work, with its start and its time. Open one to read its log.
+          </.card_description>
+        </.card_header>
+        <.card_content class="space-y-4">
+          <dl class="flex flex-wrap gap-x-8 gap-y-2">
+            <div :for={{name, value} <- facts(@run, @trace, @now)} data-fact={name}>
+              <dt class="text-xs text-muted-foreground">{name}</dt>
+              <dd class="text-sm font-medium tabular-nums">{value}</dd>
+            </div>
+          </dl>
+          <ul class="max-h-[40rem] overflow-y-auto">
+            <li :for={{depth, span} <- @trace} id={"span-#{span.id}"} data-span={span.kind}>
+              <button
+                type="button"
+                phx-click="log"
+                phx-value-id={span.id}
+                aria-expanded={to_string(@log != nil and @log.id == span.id)}
+                class="grid w-full grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-3 rounded-md px-2 py-1 text-left text-sm hover:bg-accent md:grid-cols-[minmax(0,2fr)_8rem_minmax(0,3fr)_5rem]"
+              >
+                <span class="truncate" style={"padding-left: #{depth * 1.25}rem"}>{span.name}</span>
+                <.task_state state={span.state} class="max-md:hidden" />
+                <span class="relative h-2 rounded bg-muted max-md:hidden">
+                  <span
+                    class={[
+                      "absolute inset-y-0 rounded",
+                      if(span.state == "failed", do: "bg-red-600", else: "bg-blue-500")
+                    ]}
+                    style={place(span, @trace, @now)}
+                  ></span>
+                </span>
+                <span class="text-right text-xs tabular-nums text-muted-foreground">
+                  {Tasks.time_text(Trace.seconds(span, @now))}
+                </span>
+              </button>
+              <div :if={@log && @log.id == span.id} data-log class="space-y-2 px-2 pb-3">
+                <p class="text-xs text-muted-foreground">
+                  Started {local_time(span.started_at)}<span :for={{name, value} <- span.attributes}>, {name}: {value}</span>
+                </p>
+                <pre
+                  :if={@log.text not in [nil, ""]}
+                  class="max-h-96 overflow-auto rounded-lg bg-muted p-3 text-xs"
+                  phx-no-format
+                >{@log.text}</pre>
+                <p :if={@log.text in [nil, ""]} class="text-sm text-muted-foreground">
+                  {if span.state == "running",
+                    do: "It wrote nothing until now.",
+                    else: "This work wrote no log."}
+                </p>
+              </div>
+            </li>
+          </ul>
+        </.card_content>
+      </.card>
+
+      <.card :if={@chart.bars != []} id="metrics">
+        <.card_header>
+          <.card_title class="text-lg">Metrics</.card_title>
+          <.card_description>
+            The time of the last {plural(length(@chart.bars), "run")}. The longest took {Tasks.time_text(
+              @chart.longest
+            )}<span :if={@chart.usual}>, and a good run usually takes {Tasks.time_text(@chart.usual)}</span>.
+            A red bar with a cross is an error.
+          </.card_description>
+        </.card_header>
+        <.card_content class="space-y-6">
+          <div class="relative flex h-36 items-end gap-0.5 border-b">
+            <div
+              :if={@chart.usual}
+              class="pointer-events-none absolute inset-x-0 border-t border-dashed border-muted-foreground/60"
+              style={"bottom: #{@chart.usual * 85 / @chart.longest}%"}
+            >
+            </div>
+            <.link
+              :for={{run, seconds} <- @chart.bars}
+              patch={~p"/tasks/#{@task["id"]}?#{[run: run.id]}"}
+              data-bar={run.state}
+              aria-label={"#{local_time(run.started_at)}, #{run.state}, #{Tasks.time_text(seconds)}"}
+              class="group relative flex h-full max-w-6 flex-1 flex-col items-center justify-end"
+            >
+              <span
+                :if={run.state == "failed"}
+                class="text-xs leading-4 text-red-700 dark:text-red-400"
+              >
+                ×
+              </span>
+              <span
+                class={[
+                  "w-full rounded-t transition-opacity group-hover:opacity-70",
+                  case run.state do
+                    "done" -> "bg-blue-500"
+                    "failed" -> "bg-red-600"
+                    _ -> "bg-stone-400"
+                  end
+                ]}
+                style={"height: max(2px, #{seconds * 85 / @chart.longest}%)"}
+              ></span>
+              <span class="pointer-events-none absolute bottom-full z-10 hidden rounded-md border bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-sm group-hover:block group-focus-visible:block">
+                {local_time(run.started_at)}: {Tasks.time_text(seconds)}, {run.state}
+              </span>
+            </.link>
+          </div>
+          <.table :if={@metrics != []} id="check-metrics">
+            <.table_header>
+              <.table_row>
+                <.table_head>Check</.table_head>
+                <.table_head>Last result</.table_head>
+                <.table_head class="text-right">Last time</.table_head>
+                <.table_head class="text-right">Usual time</.table_head>
+                <.table_head class="text-right">Failures</.table_head>
+              </.table_row>
+            </.table_header>
+            <.table_body>
+              <.table_row :for={check <- @metrics} data-metric={check.subject}>
+                <.table_cell class="min-w-48">{check.subject}</.table_cell>
+                <.table_cell><.task_state state={check.state} /></.table_cell>
+                <.table_cell class="text-right whitespace-nowrap tabular-nums">
+                  {Tasks.time_text(check.last)}
+                </.table_cell>
+                <.table_cell class="text-right whitespace-nowrap tabular-nums">
+                  {Tasks.time_text(check.usual)}
+                </.table_cell>
+                <.table_cell class="text-right whitespace-nowrap tabular-nums">
+                  {check.failed} of {check.count}
+                </.table_cell>
+              </.table_row>
+            </.table_body>
+          </.table>
         </.card_content>
       </.card>
 
@@ -326,12 +548,16 @@ defmodule KobaWeb.TaskLive do
 
       <.card id="runs">
         <.card_header>
-          <.card_title class="text-lg">Last runs</.card_title>
-          <.card_description :if={@runs == []}>There is no run yet.</.card_description>
+          <.card_title class="text-lg">History</.card_title>
+          <.card_description>
+            {if @count == 0,
+              do: "There is no run yet.",
+              else: "Koba keeps every run: #{@count} until now."}
+          </.card_description>
         </.card_header>
         <.card_content :if={@runs != []}>
           <ul class="divide-y">
-            <li :for={run <- @runs}>
+            <li :for={run <- Enum.take(@runs, @limit)}>
               <.link
                 id={"run-#{run.id}"}
                 patch={~p"/tasks/#{@task["id"]}?#{[run: run.id]}"}
@@ -344,14 +570,21 @@ defmodule KobaWeb.TaskLive do
                 <span class="w-40">{local_time(run.started_at)}</span>
                 <.task_state state={run.state} class="w-36" />
                 <span class="text-muted-foreground">
-                  {trigger(run.trigger)}, {duration(run)}<span :if={run.items != []}>, {plural(
-                    length(run.items),
-                    "project"
-                  )}</span>
+                  {trigger(run.trigger)}, {duration(run)}
                 </span>
               </.link>
             </li>
           </ul>
+          <.button
+            :if={@count > @limit}
+            id="more-runs"
+            variant="outline"
+            size="sm"
+            phx-click="more"
+            class="mt-4"
+          >
+            Show more
+          </.button>
         </.card_content>
       </.card>
     </Layouts.app>

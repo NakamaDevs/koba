@@ -2,7 +2,7 @@ defmodule Koba.TasksTest do
   use Koba.DataCase, async: false
 
   alias Koba.{Tasks, Workspace}
-  alias Koba.Tasks.{Review, Run, Schedule, Server}
+  alias Koba.Tasks.{Review, Schedule, Server}
 
   @task %{
     "id" => "daily",
@@ -180,7 +180,7 @@ defmodule Koba.TasksTest do
     assert_received {:written, "claude-opus-5-6", _, %{project: "App"}}
     refute_received {:written, _, _, %{project: "Quiet"}}
 
-    assert [%{state: "done", items: [app, quiet]} = run] = Tasks.runs("daily")
+    assert [%{state: "done", items: [app, quiet]} = run] = runs("daily")
     assert app.report == "Report about App"
     assert app.steps["checks"]["state"] == "problem"
     assert app.steps["publish"]["state"] == "skipped"
@@ -210,7 +210,7 @@ defmodule Koba.TasksTest do
     :ok = Review.run(Tasks.open("daily", "manual"), task, parts)
 
     assert [%{state: "failed", error: "1 of 2 projects" <> _, items: [app, other]}] =
-             Tasks.runs("daily")
+             runs("daily")
 
     assert app.steps["report"]["text"] == "No login"
     assert other.report == "Fine"
@@ -220,7 +220,7 @@ defmodule Koba.TasksTest do
     {:ok, task} = config!([@task])
     parts = %{parts([], []) | projects: fn _, _ -> {:error, :no_linear_key} end}
     :ok = Review.run(Tasks.open("daily", "manual"), task, parts)
-    assert [%{state: "failed", steps: steps}] = Tasks.runs("daily")
+    assert [%{state: "failed", steps: steps}] = runs("daily")
     assert steps["projects"]["text"] == "There is no Linear key"
   end
 
@@ -238,7 +238,7 @@ defmodule Koba.TasksTest do
 
     tick(utc(~N[2026-12-29 11:01:00]))
     refute_received {:began, _, _}
-    assert [%{trigger: "schedule", slot: slot}] = Tasks.runs("daily")
+    assert [%{trigger: "schedule", slot: slot}] = runs("daily")
     assert slot == utc(~N[2026-12-29 09:00:00])
   end
 
@@ -284,12 +284,12 @@ defmodule Koba.TasksTest do
     :ok = Tasks.start(task)
     assert_receive {:began, pid}
     ref = Process.monitor(pid)
-    [run] = Tasks.runs("daily")
+    [run] = runs("daily")
     assert :ok = Tasks.stop(run.id)
     assert_receive {:DOWN, ^ref, :process, ^pid, _}
     _ = :sys.get_state(Server)
 
-    assert [%{state: "stopped", finished_at: %DateTime{}} = run] = Tasks.runs("daily")
+    assert [%{state: "stopped", finished_at: %DateTime{}} = run] = runs("daily")
     assert run.steps["projects"]["state"] == "stopped"
     assert {:error, _} = Tasks.stop(run.id)
   end
@@ -303,7 +303,7 @@ defmodule Koba.TasksTest do
   end
 
   defp wait_for(state) do
-    case Tasks.runs("daily") do
+    case runs("daily") do
       [%{state: ^state}] ->
         :ok
 
@@ -316,7 +316,7 @@ defmodule Koba.TasksTest do
   test "K12-AC7 an open run is interrupted when Koba starts" do
     Tasks.open("daily", "manual")
     server!(slow(self()))
-    assert [%{state: "interrupted"}] = Tasks.runs("daily")
+    assert [%{state: "interrupted"}] = runs("daily")
     refute_received {:began, _, _}
   end
 
@@ -326,16 +326,14 @@ defmodule Koba.TasksTest do
       {"repositories", fn -> :ok end}
     ])
 
-    assert [%{state: "failed", trigger: "manual"} = run] = Tasks.runs("read-workspace")
+    assert [%{state: "failed", trigger: "manual"} = run] = runs("read-workspace")
 
     assert [%{state: "failed", text: "not valid"}, %{state: "done"}] =
              Tasks.progress(Tasks.find("read-workspace"), run)
   end
 
-  test "keeps the last 50 runs" do
-    for _ <- 1..52,
-        do: "read-pulls" |> Tasks.open("schedule") |> then(&Tasks.close(&1.id, "done"))
-
-    assert Repo.aggregate(Run, :count) == 50
+  defp runs(task_id) do
+    {runs, _count} = Tasks.history(task_id, 100)
+    Repo.preload(runs, :items)
   end
 end
