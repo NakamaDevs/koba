@@ -120,12 +120,21 @@ defmodule Koba.Work.Rex do
   def show(run) do
     with {:ok, text} <- run(["client", "ls", "--json"], run.server),
          {:ok, %{"clients" => clients}} <- decode(text),
-         {:ok, app} <- app(clients, run.server) do
-      ok(run(["-C", app, "do", "session.select", "session_id=#{run.session}"], run.server))
+         {:ok, app, here?} <- app(clients, run.server),
+         {:ok, _} <-
+           run(["-C", app, "do", "session.select", "session_id=#{run.session}"], run.server) do
+      if here?, do: front()
+      :ok
     else
       {:error, message} when is_binary(message) -> {:error, message}
       _ -> {:error, "Rex gave an answer that Koba does not know"}
     end
+  end
+
+  # The action of Rex selects the session, but the app stays behind the browser.
+  defp front do
+    open = Application.get_env(:koba, :open, "open")
+    Koba.Command.run([open, "-b", "com.superlogical.rex"], timeout: 5)
   end
 
   # More than one Rex app can be connected, also from another computer.
@@ -140,8 +149,8 @@ defmodule Koba.Work.Rex do
     named = Enum.find(apps, &(&1["info"]["label"] == computer_name()))
 
     case {here || named, apps} do
-      {%{"client_id" => id}, _} -> {:ok, id}
-      {nil, [%{"client_id" => id}]} -> {:ok, id}
+      {%{"client_id" => id}, _} -> {:ok, id, true}
+      {nil, [%{"client_id" => id}]} -> {:ok, id, false}
       {nil, []} -> {:error, "Open the Rex app first. No Rex app is connected to this server."}
       {nil, _} -> {:error, "More than one Rex app is connected, and none is on this computer"}
     end

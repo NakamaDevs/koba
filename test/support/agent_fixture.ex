@@ -70,11 +70,18 @@ defmodule Koba.AgentFixture do
     esac
     """)
 
+    program!(bin, "open", """
+    #!/bin/sh
+    printf '%s\\n' "$*" >> "#{root}/open.log"
+    """)
+
     saved =
-      for key <- [:workspace, :rex, :work_environment], do: {key, Application.get_env(:koba, key)}
+      for key <- [:workspace, :rex, :open, :work_environment],
+          do: {key, Application.get_env(:koba, key)}
 
     Application.put_env(:koba, :workspace, workspace)
     Application.put_env(:koba, :rex, Path.join(bin, "rex"))
+    Application.put_env(:koba, :open, Path.join(bin, "open"))
 
     Application.put_env(:koba, :work_environment, [
       {"HOME", home},

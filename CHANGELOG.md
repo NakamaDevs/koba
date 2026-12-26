@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-26
+
+### Fixed
+
+- "Open in the Rex app" also brings the app to the front.
+
 ## [0.14.1] - 2026-12-26
 
 ### Fixed

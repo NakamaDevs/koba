@@ -126,6 +126,13 @@ defmodule Koba.WorkTest do
     assert :ok = Work.Rex.show(run)
     assert read(root, "rex.log") =~ "-C here do session.select session_id=session:1"
 
+    assert read(root, "open.log") == "-b com.superlogical.rex\n"
+
+    # An app on another computer cannot come to the front here.
+    clients.([app.("far", "tailscale")])
+    assert :ok = Work.Rex.show(run)
+    assert read(root, "open.log") == "-b com.superlogical.rex\n"
+
     clients.([])
     assert {:error, "Open the Rex app first" <> _} = Work.Rex.show(run)
   end
