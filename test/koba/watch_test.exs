@@ -201,13 +201,14 @@ defmodule Koba.WatchTest do
 
   test "K23-AC39 a program that hangs starts one more time, and no session corrects it",
        %{root: root} do
-    limits(%{tool: 1})
+    # The start of the program is a part of this time.
+    limits(%{tool: 3})
     program!(root, "slow", "echo x >> '#{root}/slow.log'; exec sleep 1000")
     instructions!(root, %{".koba/steps/02.md" => "Program: slow"})
     run = start!("headless")
     run = look_for(run.id, &asks?/1, 600)
     assert [%{kind: "program"}, %{kind: "program"}] = attempts(run)
-    assert hd(attempts(run)).message =~ "The program did not end in 1 seconds."
+    assert hd(attempts(run)).message =~ "The program did not end in 3 seconds."
     assert read(root, "slow.log") == "x\nx\n"
   end
 
