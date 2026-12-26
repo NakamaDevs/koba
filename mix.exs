@@ -4,7 +4,7 @@ defmodule Koba.MixProject do
   def project do
     [
       app: :koba,
-      version: "0.15.1",
+      version: "0.15.2",
       elixir: "~> 1.17",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,

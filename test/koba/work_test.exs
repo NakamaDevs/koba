@@ -421,6 +421,43 @@ defmodule Koba.WorkTest do
     assert "Bash(gh pr merge:*)" in settings.(run)["permissions"]["deny"]
   end
 
+  test "only a decision of the owner waits for an answer in the terminal", %{root: root} do
+    program = Path.join(root, "event.pl")
+    File.cp!(Application.app_dir(:koba, "priv/work/event.pl"), program)
+
+    ask = fn tool, command ->
+      input = Path.join(root, "input.json")
+
+      File.write!(
+        input,
+        Jason.encode!(%{
+          hook_event_name: "PermissionRequest",
+          tool_name: tool,
+          tool_input: %{command: command, description: "Do it"}
+        })
+      )
+
+      {answer, 0} = Koba.Command.run(["perl", program], input: input)
+      answer
+    end
+
+    for {tool, command} <- [
+          {"Bash", "cd app && git -C . push origin main"},
+          {"Bash", "gh release create v1"},
+          {"Bash", "gh pr merge 1"},
+          {"AskUserQuestion", nil}
+        ],
+        do: assert(ask.(tool, command) == "")
+
+    answer = Jason.decode!(ask.("Bash", "for X in A; do rm ${${(P)X}[1]}; done"))
+    assert answer["hookSpecificOutput"]["decision"]["behavior"] == "deny"
+
+    # A refused command does not say that the agent waits.
+    lines = root |> read("events.jsonl") |> String.split("\n", trim: true)
+    assert %{"event" => "refused", "text" => "Do it"} = Jason.decode!(List.last(lines))
+    refute read(root, "events.jsonl") =~ "rm $"
+  end
+
   test "a question of a terminal waits for the owner" do
     line = fn map -> Jason.encode!(map) <> "\n" end
     run = %Run{state: "working", place: "rex"}

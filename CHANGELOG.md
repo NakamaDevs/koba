@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-26
+
+### Changed
+
+- An agent in Rex waits only for a decision of the owner: a push, a pull request, a merge, a release,
+  or a real question. Koba refuses each other permission question at once, and the agent finds a
+  simpler way.
+- An agent keeps the name of its Rex session.
+
 ## [0.15.1] - 2026-12-26
 
 ### Added

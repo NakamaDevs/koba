@@ -10,6 +10,7 @@ use File::Basename;
 
 my ($kind, @words) = @ARGV;
 my %line = (at => time);
+my $answer;
 
 if ($kind) {
     %line = (%line, event => $kind);
@@ -38,9 +39,32 @@ else {
         $data->{tool_name}         ? (tool => $data->{tool_name})         : (),
         $data->{notification_type} ? (kind => $data->{notification_type}) : (),
     );
+
+    # Only a decision of the owner may stop the work. Each other question gets a no, and the agent
+    # finds another way. Without this, the terminal waits for an answer to a strange command.
+    my $tool = $data->{tool_name} // '';
+    if (($data->{hook_event_name} // '') eq 'PermissionRequest'
+        && $tool !~ /^(?:AskUserQuestion|ExitPlanMode)$/
+        && ($input->{command} // '') !~ /\bgit\b[^\n;|&]*\bpush\b|\bgh\s+(?:pr\s+(?:merge|create)|release)\b/)
+    {
+        $line{event} = 'refused';
+        $answer = {
+            hookSpecificOutput => {
+                hookEventName => 'PermissionRequest',
+                decision      => {
+                    behavior => 'deny',
+                    message  => 'Koba refused this without a question to the owner. Use a simpler '
+                        . 'command: one action in each call, and a longer script in a file of your '
+                        . 'scratch folder. Do not reach a refused action in another way. When you '
+                        . 'cannot work without it, stop and ask the owner.',
+                },
+            },
+        };
+    }
 }
 
 $line{text} = substr($line{text}, 0, 4000);
+print JSON::PP->new->ascii->canonical->encode($answer) if $answer;
 open(my $file, '>>', dirname($0) . '/events.jsonl') or exit 0;
 syswrite($file, JSON::PP->new->ascii->canonical->encode(\%line) . "\n");
 

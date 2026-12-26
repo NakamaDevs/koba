@@ -225,6 +225,9 @@ defmodule Koba.Work do
     - Do not merge, release, deploy, or send a message to other people without a yes of the
       owner for that action. #{push_rule()}
     - Stop when you need the owner. End with one clear question, and what you recommend.
+    - Use simple commands, one action in each call. Put a longer script in a file of your scratch
+      folder. Koba refuses a command that Claude Code cannot check.
+    - Koba gave the Rex session its name. Do not rename it.
     - Do not write a secret to a file, a log, a commit, or an answer.
     #{text && "\nThe owner says:\n#{text}\n"}
     """
