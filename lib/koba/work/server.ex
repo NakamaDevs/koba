@@ -31,6 +31,9 @@ defmodule Koba.Work.Server do
   def key(%Run{place: "rex", block: "" <> _} = run, key), do: Rex.send_key(run, key)
   def key(_run, _key), do: {:error, "This agent has no terminal"}
 
+  @doc "Reads the new lines of an agent now. A hook of the agent asks for this."
+  def news(id), do: GenServer.cast(__MODULE__, {:news, id})
+
   @doc "Ends the program. The worktree and the conversation stay."
   def stop(run), do: GenServer.call(__MODULE__, {:stop, run.id}, 45_000)
 
@@ -51,7 +54,7 @@ defmodule Koba.Work.Server do
     Task.Supervisor.start_child(@tasks, &Koba.Model.recover/0)
     tick = Keyword.get(options, :tick, @tick)
     if tick, do: Process.send_after(self(), :tick, tick)
-    {:ok, %{tick: tick, count: 0, programs: %{}, reads: MapSet.new()}}
+    {:ok, %{tick: tick, count: 0, programs: %{}, reads: MapSet.new(), again: MapSet.new()}}
   end
 
   @impl true
@@ -105,6 +108,19 @@ defmodule Koba.Work.Server do
   end
 
   @impl true
+  def handle_cast({:news, id}, state) do
+    # A line can come after the read that works now, so another read follows it.
+    if id in state.reads do
+      {:noreply, %{state | again: MapSet.put(state.again, id)}}
+    else
+      case Work.get(id) do
+        %Run{finished_at: nil} = run -> {:noreply, begin(state, [run], false)}
+        _ -> {:noreply, state}
+      end
+    end
+  end
+
+  @impl true
   def handle_info(:tick, state) do
     Process.send_after(self(), :tick, state.tick)
     {:noreply, look(state)}
@@ -112,8 +128,12 @@ defmodule Koba.Work.Server do
 
   def handle_info(:look, state), do: {:noreply, look(state)}
 
-  def handle_info({:read, id}, state),
-    do: {:noreply, %{state | reads: MapSet.delete(state.reads, id)}}
+  def handle_info({:read, id}, state) do
+    if id in state.again, do: news(id)
+
+    {:noreply,
+     %{state | reads: MapSet.delete(state.reads, id), again: MapSet.delete(state.again, id)}}
+  end
 
   def handle_info({:DOWN, _ref, :process, pid, reason}, state) do
     case Enum.find(state.programs, fn {_, program} -> program == pid end) do
@@ -215,20 +235,24 @@ defmodule Koba.Work.Server do
           run.server == nil or slow?,
           do: run
 
+    begin(%{state | count: state.count + 1}, due, slow?)
+  end
+
+  defp begin(state, runs, check?) do
     server = self()
 
-    for run <- due do
+    for run <- runs do
       Task.Supervisor.start_child(@tasks, fn ->
         try do
           run = read(run)
-          if slow? and run.place == "rex", do: check(run)
+          if check? and run.place == "rex", do: check(run)
         after
           send(server, {:read, run.id})
         end
       end)
     end
 
-    %{state | count: state.count + 1, reads: Enum.into(due, state.reads, & &1.id)}
+    %{state | reads: Enum.into(runs, state.reads, & &1.id)}
   end
 
   @doc false

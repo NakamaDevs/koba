@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-26
+
+### Changed
+
+- The pages show at once what an agent on this computer does, also when you write in its terminal.
+  Each hook of the agent now tells Koba that there is news. Before, Koba looked every 3 seconds.
+
+### Fixed
+
+- The change of a file in a worktree does not load your open pages again.
+
 ## [0.16.0] - 2026-12-26
 
 ### Added

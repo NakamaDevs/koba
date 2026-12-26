@@ -20,7 +20,10 @@ if System.get_env("PHX_SERVER") do
   config :koba, KobaWeb.Endpoint, server: true
 end
 
-config :koba, KobaWeb.Endpoint, http: [port: String.to_integer(System.get_env("PORT", "4150"))]
+# The agents of a test must not call the Koba that works on this computer.
+if config_env() != :test do
+  config :koba, KobaWeb.Endpoint, http: [port: String.to_integer(System.get_env("PORT", "4150"))]
+end
 
 # Local settings, for example from mise.local.toml, which Git ignores. The tests do
 # not read them.
@@ -43,12 +46,13 @@ if config_env() == :dev do
   config :koba, KobaWeb.Endpoint,
     live_reload: [
       web_console_logger: true,
+      # Only the files of this checkout: an agent changes files in .worktrees.
       patterns: [
         # Static assets, except user uploads
-        ~r"priv/static/(?!uploads/).*\.(js|css|png|jpeg|jpg|gif|svg)$"E,
+        ~r"^priv/static/(?!uploads/).*\.(js|css|png|jpeg|jpg|gif|svg)$"E,
         # Router, Controllers, LiveViews and LiveComponents
-        ~r"lib/koba_web/router\.ex$"E,
-        ~r"lib/koba_web/(controllers|live|components)/.*\.(ex|heex)$"E
+        ~r"^lib/koba_web/router\.ex$"E,
+        ~r"^lib/koba_web/(controllers|live|components)/.*\.(ex|heex)$"E
       ]
     ]
 end

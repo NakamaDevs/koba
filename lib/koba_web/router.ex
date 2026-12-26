@@ -32,10 +32,11 @@ defmodule KobaWeb.Router do
     end
   end
 
-  # Other scopes may use custom stacks.
-  # scope "/api", KobaWeb do
-  #   pipe_through :api
-  # end
+  scope "/hooks", KobaWeb do
+    pipe_through :api
+
+    post "/agents/:id", AgentHookController, :news
+  end
 
   # Enable LiveDashboard in development
   if Application.compile_env(:koba, :dev_routes) do

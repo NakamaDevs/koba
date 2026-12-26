@@ -20,7 +20,9 @@ forward, also when I am at another computer.
    not install Rex on another computer.
 4. **Hooks tell the state.** The hooks of Claude Code write one line for each action to
    `~/.koba/runs/<id>/events.jsonl`, on the computer of the agent. Koba reads this file, also
-   through Rex. No port is open for it. A line has the name of the tool and its description,
+   through Rex. On the computer of Koba, the hook then asks Koba to read it at once (0.16.1). The
+   request has only the ID of the run. Without it, Koba looks every 3 seconds, and every 15
+   seconds on another computer. A line has the name of the tool and its description,
    not the command or the output.
 5. **The agent says its step** with a small program. Koba shows it as the word of the agent. The
    step from Git, the pull requests, and the board is evidence. The page shows the further one of
@@ -90,4 +92,10 @@ Scenario: K17-AC9 Trust
 Scenario: K17-AC8 The end of the agent
   When the program ends with an error, or its Rex session closes
   Then the page says so
+
+Scenario: K17-AC10 News at once
+  Given an agent on the computer of Koba
+  When it does something, or I write in its terminal
+  Then its hook tells Koba, and Koba reads the news at once
+  And the agent works as before when Koba is off
 ```

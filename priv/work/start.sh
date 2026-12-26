@@ -1,9 +1,9 @@
 # Starts an agent for a ticket, on the computer that has the repository. Koba puts the text of
 # event.pl into it.
 #
-#   sh -c "$(cat start.sh)" koba ID CLONE FOLDER BRANCH PLACE START|RESUME MAY_PUSH NAME PROMPT
+#   sh -c "$(cat start.sh)" koba ID CLONE FOLDER BRANCH PLACE START|RESUME MAY_PUSH NAME PROMPT PORT
 set -eu
-id=$1 clone=$2 folder=$3 branch=$4 place=$5 how=$6 may_push=$7 name=$8 prompt=$9
+id=$1 clone=$2 folder=$3 branch=$4 place=$5 how=$6 may_push=$7 name=$8 prompt=$9 port=${10}
 
 umask 077
 run=$HOME/.koba/runs/$id
@@ -13,6 +13,8 @@ cat > "$run/event.pl" <<'KOBA_EVENT'
 KOBA_EVENT
 printf '#!/bin/sh\nexec perl "%s/event.pl" step "$@"\n' "$run" > "$run/step"
 chmod 700 "$run/step"
+# Only an agent on the computer of Koba can tell Koba at once.
+[ -z "$port" ] || echo "$port $id" > "$run/koba"
 
 fail() { perl "$run/event.pl" failed "$1"; echo "$1" >&2; exit 1; }
 

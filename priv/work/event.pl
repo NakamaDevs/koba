@@ -7,6 +7,7 @@ use strict;
 use warnings;
 use JSON::PP;
 use File::Basename;
+use IO::Socket::INET;
 
 my ($kind, @words) = @ARGV;
 my %line = (at => time);
@@ -67,5 +68,16 @@ $line{text} = substr($line{text}, 0, 4000);
 print JSON::PP->new->ascii->canonical->encode($answer) if $answer;
 open(my $file, '>>', dirname($0) . '/events.jsonl') or exit 0;
 syswrite($file, JSON::PP->new->ascii->canonical->encode(\%line) . "\n");
+
+close $file;
+
+# Koba reads the line at once. When Koba is off or busy, it finds the line at its next look.
+if (open(my $koba, '<', dirname($0) . '/koba')) {
+    my ($port, $id) = split ' ', <$koba> // '';
+    my $socket = $port && IO::Socket::INET->new(
+        PeerAddr => '127.0.0.1', PeerPort => $port, Proto => 'tcp', Timeout => 1);
+    print $socket "POST /hooks/agents/$id HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+        . "Content-Length: 0\r\nConnection: close\r\n\r\n" if $socket;
+}
 
 sub utf8 { my $text = shift; utf8::decode($text); return $text }

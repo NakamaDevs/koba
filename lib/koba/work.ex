@@ -199,8 +199,12 @@ defmodule Koba.Work do
   def command(run, how, prompt) do
     ["sh", "-c", String.replace(@start, "@EVENT@", @event), "koba"] ++
       [run.id, run.clone, run.folder, run.branch, run.place, how, to_string(run.may_push)] ++
-      [label(run), prompt]
+      [label(run), prompt, if(run.server, do: "", else: port())]
   end
+
+  defp port,
+    do:
+      :koba |> Application.get_env(KobaWeb.Endpoint, []) |> get_in([:http, :port]) |> to_string()
 
   @doc "The name of the session."
   def label(run), do: Path.basename(run.folder)
