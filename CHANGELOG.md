@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-26
+
 ### Fixed
 
 - A ticket shows "waiting answer" only for a real open question. The state of an active agent decides
