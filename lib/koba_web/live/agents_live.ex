@@ -95,7 +95,7 @@ defmodule KobaWeb.AgentsLive do
                   </.link>
                 </p>
                 <p :if={run.message} class="line-clamp-2 text-sm text-muted-foreground">
-                  {run.message}
+                  {KobaWeb.Markdown.plain(run.message)}
                 </p>
               </div>
               <div class="space-y-1 text-sm">

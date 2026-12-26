@@ -89,7 +89,7 @@ defmodule KobaWeb.TicketLive do
                   <.work_state run={run} />
                   <span class="text-muted-foreground">{local_time(run.started_at)}</span>
                 </p>
-                <p class="line-clamp-3">{run.message}</p>
+                <p class="line-clamp-3">{KobaWeb.Markdown.plain(run.message)}</p>
               </li>
             </ul>
           </details>

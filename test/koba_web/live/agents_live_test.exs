@@ -116,6 +116,24 @@ defmodule KobaWeb.AgentsLiveTest do
     assert read(root, "rex.log") =~ "block:1 enter"
   end
 
+  test "K21-AC1 K21-AC2 the message is formatted, and the lists have it in one line", %{
+    conn: conn
+  } do
+    {:ok, ticket} = Koba.Board.ticket("example/repo", 1)
+    {:ok, run} = Work.start(ticket, %{"place" => "headless"})
+    run = wait_for(run.id, &(&1.cost == 0.25))
+    Work.update(run, message: "**Bold** <script>alert(1)</script>\n\n- `one`")
+
+    {:ok, view, _} = live(conn, ~p"/tickets/example/repo/1")
+    assert has_element?(view, "[data-agent-message] strong", "Bold")
+    assert has_element?(view, "[data-agent-message] li code", "one")
+    refute has_element?(view, "[data-agent-message] script")
+    refute has_element?(view, "[data-agent-message].whitespace-pre-wrap")
+
+    {:ok, view, _} = live(conn, ~p"/agents")
+    assert has_element?(view, "[data-run] p", "Bold <script>alert(1)</script> one")
+  end
+
   test "K17-AC6 the owner changes a step", %{conn: conn} do
     {:ok, view, _} = live(conn, ~p"/steps?repo=example/repo")
     view |> form("#step-example-repo-7 form", text: "Test first") |> render_submit()

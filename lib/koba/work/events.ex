@@ -46,7 +46,7 @@ defmodule Koba.Work.Events do
 
   defp apply_event(%{"event" => event}, changes, _place)
        when event in ~w(SessionStart UserPromptSubmit PreToolUse PostToolUse),
-       do: Map.put(changes, :state, "working")
+       do: Map.merge(changes, %{state: "working", message: nil})
 
   defp apply_event(_event, changes, _place), do: changes
 

@@ -473,6 +473,35 @@ defmodule Koba.WorkTest do
     assert Events.changes(ask, %{run | seen: 1}) == nil
   end
 
+  test "K21-AC3 the message goes away when the agent works again" do
+    line = fn map -> Jason.encode!(map) <> "\n" end
+    run = %Run{state: "working", place: "rex"}
+    stop = line.(%{"event" => "Stop", "text" => "Which color?"})
+    assert %{state: "waits", message: "Which color?"} = Events.changes(stop, run)
+
+    answer = stop <> line.(%{"event" => "UserPromptSubmit", "text" => "Blue"})
+    assert %{state: "working", message: nil} = Events.changes(answer, run)
+
+    # Koba read the first line before.
+    waits = %{run | state: "waits", message: "Which color?", seen: 1}
+    assert %{state: "working", message: nil} = Events.changes(answer, waits)
+
+    ask = line.(%{"event" => "PermissionRequest", "tool" => "Bash", "text" => "Push"})
+    done = ask <> line.(%{"event" => "PostToolUse", "tool" => "Bash", "text" => ""})
+    assert %{state: "working", message: nil} = Events.changes(done, run)
+  end
+
+  test "K21-AC3 an answer on Rex closes the message at once", %{root: root} do
+    {:ok, run} = Work.start(ticket(), %{"place" => "rex"})
+    wait_for(run.id, & &1.session)
+    run = look_for(run.id, &(&1.state == "waits"))
+    assert run.message == "Which color?"
+
+    assert :ok = Work.say(run, nil, "Blue")
+    assert %{state: "working", message: nil} = Work.get(run.id)
+    assert read(root, "rex.log") =~ "-- Blue\n"
+  end
+
   test "Koba finds the servers" do
     assert [
              %{label: nil, reachable?: true, address: "https://here.example.ts.net"},

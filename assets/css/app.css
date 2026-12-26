@@ -32,3 +32,25 @@
 [data-phx-session], [data-phx-teleported-src] { display: contents }
 
 /* This file is for your main application CSS */
+
+/* The Markdown of an agent. KobaWeb.Markdown says which elements it can have. */
+.agent-text {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+
+  > * + * { margin-top: 0.75rem; }
+  h1, h2, h3, h4, h5, h6 { font-weight: 600; }
+  h1, h2 { font-size: 1rem; }
+  ul { list-style: disc; }
+  ol { list-style: decimal; }
+  ul, ol { padding-left: 1.5rem; }
+  li + li, li > ul, li > ol { margin-top: 0.25rem; }
+  a[href] { text-decoration: underline; text-underline-offset: 4px; }
+  blockquote { border-left: 2px solid var(--border); padding-left: 1rem; }
+  code { border-radius: 0.25rem; background: var(--muted); padding: 0.1rem 0.3rem; font-size: 0.75rem; }
+  /* A long line scrolls in its own box, and not the page. */
+  pre, table { display: block; max-width: 100%; overflow-x: auto; overflow-wrap: normal; }
+  pre { border-radius: 0.5rem; background: var(--muted); padding: 0.75rem; }
+  pre code { padding: 0; }
+  th, td { border: 1px solid var(--border); padding: 0.25rem 0.5rem; text-align: left; }
+}

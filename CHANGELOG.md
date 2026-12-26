@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The message of an agent goes away when you answer it, or when the agent works again.
+- The message of an agent shows its Markdown: bold text, lists, links, tables, and code. It has no
+  HTML of its own, no image, and only `https` links. The lists show it in one line of plain text.
+- The first line of the message has no wrong indent.
+
 ## [0.16.1] - 2026-12-26
 
 ### Changed

@@ -80,7 +80,7 @@ defmodule Koba.Work.Server do
       run.place == "rex" ->
         case Rex.alive?(run) do
           :no -> {:reply, :ok, program(state, run, message)}
-          _ -> {:reply, Rex.send_text(run, message), state}
+          _ -> {:reply, send_text(run, message), state}
         end
 
       true ->
@@ -146,6 +146,13 @@ defmodule Koba.Work.Server do
 
       nil ->
         {:noreply, state}
+    end
+  end
+
+  defp send_text(run, message) do
+    with :ok <- Rex.send_text(run, message) do
+      Work.update(run, state: "working", message: nil)
+      :ok
     end
   end
 

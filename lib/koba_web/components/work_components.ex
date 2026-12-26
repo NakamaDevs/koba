@@ -261,9 +261,9 @@ defmodule KobaWeb.WorkComponents do
       <div
         :if={@run.message}
         data-agent-message
-        class="max-h-96 overflow-y-auto rounded-xl border p-4 text-sm whitespace-pre-wrap"
+        class="max-h-96 overflow-y-auto rounded-xl border p-4"
       >
-        {@run.message}
+        <.agent_text text={@run.message} />
       </div>
 
       <div :if={@screen} class="space-y-2">
@@ -381,6 +381,15 @@ defmodule KobaWeb.WorkComponents do
         </p>
       </details>
     </div>
+    """
+  end
+
+  @doc "The text of an agent, with its Markdown."
+  attr :text, :string, required: true
+
+  def agent_text(assigns) do
+    ~H"""
+    <div class="agent-text text-sm">{KobaWeb.Markdown.html(@text)}</div>
     """
   end
 
