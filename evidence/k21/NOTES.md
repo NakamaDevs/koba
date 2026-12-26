@@ -1,6 +1,6 @@
 # Evidence for K21: the question of an agent
 
-Date: 2026-12-26. The code of this change, Claude Code, Rex, and Chromium 138 through Playwright, on
+Date: 2026-12-26. The code of this change, Claude Code, Rex, and Chromium 139 through Playwright, on
 macOS. The server had its own port, its own database, and tickets that are not real. The pictures
 show only this synthetic data.
 
@@ -42,6 +42,10 @@ show only this synthetic data.
   started the next program before the first one ended, and the first one wrote its old message
   back. Koba now waits for its end. A test and a second real turn confirm it.
 - **An agent whose worktree is gone** did not get the answer, and the question was open again.
+
+The browser check and the real turns were before two last changes: the review corrections (the focus
+when another page was first, an old error that goes away, and a shorter line of an answer) and the
+rebase on 0.16.1. After them, only the automated checks ran again.
 
 Not tested with the real programs: a Rex server that does not answer, a restart of Koba, and an agent
 on another computer. The tests prove these with programs that have the names `claude` and `rex`.
