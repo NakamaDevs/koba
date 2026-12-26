@@ -113,6 +113,20 @@ defmodule Koba.AgentFixture do
     root
   end
 
+  @doc "Puts files on the default branch of the server, and fetches them in the clone."
+  def instructions!(root, files) do
+    source = Path.join(root, "source")
+
+    for {path, text} <- files do
+      File.mkdir_p!(Path.dirname(Path.join(source, path)))
+      File.write!(Path.join(source, path), text)
+    end
+
+    GitFixture.git!(source, ["add", "-A"])
+    GitFixture.git!(source, ["commit", "-q", "-m", "instructions"])
+    GitFixture.git!(Path.join(root, "workspace/repo"), ["fetch", "-q"])
+  end
+
   @doc "Waits for a run with this condition."
   def wait_for(id, condition) do
     run = Koba.Work.get(id)

@@ -52,6 +52,7 @@ defmodule Koba.Tickets.Store do
       "number" => issue.number,
       "aliases" => issue.aliases,
       "links" => issue.links,
+      "parts" => parts(issue.body),
       "title" => issue.title,
       "url" => issue.url,
       "board_status" => issue.board_status,
@@ -65,11 +66,22 @@ defmodule Koba.Tickets.Store do
     }
   end
 
+  # The line "Parts: apps/web, apps/api" names the parts of the repository that a ticket changes.
+  defp parts(body) do
+    for [names] <- Regex.scan(~r/^Parts:(.*)$/m, body || "", capture: :all_but_first),
+        name <- String.split(names, ","),
+        name = name |> String.trim() |> String.trim_trailing("/"),
+        name != "",
+        uniq: true,
+        do: name
+  end
+
   def load(map) do
     %Ticket{
       number: map["number"],
       aliases: map["aliases"] || [],
       links: map["links"] || [],
+      parts: map["parts"] || [],
       title: map["title"],
       url: map["url"],
       board_status: map["board_status"],

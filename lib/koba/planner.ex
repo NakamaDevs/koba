@@ -94,7 +94,7 @@ defmodule Koba.Planner do
 
   def start(repository, prompt) do
     with {:ok, prompt} <- text(prompt),
-         {:ok, folder} <- folder(repository) do
+         {:ok, folder} <- Work.folder(repository) do
       plan =
         Repo.insert!(%Plan{
           repository: repository,
@@ -112,7 +112,7 @@ defmodule Koba.Planner do
     plan = Plan |> Repo.get!(plan_id) |> Repo.preload(:items)
 
     with {:ok, prompt} <- text(prompt),
-         {:ok, folder} <- folder(plan.repository),
+         {:ok, folder} <- Work.folder(plan.repository),
          true <- plan.state != "works" || {:error, "The model already works on this plan"} do
       plan = change(plan, state: "works", message: nil)
 
@@ -296,15 +296,6 @@ defmodule Koba.Planner do
       _ ->
         {:error, "The model failed: " <> String.slice(output, 0, 300)}
     end
-  end
-
-  defp folder(repository) do
-    path = Work.path(repository)
-    folder = path && Path.join(Application.fetch_env!(:koba, :workspace), path)
-
-    if folder && File.dir?(folder),
-      do: {:ok, folder},
-      else: {:error, "Koba knows no clone of #{repository}"}
   end
 
   defp text(prompt) do

@@ -287,6 +287,16 @@ defmodule Koba.Work do
       end)
   end
 
+  @doc "The folder of a clone on this computer."
+  def folder(repository) do
+    path = path(repository)
+    folder = path && Path.join(root(), path)
+
+    if folder && File.dir?(folder),
+      do: {:ok, folder},
+      else: {:error, "Koba knows no clone of #{repository}"}
+  end
+
   defp step(number) when number in 1..20, do: number
 
   defp step("" <> text) do
