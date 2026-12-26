@@ -43,7 +43,10 @@ defmodule KobaWeb.Router do
 
     live_session :transcripts, on_mount: [KobaWeb.TranscriptAccess, KobaWeb.WorkHook] do
       live "/sessions", SessionsLive
+      live "/sessions/:id", SessionLive
     end
+
+    get "/sessions/:id/transcript", TranscriptController, :show
   end
 
   scope "/hooks", KobaWeb do

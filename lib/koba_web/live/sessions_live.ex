@@ -2,6 +2,8 @@ defmodule KobaWeb.SessionsLive do
   @moduledoc "The agent sessions of all repositories, by day. See `docs/specs/k26-sessions.md`."
   use KobaWeb, :live_view
 
+  import KobaWeb.SessionComponents, only: [token_count: 1]
+
   alias Koba.{Sessions, Tasks}
   alias KobaWeb.Refresh
 
@@ -96,14 +98,6 @@ defmodule KobaWeb.SessionsLive do
   defp no_title(%{problem: "absent"}), do: "No title: the checkpoint has no transcript"
   defp no_title(_session), do: "No title: Koba cannot read the transcript"
 
-  defp tokens(tokens) do
-    case tokens |> Map.values() |> Enum.sum() do
-      sum when sum >= 999_950 -> "#{Float.round(sum / 1_000_000, 1)}M tokens"
-      sum when sum >= 1000 -> "#{Float.round(sum / 1000, 1)}k tokens"
-      sum -> plural(sum, "token")
-    end
-  end
-
   @impl true
   def render(assigns) do
     ~H"""
@@ -173,7 +167,12 @@ defmodule KobaWeb.SessionsLive do
               data-column="title"
               class={["font-medium break-words", !row.session.title && "text-muted-foreground"]}
             >
-              {row.session.title || no_title(row.session)}
+              <.link
+                navigate={~p"/sessions/#{row.session.id}"}
+                class="underline-offset-4 hover:underline"
+              >
+                {row.session.title || no_title(row.session)}
+              </.link>
             </h3>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
               <span data-column="time" class="tabular-nums">{hour(row.session)}</span>
@@ -196,7 +195,7 @@ defmodule KobaWeb.SessionsLive do
                 {row.session.model}
               </span>
               <span data-column="checkpoints">{plural(row.session.checkpoints, "checkpoint")}</span>
-              <span :if={row.session.tokens} data-column="tokens">{tokens(row.session.tokens)}</span>
+              <span :if={row.session.tokens} data-column="tokens">{token_count(row.session.tokens)}</span>
             </div>
           </article>
         </div>
