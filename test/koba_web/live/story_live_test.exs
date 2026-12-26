@@ -240,6 +240,28 @@ defmodule KobaWeb.StoryLiveTest do
     assert Work.get(run.id).finished_at == nil
   end
 
+  test "K23-AC46 the page says that Rex does not answer", %{conn: conn} do
+    long = DateTime.add(DateTime.utc_now(:second), -301)
+
+    run =
+      run!(%{step: 7, place: "rex"}, [{7, "claude", "working", [unanswered_at: long]}])
+
+    view = open(conn)
+    assert has_element?(view, "#rex-silent", "Rex does not answer")
+    [attempt] = Attempts.list(run)
+    Attempts.update(attempt, unanswered_at: DateTime.add(long, 60))
+    Work.broadcast()
+    refute has_element?(view, "#rex-silent")
+  end
+
+  test "K23-AC48 the page says that the repository has no checks", %{conn: conn} do
+    run = run!(%{step: 3, unchecked: true}, [{3, "claude", "working", []}])
+    view = open(conn)
+    assert has_element?(view, "#no-checks", "step 12")
+    Work.update(run, step: 12)
+    refute has_element?(view, "#no-checks")
+  end
+
   test "K23-AC34 the step of Koba counts when it goes back", %{conn: conn} do
     run!(%{step: 3}, [
       {12, "program", "returned", []},

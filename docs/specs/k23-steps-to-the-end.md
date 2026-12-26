@@ -306,6 +306,19 @@ The owner saw these two defects in a real run.
     repository can also end with 13. Koba uses it for a route that asks for an approval, for a server that
     refuses a push by a rule or a hook, and for a `koba:` name that is wrong. This corrects decision 82,
     which had status 1 before.
+96. **When Rex does not answer, Koba waits and asks again.** This time does not count for the limits,
+    because Koba does not know what the program does. After 5 minutes the page says "Rex does not answer". A
+    missing handoff also waits until Rex is back. Only a new tab that Rex cannot open stops the run, with
+    the text of Rex, because then no program works. "Go on" tries it again.
+97. **One notification for each stop:** when Koba or the terminal needs an answer, when the run stopped with
+    an error, and when all steps are done. An answer to one of two questions is not a new stop. When the
+    owner stops the agent or closes its tab, there is no notification.
+98. **A notification has only the repository, the number, and the step,** and never words of the ticket.
+99. **`KOBA_NOTIFICATIONS=off` turns all notifications of Koba off,** also those about the tasks. It is a
+    setting of one computer, as the other `KOBA_` ones, and not a part of `koba.json`.
+100. **A repository without checks is visible at the start.** The form and the page say that Koba stops at step
+    12 and asks, and how to prevent this. It is true when step 9 has no program of the repository, and Koba
+    knows no task `checks` there. Koba looks again before each step, because the owner can add checks.
 
 What waits, what ends it, and the longest time:
 
@@ -318,11 +331,10 @@ What waits, what ends it, and the longest time:
 | Usage limit of Claude | The reset time | The reset, at most 31 days. Without a time 12 tries, 6 hours | The text of Claude Code, and that Koba goes on |
 | Overload of Claude | The next try | 12 tries, 1 hour | The error, and when Koba tries again |
 | Status 10, another person or a check | This person or check | No limit. After 24 hours one notification | What it waits for |
-| A question of Koba or of a step | The answer of the owner | No limit | The question. The notification is not there yet |
-| The terminal asks for trust | The owner | No limit | "The terminal asks something". The notification is not there yet |
-| Rex does not answer | Rex answers again | No limit yet | No text yet |
-
-The last three rows are the open findings 6 and 7 of this review.
+| A question of Koba or of a step | The answer of the owner | No limit | The question, and one notification |
+| The terminal asks for trust | The owner | No limit | "The terminal asks something", and one notification |
+| Rex does not answer | Rex answers again | No limit, because the program can still work | After 5 minutes "Rex does not answer" |
+| A run that stopped with an error | "Go on" of the owner | No limit | The error, and one notification |
 
 ## Not included
 
@@ -560,4 +572,18 @@ Scenario: K23-AC44 Long push
 Scenario: K23-AC45 A rule
   Given a program that a rule stops, for example a push to main in a repository that asks for an approval
   Then Koba asks at once with the reason, and no session of Claude starts
+
+Scenario: K23-AC46 Rex does not answer
+  Given a step on Rex, and a Rex server that does not answer
+  Then the step does not fail, and its limits do not count
+  And after 5 minutes the page says it, and the step goes on when Rex is back
+
+Scenario: K23-AC47 Notifications
+  Given a run that needs an answer, failed, or is done
+  Then the owner gets one notification, without a text of the ticket
+  And the configuration can turn it off
+
+Scenario: K23-AC48 No checks
+  Given a repository without checks and without a program for step 9
+  Then the form and the page say before step 12 that Koba will ask
 ```

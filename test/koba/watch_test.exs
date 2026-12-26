@@ -5,7 +5,7 @@ defmodule Koba.WatchTest do
   import Koba.AgentFixture
 
   alias Koba.{Repo, Work}
-  alias Koba.Work.{Attempts, Questions}
+  alias Koba.Work.{Attempts, Questions, Runner}
 
   @moduletag timeout: 120_000
 
@@ -17,7 +17,7 @@ defmodule Koba.WatchTest do
 
     on_exit(fn ->
       Application.delete_env(:koba, :work_limits)
-      Application.delete_env(:koba, :notify)
+      Application.put_env(:koba, :notify, false)
     end)
 
     %{root: root}
@@ -238,11 +238,113 @@ defmodule Koba.WatchTest do
     look_for(run.id, &((&1.message || "") =~ "waits for more than 4 seconds"), 400)
     stays(run, 60)
     assert [%{finished_at: nil, told: true}] = attempts(run)
-    assert_received {:notified, "Koba: example/repo 7", text}
+    assert_receive {:notified, "Koba: example/repo 7", text}
     refute text =~ "title"
     refute_received {:notified, _, _}
     assert :ok = Work.stop(run)
   end
 
+  test "K23-AC46 Rex does not answer, and the step goes on when it is back", %{root: root} do
+    hang!(root, [[]])
+    run = start!("rex")
+    wait_until(fn -> File.exists?(Path.join(root, "hung")) end)
+    touch!(root, "lost")
+    look_for(run.id, fn run -> hd(attempts(run)).unanswered_at != nil end)
+    refute Runner.unanswered?(hd(attempts(run)))
+    # Koba does not know what the program does, so this time is not a part of the limits.
+    limits(%{silent: 1, attempt: 1, rex: 1})
+    assert [%{finished_at: nil} = attempt] = stays(run)
+    assert Runner.unanswered?(attempt)
+
+    limits(%{})
+    File.rm!(Path.join(root, "lost"))
+    look_for(run.id, fn run -> hd(attempts(run)).unanswered_at == nil end)
+    assert [%{state: "working"}] = attempts(run)
+    refute_received {:notified, _, _}
+  end
+
+  test "K23-AC46 a missing handoff waits until Rex is back", %{root: root} do
+    for name <- ~w(mute lost deaf), do: touch!(root, name)
+    run = start!("rex")
+    # Rex refuses the first request for the handoff.
+    log = Path.join(root, "rex.log")
+    wait_until(fn -> File.exists?(log) and File.read!(log) =~ ~r/^send -s/m end)
+    assert [%{finished_at: nil}] = stays(run, 20)
+    for name <- ~w(lost deaf), do: File.rm!(Path.join(root, name))
+    look_for(run.id, fn run -> hd(attempts(run)).reminded end)
+    assert [%{finished_at: nil}] = attempts(run)
+  end
+
+  # The stop gives this text one time, also after more looks.
+  defp told(run, text) do
+    assert_receive {:notified, "Koba: example/repo 7", ^text}, 5_000
+    stays(run, 20)
+    refute_received {:notified, _, _}
+  end
+
+  test "K23-AC47 one notification when the run needs an answer", %{root: root} do
+    program!(root, "refuse", "echo 'Secret title: a rule'; exit 13")
+    instructions!(root, %{".koba/steps/02.md" => "Program: refuse"})
+    run = start!("headless")
+    look_for(run.id, &asks?/1)
+    told(run, "Step 2 needs your answer.")
+
+    # The same question after another try is a new stop.
+    [question] = Questions.open(run)
+    :ok = Work.answer(question.id, "Go on")
+    told(run, "Step 2 needs your answer.")
+  end
+
+  test "K23-AC47 one notification when the terminal asks", %{root: root} do
+    touch!(root, "silent")
+    run = start!("rex")
+    look_for(run.id, &(&1.state == "asks"))
+    told(run, "The terminal of step 2 asks something.")
+  end
+
+  test "K23-AC47 one notification when the run failed, and when it is done", %{root: root} do
+    touch!(root, "refuse")
+    run = start!("rex")
+    look_for(run.id, & &1.finished_at)
+    told(run, "Step 2 stopped with an error.")
+
+    File.rm!(Path.join(root, "refuse"))
+    :ok = Work.say(run, "20", nil)
+    look_for(run.id, &(&1.state == "waits" and &1.step == 20))
+    told(run, "All steps are done.")
+  end
+
+  test "K23-AC47 the owner stops a run, and needs no notification", %{root: root} do
+    hang!(root, [[]])
+    run = start!("rex")
+    wait_until(fn -> File.exists?(Path.join(root, "hung")) end)
+    look_for(run.id, &(&1.block != nil))
+    :ok = Work.stop(run)
+    stays(run, 10)
+    refute_received {:notified, _, _}
+  end
+
+  test "K23-AC47 the configuration turns all notifications off" do
+    Application.put_env(:koba, :notify, false)
+    assert Koba.Tasks.Watcher.tell("Koba", "Synthetic") == :off
+  end
+
+  test "K23-AC48 the run knows from its start that the repository has no checks", %{root: root} do
+    hang!(root, [[]])
+    run = start!("rex")
+    assert look_for(run.id, &(&1.step == 2)).unchecked
+    Work.stop(run)
+
+    Repo.insert!(%Koba.Tasks.Catalog{
+      repository: "Example/repo",
+      tasks: [%{"name" => "checks", "code" => "", "depends" => []}]
+    })
+
+    hang!(root, [[]])
+    :ok = Work.say(run, nil, "Go on")
+    look_for(run.id, &(not &1.unchecked))
+  end
+
+  defp touch!(root, name), do: File.write!(Path.join(root, name), "")
   defp environment, do: Application.get_env(:koba, :work_environment)
 end

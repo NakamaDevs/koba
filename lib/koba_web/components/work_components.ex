@@ -187,6 +187,8 @@ defmodule KobaWeb.WorkComponents do
             <.textarea name="start[text]" value={@start.form["text"]} rows="3" />
           </label>
 
+          <.no_checks :if={@start.unchecked?} id="start-no-checks" />
+
           <p :if={@start.error} role="alert" class="text-sm text-red-700 dark:text-red-400">
             {@start.error}
           </p>
@@ -198,6 +200,23 @@ defmodule KobaWeb.WorkComponents do
         </form>
       </.dialog_content>
     </.dialog>
+    """
+  end
+
+  @doc "Says early that Koba must ask, and not after an hour of work."
+  attr :id, :string, required: true
+
+  def no_checks(assigns) do
+    ~H"""
+    <.alert id={@id}>
+      <.lucide name="lucide-triangle-alert" />
+      <.alert_title>This repository has no checks</.alert_title>
+      <.alert_description>
+        Koba has no evidence that the change works, so it stops at step 12 and asks you before the push.
+        To prevent this, add a task <code>checks</code>
+        to <code>mise.toml</code>, or name a program in <code>.koba/steps/09.md</code>.
+      </.alert_description>
+    </.alert>
     """
   end
 

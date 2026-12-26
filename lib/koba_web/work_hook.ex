@@ -88,7 +88,8 @@ defmodule KobaWeb.WorkHook do
           "text" => ""
         }
 
-        {:halt, socket |> put(start: %{ticket: ticket, form: form, error: nil}) |> load_servers()}
+        start = %{ticket: ticket, form: form, error: nil, unchecked?: Work.unchecked?(ticket)}
+        {:halt, socket |> put(start: start) |> load_servers()}
 
       _ ->
         {:halt, put_flash(socket, :error, "Ticket not found")}

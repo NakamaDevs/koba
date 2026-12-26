@@ -44,6 +44,8 @@ defmodule Koba.Work.Attempt do
     field :resume_at, :utc_datetime
     # If Koba told the owner that another person does not act.
     field :told, :boolean, default: false
+    # Since when Rex does not say if the program works.
+    field :unanswered_at, :utc_datetime
     field :started_at, :utc_datetime
     field :finished_at, :utc_datetime
   end

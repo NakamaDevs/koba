@@ -19,6 +19,7 @@ defmodule Koba.Work.Runner do
     Events,
     Evidence,
     Next,
+    Notice,
     Outcome,
     Questions,
     Rex,
@@ -31,8 +32,14 @@ defmodule Koba.Work.Runner do
   @quiet Application.compile_env(:koba, :work_quiet, 8)
   # The seconds after which Koba ends an attempt. `silent` is for a session without a new line, `tool`
   # for one tool or one program, and `attempt` for all its work. After `person`, Koba tells the owner
-  # that another person did not act.
-  @limits %{silent: 15 * 60, tool: 60 * 60, attempt: 4 * 60 * 60, person: 24 * 60 * 60}
+  # that another person did not act, and after `rex` the page says that Rex does not answer.
+  @limits %{
+    silent: 15 * 60,
+    tool: 60 * 60,
+    attempt: 4 * 60 * 60,
+    person: 24 * 60 * 60,
+    rex: 5 * 60
+  }
   @programs %{
     1 => "koba:ticket",
     6 => "koba:base",
@@ -68,6 +75,12 @@ defmodule Koba.Work.Runner do
 
     case Instructions.read(run.repository) do
       {:ok, %{note: nil} = instructions} ->
+        # The owner can correct this during the run.
+        unchecked? = unchecked?(run.repository, run.parts, instructions)
+
+        run =
+          if run.unchecked == unchecked?, do: run, else: Work.update(run, unchecked: unchecked?)
+
         step = options[:step] || after_answer(questions, attempts)
 
         decision =
@@ -84,6 +97,15 @@ defmodule Koba.Work.Runner do
       {:error, message} ->
         stop(run, "failed", message)
     end
+  end
+
+  @doc """
+  If step 9 has nothing to run, because the repository has no checks and names no program. Koba then
+  has no evidence, and asks the owner before the first push.
+  """
+  def unchecked?(repository, parts, instructions) do
+    programs(%{repository: repository, parts: parts}, 9, instructions) == [{".", @programs[9]}] and
+      Evidence.checks(repository) == []
   end
 
   defp next_options(run, attempts, questions, instructions) do
@@ -174,13 +196,13 @@ defmodule Koba.Work.Runner do
     last = List.last(attempts)
     reason = if kind == :evidence, do: "evidence", else: "limit"
     Questions.ask_koba(run, last, reason, step, parts(kind, run, last, step, text))
-    Work.update(run, state: "waits", message: text)
-    :ok
+    run |> Work.update(state: "waits", message: text) |> Notice.stopped(:question)
   end
 
   defp act({:wait, :questions}, run, _, _) do
-    Work.update(run, state: "waits", message: "The next step needs your answer.")
-    :ok
+    run
+    |> Work.update(state: "waits", message: "The next step needs your answer.")
+    |> Notice.stopped(:question)
   end
 
   defp act({:wait, _}, _run, _, _), do: :ok
@@ -188,8 +210,10 @@ defmodule Koba.Work.Runner do
   # The run stays the agent of the ticket, as an agent with one conversation, so the ticket is "done".
   defp act(:done, run, attempts, _) do
     message = List.last(attempts).message
-    Work.update(run, state: "waits", step: 20, step_text: nil, message: message)
-    :ok
+
+    run
+    |> Work.update(state: "waits", step: 20, step_text: nil, message: message)
+    |> Notice.stopped(:done)
   end
 
   defp claude(run, attempts, step, kind, instructions) do
@@ -332,8 +356,10 @@ defmodule Koba.Work.Runner do
       )
 
       text = Attempts.label(attempts ++ [attempt], attempt)
-      Work.update(run, state: "waits", step: step, step_text: text, message: nil)
-      :ok
+
+      run
+      |> Work.update(state: "waits", step: step, step_text: text, message: nil)
+      |> Notice.stopped(:question)
     else
       _ -> :ok
     end
@@ -645,10 +671,8 @@ defmodule Koba.Work.Runner do
     if since && not attempt.told && System.os_time(:second) - since >= limits().person do
       attempt = Attempts.update(attempt, told: true)
       Work.update(Work.get(run.id), message: waits(attempt))
-      show = Application.get_env(:koba, :notify, &Koba.Tasks.Watcher.show/2)
-      # Without the title, because the ticket can be private.
       text = "Step #{attempt.step} waits for another person for #{time(limits().person)}."
-      show.("Koba: #{run.repository} #{run.number}", text)
+      Notice.show(run, text)
     end
   end
 
@@ -686,7 +710,12 @@ defmodule Koba.Work.Runner do
         go(run)
 
       now == :remind ->
-        with {:error, message} <- Rex.send_text(run, @remind), do: fail(run, attempt, message)
+        with {:error, message} <- Rex.send_text(run, @remind) do
+          # When Rex does not answer at all, the next look finds the missing handoff again.
+          if Rex.state(run) == :unknown,
+            do: Attempts.update(attempt, reminded: false, seen: 0),
+            else: fail(run, attempt, message)
+        end
 
       check? ->
         check(run, attempt)
@@ -698,6 +727,7 @@ defmodule Koba.Work.Runner do
 
   defp check(run, attempt) do
     state = Rex.state(run)
+    attempt = answered(attempt, state)
 
     case state do
       :gone ->
@@ -725,7 +755,7 @@ defmodule Koba.Work.Runner do
 
           run.state == "starting" and age >= @quiet ->
             text = "The terminal asks something before the agent starts."
-            Work.update(run, state: "asks", message: text)
+            run |> Work.update(state: "asks", message: text) |> Notice.stopped(:asks)
 
           attempt.resume_at ->
             turn(run, attempt)
@@ -741,6 +771,30 @@ defmodule Koba.Work.Runner do
         :ok
     end
   end
+
+  # Koba does not know if the program works, so it only waits, and the watch counts nothing.
+  defp answered(attempt, :unknown) do
+    # The page also needs the time that goes by.
+    Work.broadcast()
+
+    if attempt.unanswered_at,
+      do: attempt,
+      else: Attempts.update(attempt, unanswered_at: DateTime.utc_now(:second))
+  end
+
+  defp answered(%{unanswered_at: nil} = attempt, _state), do: attempt
+
+  defp answered(attempt, _state) do
+    attempt = Attempts.update(attempt, unanswered_at: nil)
+    Work.broadcast()
+    attempt
+  end
+
+  @doc "If Rex does not answer for so long that the owner must know it."
+  def unanswered?(%{unanswered_at: nil}), do: false
+
+  def unanswered?(attempt),
+    do: DateTime.diff(DateTime.utc_now(), attempt.unanswered_at) >= limits().rex
 
   # Claude had a limit, and it is over now. A menu of Claude Code can be open, and the first key closes
   # it. When Claude Code goes on by itself, its new line removes this time.
@@ -789,6 +843,9 @@ defmodule Koba.Work.Runner do
          {:ok, {%Attempt{} = attempt, now}} <-
            Repo.transaction(fn -> save(run.id, attempt.id, text) end) do
       Work.broadcast()
+      # After the transaction, because this can start a program.
+      if now == :asks, do: Notice.stopped(Work.get(run.id), :asks)
+      if attempt.state == "stopped", do: Notice.stopped(Work.get(run.id), :failed)
       {attempt, now}
     else
       _ -> {Repo.get(Attempt, attempt.id), nil}
@@ -844,8 +901,11 @@ defmodule Koba.Work.Runner do
   ## A stop, and a new start of Koba
 
   defp stop(run, state, message) do
-    Work.update(run, state: state, message: message, finished_at: DateTime.utc_now(:second))
-    :ok
+    run =
+      Work.update(run, state: state, message: message, finished_at: DateTime.utc_now(:second))
+
+    # The owner closed the tab, and knows it.
+    if state == "failed", do: Notice.stopped(run, :failed), else: :ok
   end
 
   @doc "Ends the program of the open attempt. The tabs of the other steps stay."

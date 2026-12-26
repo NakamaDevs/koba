@@ -119,6 +119,7 @@ defmodule Koba.AgentFixture do
         HOME="#{home}" PATH="#{bin}:$PATH" "$@" > /dev/null 2>&1
         echo '{"session_id":"session:1","initial_windows":[{"window_id":"w","block_ids":["block:1"]}]}' ;;
       "block call")
+        [ -e "#{root}/lost" ] && { echo "Error: the server does not answer"; exit 1; }
         [ -e "#{root}/closed" ] && { echo 'Error: block target not found'; exit 1; }
         if [ -s "#{root}/terminal.pid" ] && ! kill -0 "$(cat "#{root}/terminal.pid")" 2> /dev/null; then
           echo 'Error: block target not found'; exit 1

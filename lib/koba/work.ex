@@ -6,7 +6,19 @@ defmodule Koba.Work do
   import Ecto.Query, only: [from: 2]
 
   alias Koba.{Config, Instructions, Repo, Workspace}
-  alias Koba.Work.{Attempts, Evidence, Handoff, Questions, Rex, Run, Server, Setting, Steps}
+
+  alias Koba.Work.{
+    Attempts,
+    Evidence,
+    Handoff,
+    Questions,
+    Rex,
+    Run,
+    Runner,
+    Server,
+    Setting,
+    Steps
+  }
 
   @topic "work"
   @kinds ~w(feat fix docs refactor test build ci chore perf)
@@ -136,6 +148,18 @@ defmodule Koba.Work do
         {:error, _} ->
           {:error, "An agent already works on this ticket"}
       end
+    end
+  end
+
+  @doc "If Koba must ask before the push of this ticket, because its repository has no checks."
+  def unchecked?(ticket) do
+    case Instructions.read(ticket.repository) do
+      {:ok, %{note: nil} = instructions} ->
+        Runner.unchecked?(ticket.repository, ticket.parts, instructions)
+
+      # The start gives the reason, and it is not about the checks.
+      _ ->
+        false
     end
   end
 

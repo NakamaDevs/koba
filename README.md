@@ -52,6 +52,7 @@ KOBA_WORKSPACE = "~/Developer/example"   # the folder that holds your repositori
 KOBA_OWNERS = "example-org"              # GitHub accounts, with commas between them
 KOBA_SESSION_PREFIX = "test-"            # Only for a second server: another name for its Rex sessions
 KOBA_TRANSCRIPT_ACCESS = "local"         # Who can open the agent sessions: "local" or "person"
+KOBA_NOTIFICATIONS = "off"               # Only if you do not want the notifications of macOS
 ```
 
 ### Agent sessions

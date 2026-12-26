@@ -11,6 +11,10 @@ defmodule Koba.Work.Run do
     field :place, :string
     # "single" is one conversation for all steps, and "steps" has an attempt for each step.
     field :mode, :string, default: "single"
+    # If the repository has no checks, so that Koba must ask before its first push.
+    field :unchecked, :boolean, default: false
+    # The last stop that a notification told. See `Koba.Work.Notice`.
+    field :told, :string
     # The label of the Rex server. Nil is the server of this computer.
     field :server, :string
     field :session, :string

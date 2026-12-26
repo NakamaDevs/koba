@@ -5,6 +5,10 @@ defmodule Koba.Repo.Migrations.CreateWorkAttempts do
     # "single" is one conversation for all steps. Each run that exists is one.
     alter table(:work_runs) do
       add :mode, :text, null: false, default: "single"
+      # The repository has no checks, so Koba asks before its first push.
+      add :unchecked, :boolean, null: false, default: false
+      # The last stop that a notification told.
+      add :told, :text
     end
 
     create table(:work_attempts, primary_key: false) do
@@ -36,6 +40,7 @@ defmodule Koba.Repo.Migrations.CreateWorkAttempts do
       add :limit, :integer
       add :resume_at, :utc_datetime
       add :told, :boolean, null: false, default: false
+      add :unanswered_at, :utc_datetime
       add :started_at, :utc_datetime, null: false
       add :finished_at, :utc_datetime
     end

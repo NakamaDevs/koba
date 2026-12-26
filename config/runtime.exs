@@ -44,6 +44,10 @@ if config_env() != :test do
     config :koba, transcript_access: access
   end
 
+  if System.get_env("KOBA_NOTIFICATIONS") in ~w(off false no 0) do
+    config :koba, notify: false
+  end
+
   if owners = System.get_env("KOBA_OWNERS") do
     config :koba, owners: String.split(owners, ",", trim: true)
   end

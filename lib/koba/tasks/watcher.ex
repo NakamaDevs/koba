@@ -27,7 +27,7 @@ defmodule Koba.Tasks.Watcher do
   end
 
   @doc "One notification for all new warnings. `show` gets the title and the text."
-  def notify(alerts, show \\ &show/2)
+  def notify(alerts, show \\ &tell/2)
   def notify([], _show), do: :ok
 
   def notify([first | others], show) do
@@ -37,10 +37,20 @@ defmodule Koba.Tasks.Watcher do
     :ok
   end
 
+  @doc "Shows a notification, if the configuration does not turn them off."
+  def tell(title, text) do
+    case Application.get_env(:koba, :notify, true) do
+      false -> :off
+      true -> show(title, text)
+      # A test looks at the text.
+      show -> show.(title, text)
+    end
+  end
+
   # The text goes in as arguments, so it is never a part of the script.
   @script ~s|on run a\ndisplay notification (item 2 of a) with title (item 1 of a) sound name "Glass"\nend run|
 
-  def show(title, text) do
+  defp show(title, text) do
     if System.find_executable("osascript"),
       do: Command.run(["osascript", "-e", @script, "--", title, text], timeout: 10)
   end

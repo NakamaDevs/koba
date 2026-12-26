@@ -14,6 +14,10 @@
   or when `.koba/steps/12.md` says `Program: koba:pull-request without-approval`.
 - A program that ends with status 13 says that a rule forbids its action. Koba then asks at once, and
   starts no correction. After an error of a push, Koba looks if the server has the commit.
+- One notification says when a run with steps needs an answer, failed, or is done.
+  `KOBA_NOTIFICATIONS=off` turns all notifications off.
+- The page says when Rex does not answer for 5 minutes. The form and the page say at the start when a
+  repository has no checks, because Koba then asks before the push.
 - The first line of a step file can name a program, for example `Program: mise run verify`. The next
   line can give it more than 60 minutes, for example `Limit: 120 minutes`.
 - No step hangs for ever. Koba ends a silent session after 15 minutes, a command or a program after 60

@@ -37,6 +37,9 @@ config :phoenix,
 
 config :koba, start_jido: false
 
+# A test shows no notification on the computer of the owner.
+config :koba, notify: false
+
 # A page in a test shows each change at once.
 config :koba, :page_pause, 0
 

@@ -12,6 +12,7 @@ defmodule KobaWeb.StoryComponents do
     only: [
       work_state: 1,
       agent_message: 1,
+      no_checks: 1,
       agent_events: 1,
       terminal: 1,
       step_options: 1,
@@ -19,6 +20,7 @@ defmodule KobaWeb.StoryComponents do
     ]
 
   alias Koba.Work
+  alias Koba.Work.Runner
   alias Phoenix.LiveView.JS
 
   @blue "text-blue-600 dark:text-blue-400"
@@ -84,6 +86,17 @@ defmodule KobaWeb.StoryComponents do
         <.work_state run={@run} asking={@asking} />
         <span class="text-sm">{sentence(@phase, @until)}</span>
       </div>
+
+      <.alert :if={@story.current && Runner.unanswered?(@story.current)} id="rex-silent">
+        <.lucide name="lucide-unplug" />
+        <.alert_title>Rex does not answer</.alert_title>
+        <.alert_description>
+          Koba does not know what step {@run.step} does now. It asks Rex again by itself, and goes on when
+          Rex is back. Look if the Rex server on {@run.server || "this computer"} works.
+        </.alert_description>
+      </.alert>
+
+      <.no_checks :if={@run.unchecked && @phase != :done && (@run.step || 1) < 12} id="no-checks" />
 
       <section
         :if={@run.step && @phase != :done}

@@ -53,6 +53,18 @@ defmodule KobaWeb.AgentsLiveTest do
     assert has_element?(view, "#agent [data-work-state=stopped]")
   end
 
+  test "K23-AC48 the form says that the repository has no checks", %{conn: conn, root: root} do
+    open = fn ->
+      {:ok, view, _} = live(conn, ~p"/tickets?repos=example/repo")
+      view |> element("#ticket-example-repo-1 button", "Start") |> render_click()
+      view
+    end
+
+    assert has_element?(open.(), "#start-no-checks", "step 12")
+    instructions!(root, %{".koba/steps/09.md" => "Program: make test"})
+    refute has_element?(open.(), "#start-no-checks")
+  end
+
   test "K23-AC26 an agent from before the steps keeps its page", %{conn: conn, root: root} do
     {:ok, ticket} = Koba.Board.ticket("example/repo", 1)
     {:ok, run} = Work.start(ticket, %{"place" => "headless", "step" => "3"})
