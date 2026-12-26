@@ -61,9 +61,22 @@ else {
     # Only a decision of the owner may stop the work. Each other question gets a no, and the agent
     # finds another way. Without this, the terminal waits for an answer to a strange command.
     my $tool = $data->{tool_name} // '';
-    if (($data->{hook_event_name} // '') eq 'PermissionRequest'
-        && $tool !~ /^(?:AskUserQuestion|ExitPlanMode)$/
-        && ($input->{command} // '') !~ /\bgit\b[^\n;|&]*\bpush\b|\bgh\s+(?:pr\s+(?:merge|create)|release)\b/)
+    my $steps = -e dirname($0) . '/refused';
+    my $reason = $steps && ($data->{hook_event_name} // '') eq 'PreToolUse'
+        && refused($tool, $input->{command});
+    if ($reason) {
+        $line{event} = 'refused';
+        $answer = {
+            hookSpecificOutput => {
+                hookEventName            => 'PreToolUse',
+                permissionDecision       => 'deny',
+                permissionDecisionReason => $reason,
+            },
+        };
+    }
+    elsif (($data->{hook_event_name} // '') eq 'PermissionRequest'
+        && ($steps || $tool !~ /^(?:AskUserQuestion|ExitPlanMode)$/
+        && ($input->{command} // '') !~ /\bgit\b[^\n;|&]*\bpush\b|\bgh\s+(?:pr\s+(?:merge|create)|release)\b/))
     {
         $line{event} = 'refused';
         $answer = {
@@ -74,7 +87,8 @@ else {
                     message  => 'Koba refused this without a question to the owner. Use a simpler '
                         . 'command: one action in each call, and a longer script in a file of your '
                         . 'scratch folder. Do not reach a refused action in another way. When you '
-                        . 'cannot work without it, stop and ask the owner.',
+                        . 'cannot work without it, '
+                        . ($steps ? 'say it in the handoff.' : 'stop and ask the owner.'),
                 },
             },
         };
@@ -99,6 +113,42 @@ if (open(my $koba, '<', dirname($0) . '/koba')) {
         . "Content-Length: 0\r\nConnection: close\r\n\r\n" if $socket;
 }
 exit $wrong;
+
+# Why a step may not do this, or nothing. Only a program of Koba acts, after it checked the evidence.
+# This stops a mistake and not an attack: a script in a file can still do each action.
+sub refused {
+    my ($tool, $command) = @_;
+    return 'Nobody can answer in this step. Decide by yourself, and write the decision in the handoff. '
+        . 'The handoff can also have a question for the owner.' if $tool eq 'AskUserQuestion';
+    my $action = 'Only Koba pushes, merges, releases, and deploys, after it checked the evidence. '
+        . 'Do not do this in another way. Finish your step, and give the handoff.';
+    return $action if $tool =~ /\Amcp__.*(?:merge_?pull_?request|pull_?request_?auto_?merge
+        |create_?pull_?request|push_files|create_or_update_file|delete_file)/xi;
+    return unless defined $command && !ref $command;
+
+    # The options before the name of an action, also with a value.
+    my $value = qr/(?:"[^"]*"|'[^']*'|[^\s;|&]+)/;
+    my $options = qr/(?:\s+(?:-[CcR]\s*$value|--(?:repo|git-dir|work-tree)\s+$value|-$value))*/;
+    return $action if $command =~ /\bgit$options\s+push\b/
+        || $command =~ /\bgh$options\s+pr$options\s+(?:merge|create)\b/
+        || $command =~ /\bgh$options\s+release$options\s+(?:create|new|edit|delete|delete-asset|upload)\b/
+        || $command =~ /\bgh$options\s+workflow$options\s+run\b/
+        || $command =~ /\bgh$options\s+api\b[^\n;|&]*\s(?:-X|--method)[\s=]*["']?(?:POST|PUT|PATCH|DELETE)\b/i;
+
+    # The start of a command, also after another one, in quotes, or after a word such as `sh`.
+    my $start = qr/(?:\A|[;&|({`"'\n])\s*(?:(?:env|exec|time|nohup|sudo|sh|bash|zsh|\w+=$value)\s+)*/;
+    return 'Koba makes the sessions and the tabs of a ticket. Work without Rex.'
+        if $command =~ m{$start(?:[^\s;|&"']*/)?rex(?:\s|\z)};
+    open(my $in, '<:encoding(UTF-8)', dirname($0) . '/refused') or return;
+    local $/ = "\n";
+    while (my $program = <$in>) {
+        my @words = split ' ', $program or next;
+        $words[0] =~ s{\A\./}{};
+        my $text = join '\s+', map { quotemeta } @words;
+        return $action if $command =~ m{$start(?:\./)?$text(?![\w./:-])};
+    }
+    return;
+}
 
 sub utf8 { my $text = shift; utf8::decode($text); return $text }
 

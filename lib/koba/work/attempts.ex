@@ -6,6 +6,8 @@ defmodule Koba.Work.Attempts do
   alias Koba.Repo
   alias Koba.Work.Attempt
 
+  @ended_well ~w(done nothing_to_do changes_needed not_needed)
+
   @doc "The attempts of a run, in the order of their start."
   def list(run),
     do: Repo.all(from(a in Attempt, where: a.run_id == ^run.id, order_by: a.position))
@@ -42,6 +44,17 @@ defmodule Koba.Work.Attempts do
         not attempt.old,
         into: %{},
         do: {attempt.step, attempt}
+  end
+
+  @doc """
+  The handoff of the newest attempt that counts, by step. A failed attempt and a correction of a
+  program are not the result of their step.
+  """
+  def handoffs(attempts) do
+    attempts
+    |> Enum.filter(&(&1.handoff && &1.kind != "fix" && &1.state in @ended_well))
+    |> valid()
+    |> Map.new(fn {step, attempt} -> {step, attempt.handoff} end)
   end
 
   @doc "The owner goes back to this step, so its attempts and the later ones do not count."

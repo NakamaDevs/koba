@@ -163,6 +163,27 @@ The owner saw these two defects in a real run.
     not "no tests". When there are none, the checks run in a clone in the folder of the attempt, and
     Koba removes it after them.
 42. **Two titles are almost the same when they share 4 of 5 words.**
+43. **Each Claude attempt has its own folder,** `~/.koba/runs/RUN/ATTEMPT/`, with its settings,
+    its events, and its program `handoff`. The file `ticket.md` is in the folder of the run. Only
+    steps 1 to 3 get its path. The later steps have the criteria, and the number of the ticket.
+44. **A hook also refuses the actions,** because a rule sees only the start of a command. It finds
+    `git -C app push`, `sh -c "git push"`, and the tools of an MCP server that push or merge. It
+    can also refuse a command that only has these words in a text. A script in a file is not
+    visible to it, as the limits below say.
+45. **The refused programs are the ones of steps 12, 16, and 17** of the repository and of all its
+    parts, also when the ticket does not name the part. In the same way, `gh workflow run` and a
+    `gh api` call that writes are not permitted, because they can deploy or merge.
+46. **No question stays in the terminal of a step.** Koba refuses each question of Claude Code about
+    permission. The question about the trust in the repository is not one of these, and stays for the owner.
+47. **A Claude step does not commit.** Its handoff names its files, and step 8 commits them. Only a
+    correction of a program and steps 6, 8, and 16 commit, because no step 8 comes directly after
+    them.
+48. **A file outside the plan needs a decision that has its path in `evidence`.** So Koba can find
+    the file without a guess.
+49. **The words of the owner at the start go to each Claude step.** Koba keeps them in the field
+    `prompt` of the run. An old run has its first message there.
+50. **The missing condition stays in the prompt until the step ends well.** A session that broke did
+    not answer it.
 
 ## Not included
 

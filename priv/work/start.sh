@@ -2,18 +2,29 @@
 # event.pl into it.
 #
 #   sh -c "$(cat start.sh)" koba ID CLONE FOLDER BRANCH PLACE START|RESUME MAY_PUSH NAME PROMPT PORT \
-#     DEFAULT_BRANCH
+#     DEFAULT_BRANCH [ATTEMPT STEP PROGRAMS]
+#
+# A run with steps gives the last three. ATTEMPT is also the ID of the conversation. PROGRAMS has one
+# line for each program that only Koba starts.
 set -eu
 id=$1 clone=$2 folder=$3 branch=$4 place=$5 how=$6 may_push=$7 name=$8 prompt=$9 port=${10}
-default=${11}
+default=${11} attempt=${12:-} step=${13:-} programs=${14:-}
 
 umask 077
-run=$HOME/.koba/runs/$id
+all=$HOME/.koba/runs/$id
+run=$all${attempt:+/$attempt}
 mkdir -p "$run"
 cat > "$run/event.pl" <<'KOBA_EVENT'
 @EVENT@
 KOBA_EVENT
-for word in step ask; do
+words='step ask'
+if [ -n "$attempt" ]; then
+  words=handoff
+  echo "$step" > "$run/step-number"
+  # This file also tells event.pl that only Koba pushes, releases, and deploys.
+  printf '%s\n' "$programs" > "$run/refused"
+fi
+for word in $words; do
   printf '#!/bin/sh\nexec perl "%s/event.pl" %s "$@"\n' "$run" "$word" > "$run/$word"
   chmod 700 "$run/$word"
 done
@@ -72,16 +83,36 @@ rules=$rules',"Bash(gh release -*)"'
 for action in create new edit delete delete-asset upload; do
   rules=$rules',"Bash(gh release '$action':*)"'
 done
-[ "$may_push" = true ] || rules=$rules',"Bash(git push:*)","Bash(gh pr create:*)"'
+[ "$may_push" = true ] && [ -z "$attempt" ] || rules=$rules',"Bash(git push:*)","Bash(gh pr create:*)"'
+allow='"Bash('$run'/step:*)","Bash('$run'/ask:*)"'
+if [ -n "$attempt" ]; then
+  rule=deny
+  allow='"Bash('$run'/handoff:*)"'
+  rules=$rules',"Bash(rex:*)","Bash(gh workflow run:*)","AskUserQuestion"'
+  # A strange character can make the settings wrong. event.pl refuses all of these programs.
+  rules=$rules$(sed -n 's/^[A-Za-z0-9_.\/: -]\{1,\}$/,"Bash(&:*)"/p' "$run/refused" | tr -d '\n')
+fi
 hook="[{\"hooks\":[{\"type\":\"command\",\"command\":\"perl '$run/event.pl'\"}]}]"
 hooks=
 for event in SessionStart UserPromptSubmit PreToolUse PostToolUse PermissionRequest Notification Stop SessionEnd; do
   hooks="$hooks${hooks:+,}\"$event\":$hook"
 done
-printf '{"permissions":{"allow":["Bash(%s/step:*)","Bash(%s/ask:*)"],"%s":[%s]},"hooks":{%s}}\n' \
-  "$run" "$run" "$rule" "$rules" "$hooks" > "$run/settings.json"
+printf '{"permissions":{"allow":[%s],"%s":[%s]},"hooks":{%s}}\n' \
+  "$allow" "$rule" "$rules" "$hooks" > "$run/settings.json"
 
-if [ "$how" = start ]; then
+if [ "$how" = start ] && [ -n "$attempt" ]; then
+  # Only the steps that read the ticket get its text and its comments.
+  case $step in 1 | 2 | 3)
+    [ ! -f "$all/ticket.md" ] || prompt="$prompt
+
+The ticket with its comments is in $all/ticket.md" ;;
+  esac
+  prompt="$prompt
+
+Give the file of the handoff to Koba:
+$run/handoff FILE"
+  set -- --session-id "$attempt"
+elif [ "$how" = start ]; then
   cat > "$run/ask.txt" <<KOBA_ASK
 When you need a decision of the owner, write a JSON file in your scratch folder, and give it to Koba:
 $run/ask FILE
@@ -114,7 +145,7 @@ $run/step 7 \"Write the tests\"
 $(cat "$run/ask.txt")"
   set -- --session-id "$id"
 else
-  set -- --resume "$id"
+  set -- --resume "${attempt:-$id}"
 fi
 set -- "$@" --settings "$run/settings.json" --name "$name"
 

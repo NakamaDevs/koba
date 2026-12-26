@@ -132,7 +132,7 @@ sub ticket {
     for my $comment (@{ $ticket->{comments} // [] }) {
         $text .= "\n## Comment of " . ($comment->{author} // 'unknown') . "\n\n$comment->{body}\n";
     }
-    save(dirname($self) . '/ticket.md', encode('UTF-8', $text));
+    save(dirname($ENV{KOBA_ATTEMPT}) . '/ticket.md', encode('UTF-8', $text));
 
     finish(CLAUDE, "Ticket $ticket->{reference} has no text.") unless ($ticket->{body} // '') =~ /\S/;
     my @same = grep { alike($ticket->{title}, $_->{title}) } @{ $input->{others} // [] };
