@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-26
+
 ### Added
 
 - The top menu has "Plan". The page offers each repository with a clone on this computer, and shows the

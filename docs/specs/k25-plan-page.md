@@ -1,6 +1,6 @@
 # K25: A Plan page in the top menu
 
-Issue: #36. Release: next. State: built. The owner accepted the decisions 1 to 4 in the issue on
+Issue: #36. Release: `v0.20.0`. State: built. The owner accepted the decisions 1 to 4 in the issue on
 2026-12-26. This spec changes decision 1 of [K18](k18-planner.md). The other decisions of K18, and
 those of [K24](k24-planner-rules.md), stay.
 

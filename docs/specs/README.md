@@ -28,7 +28,7 @@ earlier one then names it.
 | [K21](k21-questions.md) | The question of an agent as a clear decision | [#32](https://github.com/NakamaDevs/koba/issues/32) | `v0.17.0` |
 | [K22](k22-repository-setup.md) | Detect and correct the configuration of each repository | [#8](https://github.com/NakamaDevs/koba/issues/8) | `v0.18.0` |
 | [K24](k24-planner-rules.md) | The planner uses the spec and plan files of a repository | [#30](https://github.com/NakamaDevs/koba/issues/30) | `v0.19.0` |
-| [K25](k25-plan-page.md) | A Plan page in the top menu | [#36](https://github.com/NakamaDevs/koba/issues/36) | next |
+| [K25](k25-plan-page.md) | A Plan page in the top menu | [#36](https://github.com/NakamaDevs/koba/issues/36) | `v0.20.0` |
 
 ## Not written yet
 
