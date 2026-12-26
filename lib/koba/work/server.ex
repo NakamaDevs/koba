@@ -13,6 +13,7 @@ defmodule Koba.Work.Server do
 
   @tasks Koba.Work.Programs
   @tick :timer.seconds(3)
+  @end_of_program :timer.seconds(15)
   # Each question to a Rex server starts a program, so it is not in each tick.
   @slow 5
   # Seconds without a word of a new agent in a terminal.
@@ -187,13 +188,14 @@ defmodule Koba.Work.Server do
   # closes the questions: after a terminal took the message, but before a program starts, because
   # the program opens them again when it cannot give the message.
   defp deliver(state, run, message, questions, done) do
+    run = settle(state.programs[run.id], run)
+
     start = fn run ->
       done.()
       {:reply, :ok, program(state, run, message, questions)}
     end
 
     cond do
-      # After its answer, the program needs a moment to end.
       Map.has_key?(state.programs, run.id) and run.state != "waits" and !run.finished_at ->
         {:reply, {:error, "The agent works now. Stop it, or wait for its answer."}, state}
 
@@ -219,6 +221,22 @@ defmodule Koba.Work.Server do
         start.(run)
     end
   end
+
+  # The agent said its last word, but its program needs a moment to end. Without this wait, it would
+  # write its old message over the new state, and two programs would have the same conversation.
+  defp settle(program, %{place: "headless", state: "waits"} = run) when program != nil do
+    ref = Process.monitor(program)
+
+    receive do
+      {:DOWN, ^ref, :process, _, _} -> Work.get(run.id)
+    after
+      @end_of_program ->
+        Process.demonitor(ref, [:flush])
+        %{run | state: "working"}
+    end
+  end
+
+  defp settle(_program, run), do: run
 
   defp reopen(run) do
     run

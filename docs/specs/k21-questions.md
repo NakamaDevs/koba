@@ -107,6 +107,9 @@ The next decisions are of the agent that built this. Each one is easy to change.
     Koba has only its text.
 16. **After a new start, Koba keeps the last message of an agent.** Before, it wrote its own text
     over it. The sentence of the state now says what occurred.
+17. **Koba waits up to 15 seconds for the end of a headless program before it sends an answer.** The
+    program needs a moment after its last word. Without the wait, it would write its old message
+    over the new state.
 
 ## Limits
 

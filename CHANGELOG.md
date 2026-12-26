@@ -2,12 +2,23 @@
 
 ## [Unreleased]
 
+### Added
+
+- A ticket shows the question of an agent as a decision: what it asks, each answer with its result,
+  the recommended one, and the context. One click sends the answer to the same conversation.
+- An agent asks with the program `ask`, which checks each part of the question. Koba keeps each
+  question with its answer, or with how it closed.
+- Each state of an agent has one sentence that says what you must do.
+- Home, the tickets, and the Agents page show an open question in one line with a link.
+
 ### Fixed
 
 - The message of an agent goes away when you answer it, or when the agent works again.
 - The message of an agent shows its Markdown: bold text, lists, links, tables, and code. It has no
   HTML of its own, no image, and only `https` links. The lists show it in one line of plain text.
 - The first line of the message has no wrong indent.
+- After a new start of Koba, a ticket keeps the last message of a headless agent.
+- A quick message to a headless agent waits for the end of its last program.
 
 ## [0.16.1] - 2026-12-26
 

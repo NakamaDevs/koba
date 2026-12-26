@@ -52,6 +52,7 @@ defmodule Koba.AgentFixture do
       echo '{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{}}' | perl "$run/event.pl"
     fi
     echo '{"hook_event_name":"Stop","last_assistant_message":"Which color?"}' | perl "$run/event.pl"
+    [ -e "#{root}/linger" ] && sleep 1
     echo '{"is_error":false,"result":"Which color?","total_cost_usd":0.25}'
     """)
 

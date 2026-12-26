@@ -40,7 +40,16 @@ defmodule KobaWeb.WorkHook do
     socket
   end
 
-  defp info(:work_changed, socket) do
+  defp info(:work_changed, socket), do: {:halt, changed(socket)}
+
+  defp info({:work_servers, servers}, socket), do: {:halt, put(socket, servers: servers)}
+
+  defp info({:work_screen, id, screen}, socket),
+    do: {:halt, put(socket, screens: Map.put(socket.assigns.work.screens, id, screen))}
+
+  defp info(_message, socket), do: {:cont, socket}
+
+  defp changed(socket) do
     socket = put(socket, active: Work.active(), asking: Work.asking())
 
     socket =
@@ -51,16 +60,8 @@ defmodule KobaWeb.WorkHook do
           |> show_question(),
         else: socket
 
-    {:halt,
-     if(socket.assigns[:last_runs], do: assign(socket, :last_runs, Work.last()), else: socket)}
+    if socket.assigns[:last_runs], do: assign(socket, :last_runs, Work.last()), else: socket
   end
-
-  defp info({:work_servers, servers}, socket), do: {:halt, put(socket, servers: servers)}
-
-  defp info({:work_screen, id, screen}, socket),
-    do: {:halt, put(socket, screens: Map.put(socket.assigns.work.screens, id, screen))}
-
-  defp info(_message, socket), do: {:cont, socket}
 
   defp event("work-" <> _, _params, %{assigns: %{work: %{allowed?: false}}} = socket),
     do:
@@ -125,7 +126,9 @@ defmodule KobaWeb.WorkHook do
   defp event("work-answer", %{"question" => id, "answer" => answer} = params, socket) do
     case Work.answer(id, answer) do
       :ok ->
-        {:halt, focus(socket, "agent-state")}
+        # The callout goes away in this same change. A later one moves the card, and the browser
+        # then drops the focus.
+        {:halt, socket |> changed() |> focus("agent-state")}
 
       {:ok, :selected} ->
         {:halt, focus(socket, params["button"] || "decision")}

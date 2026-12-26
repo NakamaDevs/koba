@@ -163,6 +163,22 @@ defmodule Koba.QuestionsTest do
     assert Work.asking() == %{}
   end
 
+  test "K21-AC3 a quick answer waits for the end of the program, and the old message stays away",
+       %{
+         root: root
+       } do
+    File.write!(Path.join(root, "linger"), "")
+    ask!(root)
+    {:ok, run} = Work.start(ticket(), %{"place" => "headless"})
+    run = look_for(run.id, &(&1.state == "waits"))
+    assert run.cost == 0.0
+    [question] = Questions.open(run)
+    assert :ok = Work.answer(question.id, "CSV")
+    # The first program ended before the second one started, so nothing writes the message again.
+    assert %{cost: 0.25, message: nil} = Work.get(run.id)
+    again(root, run.id)
+  end
+
   test "K21-AC7 the last answer sends all of them", %{root: root} do
     {run, [first, second]} =
       asked(root, "headless", [%{}, %{"question" => "Is the old export still necessary?"}])

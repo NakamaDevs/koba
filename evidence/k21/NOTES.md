@@ -1,0 +1,47 @@
+# Evidence for K21: the question of an agent
+
+Date: 2026-12-26. The code of this change, Claude Code, Rex, and Chromium 138 through Playwright, on
+macOS. The server had its own port, its own database, and tickets that are not real. The pictures
+show only this synthetic data.
+
+## The page
+
+- **Width.** The ticket, Home, the Agents page, and the tickets have no horizontal scroll of the page
+  at 375 and at 1280 pixels, in light and in dark mode. A long line of code scrolls in its own box.
+- **Requests.** No page loaded anything from another server, and the console had no error.
+- **Keyboard only.** With Tab and Enter: an answer, "Context", and "Other answer" with a text.
+- **Focus.** After an answer, the focus is on "The agent works. You have nothing to do." After a
+  selection with two questions, it stays on the button.
+  The first look found that the browser dropped the focus, because a later change moved the card. The
+  answer now changes the page and the focus together.
+- **The button** is off and says "Sending…" until Koba has the result.
+- **A text in "Other answer" stays** when another page selects an answer, and the part stays open.
+- **Names for a screen reader**, from the accessibility tree: a region "Your decision is needed", a
+  region with the name of each question, a list "Answers", and a button with the name of each
+  answer. The result is the description of its button. No screen reader program was used.
+
+| Picture | What it shows |
+|---|---|
+| [one-1280-light](one-1280-light.png), [one-1280-dark](one-1280-dark.png) | One question |
+| [one-375-light](one-375-light.png), [one-375-dark](one-375-dark.png) | The same on a phone |
+| [two-open-375-light](two-open-375-light.png) | Two questions, one selected answer, the context, and own words |
+| [answered-375-light](answered-375-light.png) | The state and the line after the answer |
+| [home-375-light](home-375-light.png), [tickets-1280-dark](tickets-1280-dark.png) | The lists |
+
+## Real agents
+
+- **Headless**, with Haiku in a synthetic repository: the agent wrote the file, called `ask`, and
+  stopped after 13 seconds. One click sent "CSV", and the same conversation ended with "The export of
+  README.md uses CSV." The fact had the commit that the server also has.
+- **Rex**, in a session on this computer: the question after 11 seconds, one click, and "The weekly
+  report uses CSV." in the same conversation.
+- **The question about trust.** For a new repository, Rex showed the question of Claude Code. The
+  ticket had it in the same callout with the terminal. Nobody answered it, and the session was
+  closed.
+- **A defect that only the real program showed.** A click less than one second after the question
+  started the next program before the first one ended, and the first one wrote its old message
+  back. Koba now waits for its end. A test and a second real turn confirm it.
+- **An agent whose worktree is gone** did not get the answer, and the question was open again.
+
+Not tested with the real programs: a Rex server that does not answer, a restart of Koba, and an agent
+on another computer. The tests prove these with programs that have the names `claude` and `rex`.

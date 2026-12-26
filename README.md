@@ -110,6 +110,9 @@ When the default place on the Agents page is Rex, each plan and each report of a
 a Rex session of this computer, where you can watch it. See
 [the rules](docs/specs/k20-models-in-rex.md).
 
+When an agent needs you, its ticket shows the question with answers that you can click. Home and the
+lists show it in one line. See [the rules](docs/specs/k21-questions.md).
+
 For Linear, set `LINEAR_API_KEY` in `mise.local.toml`. A key with read access is
 sufficient. `LINEAR_API_KEY_EXAMPLE` is for the workspace `example` only.
 
