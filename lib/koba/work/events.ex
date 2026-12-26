@@ -1,10 +1,17 @@
 defmodule Koba.Work.Events do
   @moduledoc "Reads the lines that the hooks of an agent write, and says what the agent does."
 
+  alias Koba.Work.Question
+
   # The page shows only the last ones.
   @kept 60
 
-  @doc "Gives the changes of the run, or nil when there is no new line."
+  @doc """
+  Gives the changes of the run, or nil when there is no new line.
+
+  `:questions` is not a field of the run. It has what occurs to the questions, in order:
+  `{:ask, line, step, parts}` and `{:close, line, text}`.
+  """
   def changes(text, run) do
     events =
       for line <- String.split(text, "\n", trim: true),
@@ -16,14 +23,46 @@ defmodule Koba.Work.Events do
 
       Map.merge(
         Enum.reduce(new, %{state: run.state}, &apply_event(&1, &2, run.place)),
-        %{seen: length(events), events: events |> shown() |> Enum.take(-@kept)}
+        %{
+          seen: length(events),
+          events: events |> shown() |> Enum.take(-@kept),
+          questions: questions(new, run)
+        }
       )
     end
   end
 
+  # Only a message of the owner closes a question. The call of `ask` itself also gives events.
+  defp questions(events, run) do
+    {found, _step} =
+      events
+      |> Enum.with_index(run.seen + 1)
+      |> Enum.flat_map_reduce(run.step, fn
+        {%{"event" => "step"} = event, _line}, _step ->
+          {[], event["step"]}
+
+        {%{"event" => "ask"} = event, line}, step ->
+          case Question.check(event) do
+            {:ok, parts} -> {[{:ask, line, step, parts}], step}
+            {:error, _} -> {[], step}
+          end
+
+        {%{"event" => "UserPromptSubmit"} = event, line}, step ->
+          {[{:close, line, event["text"]}], step}
+
+        _, step ->
+          {[], step}
+      end)
+
+    found
+  end
+
   # What is only noise for a person.
-  defp shown(events),
-    do: Enum.reject(events, &(&1["event"] in ~w(PostToolUse SessionStart SessionEnd)))
+  defp shown(events) do
+    for event <- events,
+        event["event"] not in ~w(PostToolUse SessionStart SessionEnd),
+        do: Map.delete(event, "questions")
+  end
 
   defp apply_event(%{"event" => "step"} = event, changes, _place),
     do: Map.merge(changes, %{step: event["step"], step_text: event["text"]})

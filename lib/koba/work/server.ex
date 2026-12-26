@@ -9,7 +9,7 @@ defmodule Koba.Work.Server do
 
   alias Koba.{Command, Repo, Work}
   alias Koba.Tasks.Lanes
-  alias Koba.Work.{Events, Rex, Run}
+  alias Koba.Work.{Events, Question, Questions, Rex, Run}
 
   @tasks Koba.Work.Programs
   @tick :timer.seconds(3)
@@ -25,7 +25,13 @@ defmodule Koba.Work.Server do
   @doc "Starts the program of a new run."
   def launch(run), do: GenServer.call(__MODULE__, {:launch, run})
 
-  def say(run, message), do: GenServer.call(__MODULE__, {:say, run.id, message}, 45_000)
+  @doc "Sends a message. `words` are the ones of the owner, for the questions that it closes."
+  def say(run, message, words),
+    do: GenServer.call(__MODULE__, {:say, run.id, message, words}, 45_000)
+
+  @doc "Gives an answer to a question. This process does it, so a second click finds the first one."
+  def answer(question_id, answer),
+    do: GenServer.call(__MODULE__, {:answer, question_id, answer}, 45_000)
 
   @doc "Sends a key to the terminal of an agent on Rex."
   def key(%Run{place: "rex", block: "" <> _} = run, key), do: Rex.send_key(run, key)
@@ -41,13 +47,7 @@ defmodule Koba.Work.Server do
   def init(options) do
     # The headless programs ended with the last Koba.
     from(r in Run, where: is_nil(r.finished_at) and r.place == "headless")
-    |> Repo.update_all(
-      set: [
-        state: "interrupted",
-        finished_at: DateTime.utc_now(:second),
-        message: "Koba started again, so the program ended. Send a message to continue."
-      ]
-    )
+    |> Repo.update_all(set: [state: "interrupted", finished_at: DateTime.utc_now(:second)])
 
     Koba.Planner.recover()
     # Rex can be slow, and the start does not wait for it.
@@ -58,33 +58,41 @@ defmodule Koba.Work.Server do
   end
 
   @impl true
-  def handle_call({:launch, run}, _from, state), do: {:reply, :ok, program(state, run, "")}
+  def handle_call({:launch, run}, _from, state), do: {:reply, :ok, program(state, run, "", [])}
 
-  def handle_call({:say, id, message}, _from, state) do
+  def handle_call({:say, id, message, words}, _from, state) do
     run = Work.get(id)
+    questions = Questions.open(run)
+
+    done = fn -> Questions.close(questions, "message", words) end
+    deliver(state, run, message, questions, done)
+  end
+
+  def handle_call({:answer, id, answer}, _from, state) do
+    question = Questions.get(id)
+    run = question && Work.get(question.run_id)
 
     cond do
-      # After its answer, the program needs a moment to end.
-      Map.has_key?(state.programs, id) and run.state != "waits" and !run.finished_at ->
-        {:reply, {:error, "The agent works now. Stop it, or wait for its answer."}, state}
+      question == nil ->
+        {:reply, {:error, "Koba does not know this question"}, state}
 
-      run.finished_at ->
-        case reopen(run) do
-          {:ok, run} -> {:reply, :ok, program(state, run, message)}
-          error -> {:reply, error, state}
-        end
+      question.state == "answered" ->
+        {:reply, {:error, "This question already has an answer: #{question.answer}"}, state}
 
-      run.place == "rex" and run.state == "asks" ->
-        {:reply, {:error, "The terminal shows a question. Answer it with a key first."}, state}
+      question.state == "closed" ->
+        {:reply, {:error, "This question is closed"}, state}
 
-      run.place == "rex" ->
-        case Rex.alive?(run) do
-          :no -> {:reply, :ok, program(state, run, message)}
-          _ -> {:reply, send_text(run, message), state}
-        end
+      run.state in ~w(starting working) ->
+        {:reply, {:error, "The agent works now. Answer when it stops."}, state}
 
       true ->
-        {:reply, :ok, program(state, run, message)}
+        answers =
+          for other <- Questions.open(run),
+              do: {other, if(other.id == id, do: answer, else: other.selected)}
+
+        if Enum.all?(answers, &elem(&1, 1)),
+          do: send_answers(state, run, answers),
+          else: select(state, question, answer)
     end
   end
 
@@ -103,7 +111,11 @@ defmodule Koba.Work.Server do
         :ok
       end
 
-    if result == :ok, do: finish(run, "stopped")
+    if result == :ok do
+      Questions.close(Questions.open(run), "stop", nil)
+      finish(run, "stopped")
+    end
+
     {:reply, result, %{state | programs: Map.delete(state.programs, id)}}
   end
 
@@ -149,10 +161,62 @@ defmodule Koba.Work.Server do
     end
   end
 
-  defp send_text(run, message) do
-    with :ok <- Rex.send_text(run, message) do
-      Work.update(run, state: "working", message: nil)
-      :ok
+  defp select(state, question, answer) do
+    Questions.select(question, answer)
+    Work.broadcast()
+    {:reply, {:ok, :selected}, state}
+  end
+
+  defp send_answers(state, run, answers) do
+    questions = Enum.map(answers, &elem(&1, 0))
+    done = fn -> Questions.answered(answers) end
+    deliver(state, run, message(answers), questions, done)
+  end
+
+  defp message(answers) do
+    texts =
+      for {question, answer} <- answers do
+        own = if answer in Question.names(question), do: "", else: " (the words of the owner)"
+        "Question: #{question.parts["question"]}\nAnswer#{own}: #{answer}"
+      end
+
+    Enum.join(["The owner answered." | texts], "\n\n")
+  end
+
+  # Gives the message to the agent, in its terminal or with a new start of its program. `done`
+  # closes the questions: after a terminal took the message, but before a program starts, because
+  # the program opens them again when it cannot give the message.
+  defp deliver(state, run, message, questions, done) do
+    start = fn run ->
+      done.()
+      {:reply, :ok, program(state, run, message, questions)}
+    end
+
+    cond do
+      # After its answer, the program needs a moment to end.
+      Map.has_key?(state.programs, run.id) and run.state != "waits" and !run.finished_at ->
+        {:reply, {:error, "The agent works now. Stop it, or wait for its answer."}, state}
+
+      run.finished_at ->
+        case reopen(run) do
+          {:ok, run} -> start.(run)
+          error -> {:reply, error, state}
+        end
+
+      run.place == "rex" and run.state == "asks" ->
+        {:reply, {:error, "The terminal shows a question. Answer it with a key first."}, state}
+
+      run.place == "rex" and Rex.alive?(run) != :no ->
+        with :ok <- Rex.send_text(run, message) do
+          done.()
+          Work.update(run, state: "working", message: nil)
+          {:reply, :ok, state}
+        else
+          error -> {:reply, error, state}
+        end
+
+      true ->
+        start.(run)
     end
   end
 
@@ -167,7 +231,8 @@ defmodule Koba.Work.Server do
     end
   end
 
-  defp program(state, run, message) do
+  # When the agent does not get the message, its questions open again.
+  defp program(state, run, message, questions) do
     {how, prompt} =
       if Work.talked?(run),
         do: {"resume", message},
@@ -179,27 +244,33 @@ defmodule Koba.Work.Server do
     {:ok, pid} =
       Task.Supervisor.start_child(@tasks, fn ->
         if run.place == "rex",
-          do: open(run, command),
-          else: Lanes.run("agents", fn -> headless(run, command) end)
+          do: open(run, command, questions),
+          else: Lanes.run("agents", fn -> headless(run, command, questions) end)
       end)
 
     Process.monitor(pid)
     %{state | programs: Map.put(state.programs, run.id, pid)}
   end
 
-  defp open(run, command) do
+  defp open(run, command, questions) do
     case Rex.new(run.server, Work.label(run), command) do
-      {:ok, session, block} -> Work.update(run, session: session, block: block)
-      {:error, message} -> finish(run, "failed", message: message)
+      {:ok, session, block} ->
+        Work.update(run, session: session, block: block)
+
+      {:error, message} ->
+        Questions.reopen(questions)
+        finish(run, "failed", message: message)
     end
   end
 
-  defp headless(run, command) do
+  defp headless(run, command, questions) do
+    before = prompts(run)
     Work.update(run, state: "working")
     {output, status} = Command.run(command, timeout: @limit, env: Work.environment())
     result = result(output)
     run = read(Work.get(run.id))
     cost = run.cost + ((result && result["total_cost_usd"]) || 0)
+    if status != 0 and prompts(run) <= before, do: Questions.reopen(questions)
 
     cond do
       status == 0 and result != nil and result["is_error"] != true ->
@@ -217,6 +288,9 @@ defmodule Koba.Work.Server do
         finish(run, "failed", cost: cost, message: text)
     end
   end
+
+  # Claude Code gives this event when it takes a message.
+  defp prompts(run), do: Enum.count(run.events, &(&1["event"] == "UserPromptSubmit"))
 
   defp result(output) do
     output
@@ -269,13 +343,25 @@ defmodule Koba.Work.Server do
     text =
       if run.server, do: Rex.read(run.server, path), else: File.read(Path.join(Work.home(), path))
 
-    # The read can be slow, and the owner can stop the agent in this time.
     with {:ok, text} <- text,
-         %Run{finished_at: nil} = run <- Work.get(run.id),
-         %{} = changes <- Events.changes(text, run) do
-      Work.update(run, changes)
+         {:ok, %Run{} = run} <- Repo.transaction(fn -> save(run.id, text) end) do
+      Work.broadcast()
+      run
     else
       _ -> run
+    end
+  end
+
+  # The read can be slow, and the owner can stop the agent in this time. Two reads can also have the
+  # same lines, so the second one waits here.
+  defp save(id, text) do
+    run =
+      Repo.one(from(r in Run, where: r.id == ^id and is_nil(r.finished_at), lock: "FOR UPDATE"))
+
+    with %Run{} <- run, %{} = changes <- Events.changes(text, run) do
+      {questions, changes} = Map.pop!(changes, :questions)
+      Questions.record(run, questions)
+      Work.save(run, changes)
     end
   end
 

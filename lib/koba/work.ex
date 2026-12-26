@@ -6,7 +6,7 @@ defmodule Koba.Work do
   import Ecto.Query, only: [from: 2]
 
   alias Koba.{Config, Instructions, Repo, Workspace}
-  alias Koba.Work.{Rex, Run, Server, Setting, Steps}
+  alias Koba.Work.{Questions, Rex, Run, Server, Setting, Steps}
 
   @topic "work"
   @kinds ~w(feat fix docs refactor test build ci chore perf)
@@ -114,6 +114,7 @@ defmodule Koba.Work do
       |> Repo.insert()
       |> case do
         {:ok, run} ->
+          Questions.close_ticket(run.repository, run.number, "agent")
           Server.launch(run)
           {:ok, run}
 
@@ -125,17 +126,71 @@ defmodule Koba.Work do
 
   @doc "Sends a message, a step, or both to the agent. An agent that ended continues its conversation."
   def say(run, step, text) do
-    case message(run, step(step), blank(text)) do
+    step = step(step)
+    text = blank(text)
+
+    case message(run, step, text) do
       {:ok, nil} ->
         if talked?(run),
           do: {:error, "Write a message, or select a step"},
-          else: Server.say(run, "")
+          else: Server.say(run, "", nil)
 
       {:ok, message} ->
-        Server.say(run, message)
+        words = [step && "Go to step #{step}", text] |> Enum.filter(& &1) |> Enum.join(": ")
+        Server.say(run, message, words)
 
       error ->
         error
+    end
+  end
+
+  @doc """
+  Gives an answer of the owner to a question: the name of one answer, or other words. With more
+  than one question, Koba sends the answers when each question has one. Then the result is `:ok`,
+  and before that it is `:selected`.
+  """
+  def answer(question_id, answer) do
+    case {Ecto.Type.cast(:id, question_id), blank(answer)} do
+      {{:ok, _}, nil} -> {:error, "Write an answer"}
+      {{:ok, _}, text} when byte_size(text) > 4_000 -> {:error, "The answer is too long"}
+      {{:ok, id}, text} -> Server.answer(id, text)
+      _ -> {:error, "Koba does not know this question"}
+    end
+  end
+
+  @doc """
+  What waits for a decision of the owner, by ticket: the run, its open questions, and the text of
+  each question. A question of the terminal has only its text.
+  """
+  def asking do
+    open =
+      for {run, questions} <- Questions.open(),
+          do: %{
+            run: run,
+            questions: questions,
+            texts: Enum.map(questions, & &1.parts["question"])
+          }
+
+    terminal =
+      for run <- Repo.all(from(r in Run, where: is_nil(r.finished_at) and r.state == "asks")),
+          do: %{run: run, questions: [], texts: [run.message]}
+
+    Map.new(open ++ terminal, &{id(&1.run.repository, &1.run.number), &1})
+  end
+
+  @doc "What the state of an agent means for the owner. Koba does not read the text of the message."
+  def phase(run, questions) do
+    case run do
+      %{state: state} when state in ~w(starting working) -> :works
+      %{state: "asks"} -> :decision
+      _ when questions != [] -> :decision
+      %{state: "waits", step: 15} -> :test
+      %{state: "waits", step: 20} -> :done
+      %{state: "waits"} -> :message
+      %{state: "failed"} -> :failed
+      %{state: "stopped"} -> :stopped
+      %{state: "interrupted"} -> :interrupted
+      %{state: "ended"} -> :ended
     end
   end
 
@@ -171,12 +226,17 @@ defmodule Koba.Work do
 
   @doc false
   def update(run, changes) do
-    run =
-      run |> Ecto.Changeset.change(changes) |> Ecto.Changeset.put_change(:changed_at, now())
-
-    run = Repo.update!(run)
+    run = save(run, changes)
     broadcast()
     run
+  end
+
+  @doc "The same without a word to the pages, for a transaction."
+  def save(run, changes) do
+    run
+    |> Ecto.Changeset.change(changes)
+    |> Ecto.Changeset.put_change(:changed_at, now())
+    |> Repo.update!()
   end
 
   ## The settings
@@ -228,7 +288,11 @@ defmodule Koba.Work do
     Rules:
     - Do not merge, release, deploy, or send a message to other people without a yes of the
       owner for that action. #{push_rule()}
-    - Stop when you need the owner. End with one clear question, and what you recommend.
+    - Ask the owner only for a real decision: an action that needs a yes, or a choice that changes
+      the result and that the ticket and the repository do not answer. For another choice, take what
+      you recommend, and write it in your report.
+    - Ask with the program `ask` of Koba, and then stop. Do not use the tool AskUserQuestion, and do
+      not put a question only in your text. An answer does not change what Koba refuses.
     - Use simple commands, one action in each call. Put a longer script in a file of your scratch
       folder. Koba refuses a command that Claude Code cannot check.
     - Koba gave the Rex session its name. Do not rename it.
@@ -400,7 +464,12 @@ defmodule Koba.Work do
   defp step(_), do: nil
 
   defp blank(nil), do: nil
-  defp blank(text), do: if(String.trim(text) == "", do: nil, else: String.trim(text))
+
+  # The database cannot keep a zero character.
+  defp blank(text) do
+    text = text |> String.replace("\0", "") |> String.trim()
+    if text != "", do: text
+  end
 
   defp now, do: DateTime.utc_now(:second)
 

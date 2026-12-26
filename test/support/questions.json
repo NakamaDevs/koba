@@ -1,0 +1,2072 @@
+[
+ {
+  "name": "a complete question",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": []
+ },
+ {
+  "name": "four questions",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    },
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    },
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    },
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": []
+ },
+ {
+  "name": "five questions",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    },
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    },
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    },
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    },
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions has 5 parts, and must have 1 to 4"
+  ]
+ },
+ {
+  "name": "no questions",
+  "data": {
+   "questions": []
+  },
+  "errors": [
+   "questions has 0 parts, and must have 1 to 4"
+  ]
+ },
+ {
+  "name": "no list",
+  "data": {
+   "questions": {}
+  },
+  "errors": [
+   "questions is not a list"
+  ]
+ },
+ {
+  "name": "an empty object",
+  "data": {},
+  "errors": [
+   "questions is missing"
+  ]
+ },
+ {
+  "name": "a list",
+  "data": [],
+  "errors": [
+   "the file is not an object"
+  ]
+ },
+ {
+  "name": "a text as question",
+  "data": {
+   "questions": [
+    "Which?"
+   ]
+  },
+  "errors": [
+   "questions[0] is not an object"
+  ]
+ },
+ {
+  "name": "questions[0].answers[1].result without",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].answers[1].result is missing"
+  ]
+ },
+ {
+  "name": "questions[0].answers[1].result \"  \"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "  ",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].answers[1].result is missing"
+  ]
+ },
+ {
+  "name": "questions[0].question null",
+  "data": {
+   "questions": [
+    {
+     "question": null,
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].question is missing"
+  ]
+ },
+ {
+  "name": "questions[0].question \"Select a format.\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Select a format.",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].question does not end with ?"
+  ]
+ },
+ {
+  "name": "questions[0].question 5",
+  "data": {
+   "questions": [
+    {
+     "question": 5,
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].question is not a text"
+  ]
+ },
+ {
+  "name": "questions[0].question true",
+  "data": {
+   "questions": [
+    {
+     "question": true,
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].question is not a text"
+  ]
+ },
+ {
+  "name": "questions[0].question \"One?\\nTwo?\"",
+  "data": {
+   "questions": [
+    {
+     "question": "One?\nTwo?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].question has a line break or a control character"
+  ]
+ },
+ {
+  "name": "160 characters",
+  "data": {
+   "questions": [
+    {
+     "question": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": []
+ },
+ {
+  "name": "161 characters",
+  "data": {
+   "questions": [
+    {
+     "question": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].question has 161 characters, and 160 is the limit"
+  ]
+ },
+ {
+  "name": "two characters in one letter",
+  "data": {
+   "questions": [
+    {
+     "question": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].question has 161 characters, and 160 is the limit"
+  ]
+ },
+ {
+  "name": "a zero character",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "a\u0000b",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].why_now has a line break or a control character"
+  ]
+ },
+ {
+  "name": "300 characters outside of the first plane",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d\ud83d\udc4d",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": []
+ },
+ {
+  "name": "a long waits",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].waits has 201 characters, and 200 is the limit"
+  ]
+ },
+ {
+  "name": "questions[0].continues without",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].continues is missing"
+  ]
+ },
+ {
+  "name": "no fact",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].facts has 0 parts, and must have 1 to 5"
+  ]
+ },
+ {
+  "name": "questions[0].facts[0].file without",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files."
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].facts[0].file is missing"
+  ]
+ },
+ {
+  "name": "two sources",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md",
+       "url": "https://a.test"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].facts[0] has a file and a url"
+  ]
+ },
+ {
+  "name": "questions[0].facts[0].file \"../a\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "../a"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].facts[0].file is not a path in the worktree"
+  ]
+ },
+ {
+  "name": "questions[0].facts[0].file \"/etc/hosts\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "/etc/hosts"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].facts[0].file is not a path in the worktree"
+  ]
+ },
+ {
+  "name": "questions[0].facts[0].file \"~/a\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "~/a"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].facts[0].file is not a path in the worktree"
+  ]
+ },
+ {
+  "name": "questions[0].facts[0].file \"docs/../../a\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "docs/../../a"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].facts[0].file is not a path in the worktree"
+  ]
+ },
+ {
+  "name": "questions[0].facts[1].url \"http://a.test\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "http://a.test"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].facts[1].url is not an https address"
+  ]
+ },
+ {
+  "name": "questions[0].facts[1].url \"javascript:alert(1)\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "javascript:alert(1)"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].facts[1].url is not an https address"
+  ]
+ },
+ {
+  "name": "questions[0].facts[1].url \"https://a.test@b.test/\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://a.test@b.test/"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].facts[1].url is not an https address"
+  ]
+ },
+ {
+  "name": "questions[0].facts[1].url \"https://\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].facts[1].url is not an https address"
+  ]
+ },
+ {
+  "name": "questions[0].facts[1].url \"https://a.test/a b\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://a.test/a b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].facts[1].url is not an https address"
+  ]
+ },
+ {
+  "name": "questions[0].facts[1].url \"HTTPS://a.test\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "HTTPS://a.test"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].facts[1].url is not an https address"
+  ]
+ },
+ {
+  "name": "questions[0].facts[1].url \"https://a.test/\\u00e9\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://a.test/\u00e9"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].facts[1].url is not an https address"
+  ]
+ },
+ {
+  "name": "questions[0].answers[0].can_undo \"yes\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": "yes"
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].answers[0].can_undo is not true or false"
+  ]
+ },
+ {
+  "name": "questions[0].answers[0].can_undo 1",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": 1
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].answers[0].can_undo is not true or false"
+  ]
+ },
+ {
+  "name": "questions[0].answers[0].can_undo without",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types."
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].answers[0].can_undo is missing"
+  ]
+ },
+ {
+  "name": "the same name",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "CSV",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].answers has a name two times"
+  ]
+ },
+ {
+  "name": "a long name",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].answers[0].name has 61 characters, and 60 is the limit"
+  ]
+ },
+ {
+  "name": "one answer",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].answers has 1 parts, and must have 2 to 4"
+  ]
+ },
+ {
+  "name": "questions[0].recommended without",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].recommended is missing"
+  ]
+ },
+ {
+  "name": "questions[0].recommended \"CSV\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": "CSV",
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].recommended is not an object"
+  ]
+ },
+ {
+  "name": "questions[0].recommended.answer \"XML\"",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "XML",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].recommended.answer is not the name of an answer"
+  ]
+ },
+ {
+  "name": "questions[0].recommended.reason without",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV"
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[0].recommended.reason is missing"
+  ]
+ },
+ {
+  "name": "each wrong part",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page."
+    },
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "continues": "The agent finishes the page."
+    }
+   ]
+  },
+  "errors": [
+   "questions[1].answers[0].result is missing",
+   "questions[1].waits is missing"
+  ]
+ },
+ {
+  "name": "an unknown part",
+  "data": {
+   "questions": [
+    {
+     "question": "Which format does the export use?",
+     "why_now": "The tests need one format before the code starts.",
+     "facts": [
+      {
+       "text": "The users import CSV files.",
+       "file": "README.md"
+      },
+      {
+       "text": "The format has a standard.",
+       "url": "https://example.test/rfc?a=1#b"
+      }
+     ],
+     "answers": [
+      {
+       "name": "JSON",
+       "result": "Keeps the types.",
+       "can_undo": true
+      },
+      {
+       "name": "CSV",
+       "result": "Opens in each spreadsheet.",
+       "can_undo": false
+      }
+     ],
+     "recommended": {
+      "answer": "CSV",
+      "reason": "The users already import CSV files."
+     },
+     "waits": "The code of the export.",
+     "continues": "The agent finishes the page.",
+     "extra": "x"
+    }
+   ]
+  },
+  "errors": []
+ }
+]

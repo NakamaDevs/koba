@@ -20,7 +20,7 @@ defmodule Koba.Work.Steps do
     3 =>
       "Write what must be true at the end, as criteria that a test can check. Put the spec where this repository keeps its specs.",
     4 =>
-      "List the decisions that only the owner can make, with your recommendation for each. Stop and ask them all at one time. Go on when there are none.",
+      "List the decisions that only the owner can make, with your recommendation for each. Ask them all in one call of `ask`, and stop. Go on when there are none.",
     5 => "Write a short plan with small changes in order, and how you test each one.",
     6 =>
       "Confirm that you are in the worktree of the ticket, on its branch, with the newest base.",

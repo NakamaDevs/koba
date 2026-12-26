@@ -45,6 +45,12 @@ defmodule Koba.AgentFixture do
     echo '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"secret","description":"Run it"}}' | perl "$run/event.pl"
     while [ -e "#{root}/hold" ]; do sleep 0.05; done
     [ -e "#{root}/break" ] && { echo "It broke"; exit 1; }
+    if [ -e "#{root}/ask.json" ]; then
+      "$run/ask" "#{root}/ask.json" > "#{root}/ask.log" 2>&1
+      echo $? > "#{root}/ask.status"
+      mv "#{root}/ask.json" "#{root}/asked.json"
+      echo '{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{}}' | perl "$run/event.pl"
+    fi
     echo '{"hook_event_name":"Stop","last_assistant_message":"Which color?"}' | perl "$run/event.pl"
     echo '{"is_error":false,"result":"Which color?","total_cost_usd":0.25}'
     """)
@@ -56,6 +62,7 @@ defmodule Koba.AgentFixture do
     case "$1 $2" in
       "server status") echo "  https: https://here.example.ts.net" ;;
       "hosts check") echo '{"hosts":[{"label":"mini","status":"reachable","endpoint":"https://mini.example.ts.net"},{"label":"old","status":"unreachable","endpoint":"ssh://old"}]}' ;;
+      "send "*) [ -e "#{root}/deaf" ] && { echo "Error: the server does not answer"; exit 1; }; exit 0 ;;
       "client ls") cat "#{root}/clients.json" ;;
       "new "*)
         [ -e "#{root}/refuse" ] && { echo "Error: no Rex server"; exit 1; }
@@ -187,6 +194,29 @@ defmodule Koba.AgentFixture do
     GitFixture.git!(source, ["add", "-A"])
     GitFixture.git!(source, ["commit", "-q", "-m", "instructions"])
     GitFixture.git!(Path.join(root, "workspace/repo"), ["fetch", "-q"])
+  end
+
+  @doc "The next turn of the program `claude` asks these questions. A question has only its changes."
+  def ask!(root, questions \\ [%{}]) do
+    questions = Enum.map(questions, &Map.merge(question(), &1))
+    File.write!(Path.join(root, "ask.json"), Jason.encode!(%{questions: questions}))
+  end
+
+  def question do
+    %{
+      "question" => "Which format does the export use?",
+      "why_now" => "The tests need one format before the code starts.",
+      "facts" => [
+        %{"text" => "The users import CSV files.", "url" => "https://example.test/import"}
+      ],
+      "answers" => [
+        %{"name" => "JSON", "result" => "Keeps the types.", "can_undo" => true},
+        %{"name" => "CSV", "result" => "Opens in each spreadsheet.", "can_undo" => false}
+      ],
+      "recommended" => %{"answer" => "CSV", "reason" => "The users already have CSV files."},
+      "waits" => "The code of the export.",
+      "continues" => "The agent finishes the page."
+    }
   end
 
   @doc "Waits for a run with this condition."

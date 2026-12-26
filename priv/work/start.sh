@@ -11,8 +11,10 @@ mkdir -p "$run"
 cat > "$run/event.pl" <<'KOBA_EVENT'
 @EVENT@
 KOBA_EVENT
-printf '#!/bin/sh\nexec perl "%s/event.pl" step "$@"\n' "$run" > "$run/step"
-chmod 700 "$run/step"
+for word in step ask; do
+  printf '#!/bin/sh\nexec perl "%s/event.pl" %s "$@"\n' "$run" "$word" > "$run/$word"
+  chmod 700 "$run/$word"
+done
 # Only an agent on the computer of Koba can tell Koba at once.
 [ -z "$port" ] || echo "$port $id" > "$run/koba"
 
@@ -48,6 +50,8 @@ if [ ! -d "$folder" ]; then
   fi
 fi
 cd "$folder"
+# `ask` looks here for the files of a question.
+pwd > "$run/worktree"
 
 # Headless nobody can answer, so a rule refuses. In a terminal it asks.
 [ "$place" = headless ] && rule=deny || rule=ask
@@ -58,14 +62,40 @@ hooks=
 for event in SessionStart UserPromptSubmit PreToolUse PostToolUse PermissionRequest Notification Stop SessionEnd; do
   hooks="$hooks${hooks:+,}\"$event\":$hook"
 done
-printf '{"permissions":{"allow":["Bash(%s/step:*)"],"%s":[%s]},"hooks":{%s}}\n' \
-  "$run" "$rule" "$rules" "$hooks" > "$run/settings.json"
+printf '{"permissions":{"allow":["Bash(%s/step:*)","Bash(%s/ask:*)"],"%s":[%s]},"hooks":{%s}}\n' \
+  "$run" "$run" "$rule" "$rules" "$hooks" > "$run/settings.json"
 
 if [ "$how" = start ]; then
+  cat > "$run/ask.txt" <<KOBA_ASK
+When you need a decision of the owner, write a JSON file in your scratch folder, and give it to Koba:
+$run/ask FILE
+
+{"questions": [{
+  "question": "Which format does the export use?",
+  "why_now": "The tests need one format before the code starts.",
+  "facts": [
+    {"text": "The import reads CSV.", "file": "lib/import.ex"},
+    {"text": "The standard has no types.", "url": "https://www.rfc-editor.org/rfc/rfc4180"}
+  ],
+  "answers": [
+    {"name": "CSV", "result": "Opens in each spreadsheet.", "can_undo": true},
+    {"name": "JSON", "result": "Keeps the types.", "can_undo": true}
+  ],
+  "recommended": {"answer": "CSV", "reason": "The users already import CSV files."},
+  "waits": "The code of the export.",
+  "continues": "I finish the page before I stop."
+}]}
+
+One call has 1 to 4 questions, each with 1 to 5 facts and 2 to 4 answers. A second call replaces
+the first one. The program names each wrong part. After a good call, finish what "continues" says,
+and then stop. The owner sees the question when you stop, and the answer is your next message.
+KOBA_ASK
   prompt="$prompt
 
 When you start a step, tell Koba its number and what you do, for example:
-$run/step 7 \"Write the tests\""
+$run/step 7 \"Write the tests\"
+
+$(cat "$run/ask.txt")"
   set -- --session-id "$id"
 else
   set -- --resume "$id"
