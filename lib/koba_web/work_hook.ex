@@ -128,13 +128,14 @@ defmodule KobaWeb.WorkHook do
       :ok ->
         # The callout goes away in this same change. A later one moves the card, and the browser
         # then drops the focus.
-        {:halt, socket |> changed() |> focus("agent-state")}
+        {:halt, socket |> clear_flash(:error) |> changed() |> focus("agent-state")}
 
       {:ok, :selected} ->
-        {:halt, focus(socket, params["button"] || "decision")}
+        {:halt, socket |> clear_flash(:error) |> focus(params["button"] || "decision")}
 
       error ->
-        {:halt, socket |> error(error) |> focus(params["button"] || "decision")}
+        # The question can be gone, because another page was first.
+        {:halt, socket |> changed() |> error(error) |> focus(params["button"] || "decision")}
     end
   end
 

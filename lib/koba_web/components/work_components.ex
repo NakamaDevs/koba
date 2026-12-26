@@ -289,7 +289,7 @@ defmodule KobaWeb.WorkComponents do
             name={if question.state == "answered", do: "lucide-check", else: "lucide-minus"}
             class="mt-0.5 shrink-0"
           />
-          <span class="min-w-0">
+          <span class="line-clamp-3 min-w-0">
             {question.parts["question"]} <span class="font-medium">{closed(question)}</span>,
             <span class="text-muted-foreground">{time(question.closed_at)}</span>
           </span>

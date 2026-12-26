@@ -170,6 +170,7 @@ defmodule KobaWeb.QuestionsLiveTest do
 
     view |> element("#decision button", "CSV") |> render_click()
     refute has_element?(view, "#decision")
+    refute has_element?(view, "#flash-error")
     sent = read(root, "rex.log")
 
     # Another page still had the button.
