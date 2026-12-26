@@ -46,6 +46,7 @@ defmodule Koba.Work.Server do
       ]
     )
 
+    Koba.Planner.recover()
     tick = Keyword.get(options, :tick, @tick)
     if tick, do: Process.send_after(self(), :tick, tick)
     {:ok, %{tick: tick, count: 0, programs: %{}, reads: MapSet.new()}}
@@ -166,7 +167,7 @@ defmodule Koba.Work.Server do
 
   defp headless(run, command) do
     Work.update(run, state: "working")
-    {output, status} = Command.run(command, timeout: @limit, env: environment())
+    {output, status} = Command.run(command, timeout: @limit, env: Work.environment())
     result = result(output)
     run = read(Work.get(run.id))
     cost = run.cost + ((result && result["total_cost_usd"]) || 0)
@@ -198,18 +199,6 @@ defmodule Koba.Work.Server do
         _ -> nil
       end
     end)
-  end
-
-  # Koba runs with its own versions of the tools. Without them, mise selects the version of the
-  # folder in which the agent works.
-  defp environment do
-    path =
-      (System.get_env("PATH") || "")
-      |> String.split(":")
-      |> Enum.reject(&(&1 =~ "/mise/installs/"))
-      |> Enum.join(":")
-
-    [{"PATH", path}] ++ Application.get_env(:koba, :work_environment, [])
   end
 
   defp look(state) do

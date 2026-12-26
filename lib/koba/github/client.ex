@@ -223,7 +223,7 @@ defmodule Koba.GitHub.Client do
   end
 
   defp request(options) do
-    {token, options} = Keyword.pop_lazy(options, :token, &token/0)
+    {token, options} = Keyword.pop_lazy(options, :token, &Koba.GitHub.Token.read/0)
 
     Req.new(
       [
@@ -294,16 +294,5 @@ defmodule Koba.GitHub.Client do
   defp time(text) do
     {:ok, time, 0} = DateTime.from_iso8601(text)
     time
-  end
-
-  # The token stays in memory. Koba does not write it to a file or a log.
-  defp token do
-    with nil <- System.get_env("GITHUB_TOKEN"),
-         {token, 0} <- System.cmd("gh", ["auth", "token"]) do
-      String.trim(token)
-    else
-      token when is_binary(token) -> token
-      {_output, status} -> raise "gh auth token failed with exit code #{status}"
-    end
   end
 end

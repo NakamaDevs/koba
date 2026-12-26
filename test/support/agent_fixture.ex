@@ -20,6 +20,11 @@ defmodule Koba.AgentFixture do
 
     program!(bin, "claude", """
     #!/bin/sh
+    case " $* " in *" --json-schema "*)
+      printf '%s\\n' "$@" > "#{root}/plan.args"; cat > "#{root}/plan.prompt"
+      [ -e "#{root}/break" ] && { echo "It broke"; exit 1; }
+      cat "#{root}/plan.json"; exit 0 ;;
+    esac
     settings= place=rex
     printf '%s\\n' "$@" > "#{root}/claude.args"
     while [ $# -gt 0 ]; do

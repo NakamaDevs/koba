@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-26
+
+### Added
+
+- Plan new work at the top of a repository. Write an idea, and Koba makes drafts of backlog items,
+  each with a spec and a plan. Change them by hand, or ask for a change.
+- Add a draft to Backlog or to Todo in Linear or in GitHub, move it to Todo, and start an agent.
+
+### Security
+
+- The model that plans only reads files. The usual places of keys are closed for it.
+- Koba makes a ticket only after a click, and it never sends the request a second time by itself.
+
 ## [0.13.0] - 2026-12-26
 
 ### Added

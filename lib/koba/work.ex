@@ -286,6 +286,20 @@ defmodule Koba.Work do
 
   defp now, do: DateTime.utc_now(:second)
 
+  @doc """
+  The variables of a program that works in another repository. Koba runs with its own versions of
+  the tools. Without them, mise selects the version of that folder.
+  """
+  def environment do
+    path =
+      (System.get_env("PATH") || "")
+      |> String.split(":")
+      |> Enum.reject(&(&1 =~ "/mise/installs/"))
+      |> Enum.join(":")
+
+    [{"PATH", path}] ++ Application.get_env(:koba, :work_environment, [])
+  end
+
   defdelegate servers, to: Rex
   defdelegate start_server, to: Rex
 end

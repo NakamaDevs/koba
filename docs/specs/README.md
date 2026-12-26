@@ -22,11 +22,12 @@ earlier one then names it.
 | [K15](k15-step-by-hand.md) | Run one step by hand, and publish a report | [#26](https://github.com/NakamaDevs/koba/issues/26) | `v0.11.0` |
 | [K16](k16-queues.md) | Queues for the work of a review, and dry runs | [#27](https://github.com/NakamaDevs/koba/issues/27) | `v0.12.0` |
 | [K17](k17-agents.md) | Start work on a ticket, follow it, and change the steps | [#11](https://github.com/NakamaDevs/koba/issues/11) | `v0.13.0` |
+| [K18](k18-planner.md) | Plan backlog items from a prompt | [#28](https://github.com/NakamaDevs/koba/issues/28) | `v0.14.0` |
 
 ## Not written yet
 
 These issues have the status `Needs spec` on the [board](../project-board.md). The next free
-number is K15.
+number is K19.
 
 | Issue | What the spec must decide |
 |---|---|

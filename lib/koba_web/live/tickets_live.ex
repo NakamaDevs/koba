@@ -1,7 +1,9 @@
 defmodule KobaWeb.TicketsLive do
   use KobaWeb, :live_view
 
-  alias Koba.{Board, Cleanup, Observer, Pulls, Trackers, Workspace}
+  import KobaWeb.PlanComponents, only: [planner: 1]
+
+  alias Koba.{Board, Cleanup, Observer, Planner, Pulls, Trackers, Workspace}
 
   # A browser needs seconds for a table with a thousand tickets.
   @limit 150
@@ -13,21 +15,98 @@ defmodule KobaWeb.TicketsLive do
       Workspace.subscribe()
       Cleanup.subscribe()
       Pulls.subscribe()
+      Planner.subscribe()
     end
 
-    {:ok, assign(socket, page_title: "Tickets")}
+    {:ok, assign(socket, page_title: "Tickets", texts: %{})}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
     only = params |> Map.get("repos", "") |> String.split(",", trim: true) |> Enum.uniq()
-    {:noreply, socket |> assign(only: only, all?: params["all"] == "true") |> load()}
+
+    {:noreply,
+     socket
+     |> assign(only: only, all?: params["all"] == "true")
+     |> load()
+     |> plans()}
   end
 
   @impl true
   def handle_info(event, socket)
       when event in [:observed, :workspace_observed, :cleanup_observed, :pulls_observed],
       do: {:noreply, load(socket)}
+
+  def handle_info(:plans_changed, socket), do: {:noreply, plans(socket)}
+
+  @impl true
+  def handle_event("plan-" <> _, _params, %{assigns: %{work: %{allowed?: false}}} = socket),
+    do: {:noreply, put_flash(socket, :error, "Koba does not know you, so it changes nothing")}
+
+  def handle_event("plan-text", %{"record" => id, "text" => text} = params, socket) do
+    texts = Map.put(socket.assigns.texts, id, text)
+    repository = params["repository"] || texts["repository"]
+    {:noreply, assign(socket, texts: Map.put(texts, "repository", repository))}
+  end
+
+  def handle_event("plan-start", %{"text" => text, "repository" => repository}, socket) do
+    if Board.selected?(repository, socket.assigns.only),
+      do: {:noreply, sent(socket, "new", Planner.start(repository, text))},
+      else: {:noreply, put_flash(socket, :error, "Select the repository first")}
+  end
+
+  def handle_event("plan-revise", %{"record" => id, "text" => text}, socket),
+    do: {:noreply, sent(socket, id, Planner.revise(id, text))}
+
+  # Koba keeps each change at once, so a new read of the page loses no text.
+  def handle_event("plan-edit", %{"record" => id} = params, socket) do
+    Planner.edit(Planner.item(id), params)
+    {:noreply, socket}
+  end
+
+  def handle_event("plan-add", %{"record" => id, "status" => status} = params, socket) do
+    case Planner.edit(Planner.item(id), params) do
+      :ok ->
+        later(fn -> Planner.create(Planner.item(id), params["target"], status) end)
+        {:noreply, socket}
+
+      {:error, message} ->
+        {:noreply, put_flash(socket, :error, message)}
+    end
+  end
+
+  # The enter key in a text gives no button, so it adds nothing.
+  def handle_event("plan-add", _params, socket), do: {:noreply, socket}
+
+  def handle_event("plan-todo", %{"id" => id}, socket) do
+    later(fn -> Planner.todo(Planner.item(id)) end)
+    {:noreply, socket}
+  end
+
+  def handle_event("plan-drop", %{"id" => id}, socket) do
+    case Planner.drop(Planner.item(id)) do
+      :ok -> {:noreply, socket}
+      {:error, message} -> {:noreply, put_flash(socket, :error, message)}
+    end
+  end
+
+  def handle_event("plan-close", %{"id" => id}, socket) do
+    :ok = Planner.close(id)
+    {:noreply, socket}
+  end
+
+  # A tracker can be slow. The item shows the result, also when the page is closed.
+  defp later(work), do: Task.Supervisor.start_child(Koba.Work.Programs, work)
+
+  defp sent(socket, id, {:ok, _plan}),
+    do: assign(socket, texts: Map.delete(socket.assigns.texts, id))
+
+  defp sent(socket, _id, {:error, message}), do: put_flash(socket, :error, message)
+
+  defp plans(socket) do
+    plans = Planner.plans(socket.assigns.only)
+    assign(socket, plans: plans, targets: KobaWeb.PlanComponents.targets(plans))
+  end
 
   defp load(socket) do
     only = socket.assigns.only
@@ -146,6 +225,16 @@ defmodule KobaWeb.TicketsLive do
           </p>
         </.alert_description>
       </.alert>
+
+      <.planner
+        :if={@only != []}
+        repositories={@only}
+        plans={@plans}
+        targets={@targets}
+        texts={@texts}
+        tickets={@board.tickets}
+        work={@work}
+      />
 
       <.waiting_card tickets={@board.waiting} repository?={@many?} work={@work} />
 

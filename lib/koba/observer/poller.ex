@@ -32,6 +32,12 @@ defmodule Koba.Observer.Poller do
     {:noreply, state}
   end
 
+  # Koba made a ticket there.
+  def handle_info({:read, repository}, state) do
+    observe([repository])
+    {:noreply, state}
+  end
+
   # A repository with no open issue is not a source, but its last tickets must go.
   defp observe_all(trigger) do
     Koba.Tasks.record("read-tickets", trigger, [
