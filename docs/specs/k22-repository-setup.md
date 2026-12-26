@@ -78,6 +78,8 @@ mix koba.setup --repository example/app
 - An older Koba refuses a `koba.json` with a new field, and keeps the last good file. Update Koba
   before you save one.
 - There is no page for this. The issue asks for a command.
+- Without a Linear key, Koba shows the project that a file names, but it cannot use it. A `yes` then
+  saves GitHub issues as the tracker. Set the key first, or use `change tracker found` later.
 - Koba reads the files as they are in the clone, also when they are not pushed.
 - The reviews (K12) still use the default branch of the server.
 - The program of the model can read other files of this computer, with the limits of K18.
