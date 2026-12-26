@@ -32,6 +32,21 @@ defmodule Koba.GitHub.ClientTest do
     }
   end
 
+  test "reads the text of one issue" do
+    Req.Test.stub(__MODULE__, fn conn ->
+      comment = %{body: "Yes", author: %{login: "person"}}
+      issue = %{title: "A", url: "https://x.test", body: "Text", comments: %{nodes: [comment]}}
+      Req.Test.json(conn, %{data: %{repository: %{issue: issue}}})
+    end)
+
+    options = [token: "synthetic", plug: {Req.Test, __MODULE__}]
+    assert {:ok, issue} = Client.issue("example/repo", 7, options)
+    assert %{title: "A", body: "Text", comments: [%{author: "person", body: "Yes"}]} = issue
+
+    Req.Test.stub(__MODULE__, &Req.Test.json(&1, %{data: %{repository: %{issue: nil}}}))
+    assert Client.issue("example/repo", 8, options) == {:error, :not_found}
+  end
+
   test "reads every page and normalizes the issues" do
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, body, conn} = Plug.Conn.read_body(conn)
@@ -75,6 +90,8 @@ defmodule Koba.GitHub.ClientTest do
     assert Client.__info__(:functions) == [
              closed: 1,
              closed: 2,
+             issue: 2,
+             issue: 3,
              pulls: 2,
              pulls: 3,
              read: 1,

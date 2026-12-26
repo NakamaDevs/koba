@@ -39,6 +39,16 @@ defmodule Koba.GitHub.Client do
   # For a token that has no access to project boards.
   @query_without_board String.replace(@query, @board, "")
 
+  @issue_query """
+  query($owner: String!, $name: String!, $number: Int!) {
+    repository(owner: $owner, name: $name) {
+      issue(number: $number) {
+        title url body comments(last: 10) { nodes { body author { login } } }
+      }
+    }
+  }
+  """
+
   @closed_query """
   query($owner: String!, $name: String!, $after: String) {
     repository(owner: $owner, name: $name) {
@@ -95,6 +105,28 @@ defmodule Koba.GitHub.Client do
     }
   }
   """
+
+  @doc "One issue: its title, its text, its address, and its last comments."
+  def issue(repository, number, options \\ []) do
+    [owner, name] = String.split(repository, "/")
+    variables = %{owner: owner, name: name, number: number}
+
+    case post(request(options), @issue_query, variables, "repository") do
+      {:ok, %{"issue" => %{} = issue}} ->
+        comments =
+          for comment <- issue["comments"]["nodes"],
+              do: %{author: comment["author"]["login"], body: comment["body"]}
+
+        {:ok,
+         %{title: issue["title"], url: issue["url"], body: issue["body"], comments: comments}}
+
+      {:ok, _} ->
+        {:error, :not_found}
+
+      error ->
+        error
+    end
+  end
 
   @doc "The names of the statuses on the boards of a repository."
   @spec statuses(String.t(), keyword()) :: {:ok, [String.t()]} | {:error, term()}

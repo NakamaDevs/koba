@@ -28,6 +28,25 @@ defmodule Koba.Trackers do
   def closed([], _config), do: {:ok, []}
   def closed(numbers, config), do: Linear.Client.closed(numbers, key(config))
 
+  @doc "The text of one ticket: its title, address, body, and last comments."
+  def ticket(repository, number, config) do
+    if number =~ ~r/\A\d+\z/ do
+      Koba.GitHub.Client.issue(repository, String.to_integer(number))
+    else
+      case Linear.Client.numbered([number], config["linear"], key(config)) do
+        {:ok, [%{issue: issue} | _]} ->
+          comments = for comment <- issue.comments, do: %{author: nil, body: comment.body}
+          {:ok, %{title: issue.title, url: issue.url, body: issue.body, comments: comments}}
+
+        {:ok, []} ->
+          {:error, :not_found}
+
+        error ->
+          error
+      end
+    end
+  end
+
   @doc """
   Gives each issue to its repositories. When a project has more than one, local
   work and linked pull requests decide, and then the order in the file.
