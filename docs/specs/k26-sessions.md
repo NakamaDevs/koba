@@ -1,7 +1,8 @@
 # K26: Agent sessions from local Entire checkpoints
 
 Issue: #37. Release: not yet. State: in work. The reader of the Git data, the reader of the
-transcript, and the access check are built. The index and the pages are not. The issue has the number K22 in its text. That number belongs to
+transcript, the access check, the index, and the list are built. The page of one session and the download are
+not. The issue has the number K22 in its text. That number belongs to
 [another spec](k22-repository-setup.md), so each criterion has the number K26 here.
 
 ## Goal
@@ -201,6 +202,33 @@ agent only. The synthetic data covers the first three.
     refused. `person` needs the same signs as K17, and also a loopback peer.
 49. **A refused live connection goes to Home,** because a load of the same page could repeat without end. A
     refused request gets the page with the reason and the status 403.
+50. **The index has four tables:** the repositories, the sessions, the checkpoints of each session, and the
+    commits. A checkpoint with two sessions has two rows. The default filters get their table together with
+    the page that uses them.
+51. **Koba groups the sessions by repository and session ID.** A session that worked in two repositories is in
+    the list two times, because each clone has its own checkpoints.
+52. **The newest checkpoint gives the time, the tokens, and the transcript.** When it has no agent, model, or
+    branch, an older one gives this value. It does not do so for the tokens, because that number would be too
+    small.
+53. **Koba saves a hash of the refs and of the Entire settings for each clone.** With the same hash, it does not
+    look at the commits again. Without this, a read of 93 clones without a change took 13.7 s. This table
+    also has the names of the repositories without Entire, but no page shows them from there.
+54. **There is no hash check for a clone with a `git fetch` command or a missing object.** The command depends on
+    the remotes, and an object can come without a new ref.
+55. **The index works behind the live Koba:** one repository and one transcript at a time, Git with `nice`, and
+    each part in a process with a low priority. Koba saves each 200 checkpoints, so a restart loses little.
+56. **An error in one clone does not stop the others.** Its rows stay, and the page shows the kind of the error.
+    When the workspace has no folder at all, Koba removes nothing, because the disk could be absent.
+57. **The kinds `missing`, `git`, and `timeout` cause a new try at each read.** Another kind stays until there is a
+    new checkpoint or a new version of the rules. An old title stays when the new transcript is not readable.
+58. **Koba cleans the metadata for the database:** at most 250 characters for the agent, the model, and the branch,
+    and no control characters. A session ID with more than 250 bytes or with a zero byte is `broken`. A time
+    that is not possible becomes the time of the ULID, or 1970.
+59. **The tokens in the list are the sum of input, output, and cache.** The page says so.
+60. **A click selects the full `git fetch` command.** There is no copy button, because that needs a script.
+61. **The notices are closed when there is a session to show.** A commit often names a checkpoint that is not
+    here, and the browser check showed that open notices push the list off a small screen.
+62. **A row has no link yet.** The page of one session gives it.
 
 ## Limits
 
@@ -376,7 +404,7 @@ Scenario: K26-AC27 A real browser
 
 The tests have the identifiers in their names. The reader of the Git data has tests for its part of
 K26-AC1, AC4, AC9 to AC11, and AC21 to AC23. The reader of the transcript has tests for its part of AC3, AC5 to
-AC8, AC12, AC14, and AC16, and the access check for AC19 and AC20. The pages must prove the rest of these
-criteria.
+AC8, AC12, AC14, and AC16, and the access check for AC19 and AC20. The index and the list have tests for AC1 to
+AC4, AC9, AC11, AC13, AC19, and AC21 to AC25. The page of one session and the download must prove the rest.
 
 The owner proves K26-AC27. The evidence has the result in words, and screenshots with synthetic data only.

@@ -11,6 +11,10 @@ defmodule KobaWeb.Router do
     plug KobaWeb.Access
   end
 
+  pipeline :transcripts do
+    plug KobaWeb.TranscriptAccess
+  end
+
   pipeline :api do
     plug :accepts, ["json"]
   end
@@ -30,6 +34,15 @@ defmodule KobaWeb.Router do
       live "/plan", PlanLive
       live "/agents", AgentsLive
       live "/steps", StepsLive
+    end
+  end
+
+  # A group of its own, so that a link from another page makes a full request, and the plug checks it.
+  scope "/", KobaWeb do
+    pipe_through [:browser, :transcripts]
+
+    live_session :transcripts, on_mount: [KobaWeb.TranscriptAccess, KobaWeb.WorkHook] do
+      live "/sessions", SessionsLive
     end
   end
 
