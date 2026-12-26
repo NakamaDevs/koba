@@ -55,6 +55,18 @@ defmodule Koba.Tasks do
       "minutes" => @read_minutes,
       "steps" => [{"tasks", "Read the default branch of each clone"}],
       "process" => Koba.Tasks.CatalogPoller
+    },
+    %{
+      "id" => "read-sessions",
+      "name" => "Read the agent sessions",
+      "about" =>
+        "Reads the Entire checkpoints of each clone, without the network. It changes nothing there.",
+      "minutes" => @read_minutes,
+      "steps" => [
+        {"checkpoints", "Read the new checkpoints"},
+        {"titles", "Read the titles of the changed sessions"}
+      ],
+      "process" => Koba.Sessions.Poller
     }
   ]
 
@@ -126,6 +138,8 @@ defmodule Koba.Tasks do
     "repositories" => "workspace.ex",
     "leftovers" => "cleanup.ex",
     "tasks" => "tasks/catalog.ex",
+    "checkpoints" => "sessions.ex",
+    "titles" => "sessions.ex",
     "projects" => "tasks/review.ex",
     "checks" => "tasks/checks.ex",
     "report" => "tasks/writer.ex",

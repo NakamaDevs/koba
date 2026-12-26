@@ -15,6 +15,8 @@ defmodule Koba.Sessions.Checkpoint do
   alias Koba.Sessions.Git
 
   @limit 8_000_000
+  # The largest count that fits in the database, also in a sum
+  @count 1_000_000_000_000
   @refs "'refs/entire/checkpoints/*:refs/entire/checkpoints/*'"
   @digits ~c"0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
@@ -27,13 +29,14 @@ defmodule Koba.Sessions.Checkpoint do
   - `legacy?`: the clone has the old format
   - `fetch`: a command that can get the checkpoints when there are none, or nil
 
-  Gives `{:ok, nil}` for a repository without a sign of Entire.
+  Gives `{:ok, nil}` for a repository without a sign of Entire. The options are those of
+  `Koba.Sessions.Git`.
   """
-  def scan(directory) do
-    with {:ok, refs} <- Git.refs(directory),
-         {:ok, legacy?} <- Git.legacy?(directory),
-         {:ok, commits} <- Git.commits(directory),
-         {:ok, remotes} <- Git.remotes(directory) do
+  def scan(directory, options \\ []) do
+    with {:ok, refs} <- Git.refs(directory, options),
+         {:ok, legacy?} <- Git.legacy?(directory, options),
+         {:ok, commits} <- Git.commits(directory, options),
+         {:ok, remotes} <- Git.remotes(directory, options) do
       settings = settings(directory)
       local = MapSet.new(refs, & &1.id)
       named = commits |> Enum.flat_map(& &1.checkpoints) |> Enum.uniq()
@@ -50,6 +53,17 @@ defmodule Koba.Sessions.Checkpoint do
       else
         {:ok, nil}
       end
+    end
+  end
+
+  @doc """
+  A short text that changes when `scan/1` can have another result: with each ref, and with the
+  settings of Entire. An address of a remote is not in it.
+  """
+  def state(directory, options \\ []) do
+    with {:ok, refs} <- Git.state(directory, options) do
+      state = :erlang.term_to_binary({refs, settings(directory)}, [:deterministic])
+      {:ok, Base.encode16(:crypto.hash(:sha256, state), case: :lower)}
     end
   end
 
@@ -165,7 +179,7 @@ defmodule Koba.Sessions.Checkpoint do
   defp list(list) when is_list(list), do: list
   defp list(_other), do: []
 
-  defp count(number) when is_integer(number) and number >= 0, do: number
+  defp count(number) when number in 0..@count, do: number
   defp count(_other), do: nil
 
   defp created_at(text) when is_binary(text) do

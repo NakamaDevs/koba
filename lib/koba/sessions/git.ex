@@ -5,7 +5,7 @@ defmodule Koba.Sessions.Git do
   It changes nothing and uses no network, also in a partial clone. An error is only a kind,
   `:git` or `:timeout`, because the text of Git can have a path or an ID.
 
-  Each function takes `:timeout` in milliseconds.
+  Each function takes `:timeout` in milliseconds, and `:nice` for work that can wait.
   """
 
   # `protocol.allow` also stops a fetch of a Git that does not know GIT_NO_LAZY_FETCH.
@@ -37,6 +37,9 @@ defmodule Koba.Sessions.Git do
       {:ok, refs |> Enum.uniq_by(& &1.id) |> Enum.sort_by(& &1.id)}
     end
   end
+
+  @doc "All refs and HEAD, as one text. An error also means that the clone has no ref."
+  def state(directory, options \\ []), do: run(directory, ~w(show-ref --head), options)
 
   @doc "True when the clone has the old format, a branch with all checkpoints."
   def legacy?(directory, options \\ []) do
@@ -197,13 +200,14 @@ defmodule Koba.Sessions.Git do
   # Git ends when its input closes, so it also ends with this process.
   defp opened(directory, arguments, options, fun) do
     deadline = now() + (options[:timeout] || @timeout)
+    program = if options[:nice], do: "nice git", else: "git"
 
     port =
       Port.open({:spawn_executable, "/bin/sh"}, [
         :binary,
         :exit_status,
         args:
-          ["-c", ~s(exec git "$@" 2>/dev/null), "git"] ++
+          ["-c", ~s(exec #{program} "$@" 2>/dev/null), "git"] ++
             @options ++ ["-C", directory | arguments],
         env: environment()
       ])

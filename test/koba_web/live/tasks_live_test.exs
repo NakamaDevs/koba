@@ -199,7 +199,7 @@ defmodule KobaWeb.TasksLiveTest do
     assert has_element?(view, "#task-weekly [data-column=last]", "No run yet")
     assert has_element?(view, "#reads #task-read-tickets [data-task-state=done]")
 
-    for id <- ~w(read-tickets read-pulls read-workspace read-leftovers read-tasks) do
+    for id <- ~w(read-tickets read-pulls read-workspace read-leftovers read-tasks read-sessions) do
       assert has_element?(view, "#task-#{id}", "Every 30 minutes")
     end
   end
